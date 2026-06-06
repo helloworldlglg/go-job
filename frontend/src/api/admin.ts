@@ -137,7 +137,11 @@ function unwrapItemData<T>(payload: LegacyItemEnvelope<T>): T {
 
 export async function login(username: string, password: string) {
   const { data } = await api.post('/api/auth/login', { username, password });
-  return data.data;
+  return unwrapItemData<{
+    token: string;
+    csrfToken: string;
+    user: User;
+  }>(data);
 }
 
 export async function logout() {

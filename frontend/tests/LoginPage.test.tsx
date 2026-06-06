@@ -10,7 +10,7 @@ import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
 import { api } from '../src/api/client';
-import { currentUser, getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, previewNextTriggerTimes } from '../src/api/admin';
+import { currentUser, getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, login, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 
@@ -25,6 +25,25 @@ describe('LoginPage', () => {
     render(<MemoryRouter><LoginPage /></MemoryRouter>);
     expect(screen.getByText('Go Job')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /登\s*录/ })).toBeInTheDocument();
+  });
+
+  it('accepts legacy login content envelope', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({
+      data: {
+        code: 200,
+        content: {
+          token: 'legacy-token',
+          csrfToken: 'legacy-csrf',
+          user: { username: 'admin', role: 1, permission: '' }
+        }
+      }
+    });
+
+    await expect(login('admin', 'admin123')).resolves.toEqual({
+      token: 'legacy-token',
+      csrfToken: 'legacy-csrf',
+      user: { username: 'admin', role: 1, permission: '' }
+    });
   });
 });
 
