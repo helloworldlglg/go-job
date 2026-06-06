@@ -752,6 +752,44 @@ describe('LogsPage', () => {
       }
     }));
   });
+
+  it('clears log search filters back to an empty request after reset', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/api/logs', { params: {} }));
+    fireEvent.change(screen.getByLabelText('筛选执行器'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('筛选任务'), { target: { value: '9' } });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '日志状态' }));
+    fireEvent.click(await screen.findByText('失败'));
+    fireEvent.change(screen.getByLabelText('搜索 Handler'), { target: { value: 'demoHandler' } });
+    fireEvent.change(screen.getByLabelText('开始时间'), { target: { value: '2026-06-06 10:00:00' } });
+    fireEvent.change(screen.getByLabelText('结束时间'), { target: { value: '2026-06-06 11:00:00' } });
+    fireEvent.submit(screen.getByRole('spinbutton', { name: '筛选执行器' }).closest('form') as HTMLFormElement);
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/logs', {
+      params: {
+        jobGroup: 3,
+        jobId: 9,
+        logStatus: 2,
+        executorHandler: 'demoHandler',
+        filterTime: '2026-06-06 10:00:00 - 2026-06-06 11:00:00'
+      }
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s*置/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/logs', { params: {} }));
+  });
 });
 
 describe('JobsPage', () => {
