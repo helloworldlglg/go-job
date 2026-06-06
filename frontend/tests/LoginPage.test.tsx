@@ -2735,6 +2735,39 @@ describe('JobGroupsPage', () => {
     expect(within(dialog).getByTestId('group-editor-address-list')).toHaveValue('http://10.0.0.1:9999,http://10.0.0.2:9999');
   });
 
+  it('backfills auto registration mode without stale manual addresses when editing an automatic executor', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 23,
+            appName: 'auto-app',
+            title: 'Auto Executor',
+            addressType: 0,
+            registryList: 'http://127.0.0.1:9999',
+            addressList: ''
+          }
+        ]
+      }
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /auto-app Auto Executor/ });
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '新增 / 编辑执行器' });
+    expect(within(dialog).getByTestId('group-editor-appname')).toHaveValue('auto-app');
+    expect(within(dialog).getByTestId('group-editor-title')).toHaveValue('Auto Executor');
+    expect(within(dialog).getByText('自动注册')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('group-editor-address-list')).toHaveValue('');
+  });
+
   it('submits trimmed appName and title filters from the executor list toolbar', async () => {
     const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
