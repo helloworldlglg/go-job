@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { listReports } from '../api/admin';
 
 export function ReportsPage() {
-  const { data = [] } = useQuery({ queryKey: ['reports'], queryFn: listReports });
+  const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
+  const data = reportsData ?? [];
   const totals = data.reduce((acc, item) => ({
     running: acc.running + item.runningCount,
     success: acc.success + item.sucCount,

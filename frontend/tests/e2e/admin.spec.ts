@@ -91,6 +91,70 @@ test('expired admin session is cleared and redirected to login', async ({ page }
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('go_job_csrf_token'))).toBeNull();
 });
 
+test('admin can view live dashboard summaries and recent logs', async ({ page }) => {
+  await page.route('**/api/jobs', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          { id: 1, jobGroup: 1, jobDesc: 'running job', author: 'ops', scheduleType: 'CRON', scheduleConf: '0/5 * * * * ?', executorRouteStrategy: 'FIRST', executorHandler: 'runningHandler', triggerStatus: 1 },
+          { id: 2, jobGroup: 1, jobDesc: 'stopped job', author: 'ops', scheduleType: 'CRON', scheduleConf: '0/10 * * * * ?', executorRouteStrategy: 'FIRST', executorHandler: 'stoppedHandler', triggerStatus: 0 }
+        ]
+      }
+    });
+  });
+  await page.route('**/api/job-groups', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          { id: 1, appName: 'executor-a', title: 'Executor A', registryList: 'http://127.0.0.1:9999', addressList: '' },
+          { id: 2, appName: 'executor-b', title: 'Executor B', registryList: '', addressList: '' }
+        ]
+      }
+    });
+  });
+  await page.route('**/api/reports', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [{ id: 1, triggerDay: '2026-06-06', runningCount: 1, sucCount: 7, failCount: 2 }]
+      }
+    });
+  });
+  await page.route('**/api/logs', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [{
+          id: 31,
+          jobGroup: 1,
+          jobId: 1,
+          executorAddress: 'http://127.0.0.1:9999',
+          executorHandler: 'runningHandler',
+          triggerCode: 200,
+          triggerMsg: '',
+          handleCode: 200,
+          handleMsg: 'ok',
+          triggerTime: '2026-06-06 12:00:00'
+        }]
+      }
+    });
+  });
+
+  await loginAsAdmin(page);
+
+  await expect(page.locator('.ant-statistic').filter({ hasText: '运行中任务' }).getByText('1')).toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '今日成功' }).getByText('7')).toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '今日失败' }).getByText('2')).toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '在线执行器' }).getByText('1')).toBeVisible();
+  await expect(page.getByRole('row', { name: /1 runningHandler 成功 2026-06-06 12:00:00/ })).toBeVisible();
+});
+
 test('admin can edit and delete an executor through UI', async ({ page }) => {
   await loginAsAdmin(page);
 

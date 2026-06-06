@@ -1,20 +1,41 @@
-import { Card, Col, Row, Statistic, Table, Typography } from 'antd';
+import { Card, Col, Row, Statistic, Table, Tag, Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { listGroups, listJobs, listLogs, listReports } from '../api/admin';
 
 export function DashboardPage() {
+  const { data: jobsData } = useQuery({ queryKey: ['jobs'], queryFn: listJobs });
+  const { data: groupsData } = useQuery({ queryKey: ['groups'], queryFn: listGroups });
+  const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
+  const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: listLogs });
+  const jobs = jobsData ?? [];
+  const groups = groupsData ?? [];
+  const reports = reportsData ?? [];
+  const logs = logsData ?? [];
+  const today = new Date().toISOString().slice(0, 10);
+  const todayReport = reports.find((item) => String(item.triggerDay).slice(0, 10) === today) ?? reports[0];
+  const runningJobs = jobs.filter((job) => job.triggerStatus === 1).length;
+  const onlineExecutors = groups.filter((group) => Boolean(group.registryList || group.addressList)).length;
   return (
     <>
       <Typography.Title level={3}>运行概览</Typography.Title>
       <Row gutter={16}>
-        <Col span={6}><Card><Statistic title="运行中任务" value={0} /></Card></Col>
-        <Col span={6}><Card><Statistic title="今日成功" value={0} /></Card></Col>
-        <Col span={6}><Card><Statistic title="今日失败" value={0} /></Card></Col>
-        <Col span={6}><Card><Statistic title="在线执行器" value={0} /></Card></Col>
+        <Col span={6}><Card><Statistic title="运行中任务" value={runningJobs} /></Card></Col>
+        <Col span={6}><Card><Statistic title="今日成功" value={todayReport?.sucCount ?? 0} /></Card></Col>
+        <Col span={6}><Card><Statistic title="今日失败" value={todayReport?.failCount ?? 0} /></Card></Col>
+        <Col span={6}><Card><Statistic title="在线执行器" value={onlineExecutors} /></Card></Col>
       </Row>
       <Card className="section-card" title="最近调度日志">
-        <Table rowKey="id" dataSource={[]} columns={[
-          { title: '任务', dataIndex: 'job' },
-          { title: '执行器', dataIndex: 'executor' },
-          { title: '状态', dataIndex: 'status' },
+        <Table rowKey="id" dataSource={logs} columns={[
+          { title: '任务 ID', dataIndex: 'jobId' },
+          { title: '执行器', dataIndex: 'executorHandler' },
+          {
+            title: '状态',
+            render: (_, record) => record.handleCode === 200
+              ? <Tag color="green">成功</Tag>
+              : record.handleCode > 0
+                ? <Tag color="red">失败</Tag>
+                : <Tag>运行中</Tag>
+          },
           { title: '触发时间', dataIndex: 'triggerTime' }
         ]} />
       </Card>
