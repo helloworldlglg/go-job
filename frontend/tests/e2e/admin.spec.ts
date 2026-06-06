@@ -19,6 +19,9 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   const groupDialog = page.getByRole('dialog', { name: '新增 / 编辑执行器' });
   await groupDialog.getByRole('textbox').nth(0).fill('e2e-executor');
   await groupDialog.getByRole('textbox').nth(1).fill('E2E Executor');
+  await groupDialog.getByLabel('地址类型').click();
+  await page.locator('.ant-select-dropdown').getByText('手动录入', { exact: true }).click();
+  await groupDialog.getByRole('textbox', { name: '手动地址' }).fill('http://127.0.0.1:9999');
 
   const groupRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
@@ -26,7 +29,13 @@ test('admin can login and create executor and job through UI', async ({ page }) 
     Boolean(request.headers()['x-csrf-token'])
   );
   await groupDialog.getByRole('button', { name: /确\s*定|OK/ }).click();
-  await groupRequest;
+  const groupPayload = (await groupRequest).postDataJSON();
+  expect(groupPayload).toMatchObject({
+    appName: 'e2e-executor',
+    title: 'E2E Executor',
+    addressType: 1,
+    addressList: 'http://127.0.0.1:9999'
+  });
   await expect(page.getByText('e2e-executor')).toBeVisible();
   await groupDialog.getByRole('button', { name: 'Close' }).click();
   await expect(groupDialog).not.toBeVisible();
@@ -200,6 +209,8 @@ test('admin can edit and delete an executor through UI', async ({ page }) => {
   await groupRow.getByRole('button', { name: '编辑' }).click();
   const groupDialog = page.getByRole('dialog', { name: '新增 / 编辑执行器' });
   await groupDialog.getByRole('textbox').nth(1).fill('Billing Worker Edited');
+  await groupDialog.getByLabel('地址类型').click();
+  await page.locator('.ant-select-dropdown').getByText('手动录入', { exact: true }).click();
   await groupDialog.getByRole('textbox', { name: '手动地址' }).fill('http://127.0.0.1:9998');
 
   const editRequest = page.waitForRequest((request) =>
@@ -213,9 +224,11 @@ test('admin can edit and delete an executor through UI', async ({ page }) => {
     id: 5,
     appName: 'billing-worker',
     title: 'Billing Worker Edited',
+    addressType: 1,
     addressList: 'http://127.0.0.1:9998'
   });
   await expect(page.getByText('Billing Worker Edited')).toBeVisible();
+  await expect(page.getByRole('row', { name: /billing-worker.*Billing Worker Edited.*手动录入/ })).toBeVisible();
 
   const deleteRequest = page.waitForRequest((request) =>
     request.method() === 'DELETE' &&
@@ -300,6 +313,7 @@ test('admin can inspect aggregated online executor nodes through UI', async ({ p
 
   await page.getByRole('link', { name: '执行器管理' }).click();
   await expect(page.getByRole('heading', { name: '执行器管理' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /billing-worker.*自动注册/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /billing-worker.*2 节点在线.*127.0.0.1:9999.*127.0.0.1:9998/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /report-worker.*离线/ })).toBeVisible();
 });

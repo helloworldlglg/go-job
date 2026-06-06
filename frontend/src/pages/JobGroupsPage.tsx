@@ -1,5 +1,5 @@
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Form, Input, Modal, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobGroup, JobGroupListFilters, deleteGroup, listGroups, saveGroup } from '../api/admin';
@@ -9,6 +9,10 @@ function splitAddresses(value?: string) {
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function renderAddressType(value?: number) {
+  return value === 1 ? <Tag color="blue">手动录入</Tag> : <Tag color="green">自动注册</Tag>;
 }
 
 export function JobGroupsPage() {
@@ -59,7 +63,7 @@ export function JobGroupsPage() {
         <Table rowKey="id" dataSource={data} columns={[
           { title: 'AppName', dataIndex: 'appName' },
           { title: '名称', dataIndex: 'title' },
-          { title: '地址类型', dataIndex: 'addressType' },
+          { title: '地址类型', dataIndex: 'addressType', render: (value: number) => renderAddressType(value) },
           {
             title: '在线节点',
             dataIndex: 'registryList',
@@ -103,6 +107,14 @@ export function JobGroupsPage() {
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="appName" label="AppName" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="title" label="执行器名称" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="addressType" label="地址类型" rules={[{ required: true }]}>
+            <Select
+              options={[
+                { value: 0, label: '自动注册' },
+                { value: 1, label: '手动录入' }
+              ]}
+            />
+          </Form.Item>
           <Form.Item name="addressList" label="手动地址"><Input.TextArea /></Form.Item>
         </Form>
       </Modal>
