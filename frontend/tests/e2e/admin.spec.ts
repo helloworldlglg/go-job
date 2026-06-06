@@ -32,6 +32,12 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   await page.getByLabel('负责人').fill('tester');
   await page.getByLabel('Cron / 间隔配置').fill('0/5 * * * * ?');
   await page.getByLabel('JobHandler').fill('demoHandler');
+  await page.getByText('高级配置').click();
+  await page.getByLabel('任务超时时间（秒）').fill('12');
+  await page.getByLabel('失败重试次数').fill('2');
+  await page.getByLabel('任务参数').fill('hello=world');
+  await page.getByLabel('子任务 ID').fill('2,3');
+  await page.getByLabel('告警邮箱').fill('ops@example.com');
 
   const jobRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
@@ -39,6 +45,19 @@ test('admin can login and create executor and job through UI', async ({ page }) 
     Boolean(request.headers()['x-csrf-token'])
   );
   await page.getByRole('button', { name: /确\s*定|OK/ }).click();
-  await jobRequest;
+  const request = await jobRequest;
+  const payload = request.postDataJSON();
+  expect(payload).toMatchObject({
+    misfireStrategy: 'DO_NOTHING',
+    executorRouteStrategy: 'FIRST',
+    executorBlockStrategy: 'SERIAL_EXECUTION',
+    executorTimeout: 12,
+    executorFailRetryCount: 2,
+    glueType: 'BEAN',
+    executorParam: 'hello=world',
+    childJobId: '2,3',
+    alarmEmail: 'ops@example.com'
+  });
   await expect(page.getByText('e2e job')).toBeVisible();
+  await expect(page.getByText('FIRST / SERIAL_EXECUTION')).toBeVisible();
 });

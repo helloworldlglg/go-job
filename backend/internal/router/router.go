@@ -208,6 +208,10 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 	if err := c.BodyParser(&job); err != nil {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
 	}
+	normalizeJobDefaults(&job)
+	if job.JobGroup == 0 || job.JobDesc == "" || job.Author == "" || job.ScheduleConf == "" || job.ExecutorHandler == "" {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "任务描述、执行器、负责人、调度配置和 JobHandler 必填"})
+	}
 	if !canAccessGroup(c.Locals("claims").(*auth.Claims), job.JobGroup) {
 		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
 	}
@@ -215,6 +219,24 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func normalizeJobDefaults(job *model.JobInfo) {
+	if job.ScheduleType == "" {
+		job.ScheduleType = "CRON"
+	}
+	if job.MisfireStrategy == "" {
+		job.MisfireStrategy = "DO_NOTHING"
+	}
+	if job.ExecutorRouteStrategy == "" {
+		job.ExecutorRouteStrategy = "FIRST"
+	}
+	if job.ExecutorBlockStrategy == "" {
+		job.ExecutorBlockStrategy = "SERIAL_EXECUTION"
+	}
+	if job.GlueType == "" {
+		job.GlueType = "BEAN"
+	}
 }
 
 func (h Handler) deleteJob(c *fiber.Ctx) error {

@@ -4,6 +4,24 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobInfo, deleteJob, listJobs, saveJob, startJob, stopJob, triggerJob } from '../api/admin';
 
+const jobDefaults: Partial<JobInfo> = {
+  jobGroup: 1,
+  scheduleType: 'CRON',
+  scheduleConf: '',
+  misfireStrategy: 'DO_NOTHING',
+  executorRouteStrategy: 'FIRST',
+  executorBlockStrategy: 'SERIAL_EXECUTION',
+  executorTimeout: 0,
+  executorFailRetryCount: 0,
+  glueType: 'BEAN',
+  jobDesc: '',
+  author: '',
+  executorHandler: '',
+  executorParam: '',
+  alarmEmail: '',
+  childJobId: ''
+};
+
 export function JobsPage() {
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<JobInfo>();
@@ -15,7 +33,7 @@ export function JobsPage() {
   const stopMutation = useMutation({ mutationFn: stopJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
   const triggerMutation = useMutation({ mutationFn: triggerJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['logs'] }) });
   const openEditor = (job?: JobInfo) => {
-    form.setFieldsValue(job ?? { jobGroup: 1, scheduleType: 'CRON', executorRouteStrategy: 'FIRST', jobDesc: '', author: '', scheduleConf: '', executorHandler: '' });
+    form.setFieldsValue({ ...jobDefaults, ...job });
     setOpen(true);
   };
   return (
@@ -30,6 +48,8 @@ export function JobsPage() {
           { title: '负责人', dataIndex: 'author' },
           { title: '调度类型', dataIndex: 'scheduleType' },
           { title: '调度配置', dataIndex: 'scheduleConf' },
+          { title: '路由 / 阻塞', render: (_, record) => `${record.executorRouteStrategy ?? 'FIRST'} / ${record.executorBlockStrategy ?? 'SERIAL_EXECUTION'}` },
+          { title: '失败策略', render: (_, record) => `${record.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${record.executorFailRetryCount ?? 0}` },
           { title: 'Handler', dataIndex: 'executorHandler' },
           { title: '状态', dataIndex: 'triggerStatus', render: (value: number) => value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag> },
           { title: '操作', render: (_, record) => (
@@ -53,7 +73,7 @@ export function JobsPage() {
         ]} />
       </Card>
       <Modal title="新增 / 编辑任务" open={open} width={760} onCancel={() => setOpen(false)} onOk={() => form.submit()}>
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(values, { onSuccess: () => setOpen(false) })} initialValues={{ jobGroup: 1, scheduleType: 'CRON', executorRouteStrategy: 'FIRST' }}>
+        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate({ ...jobDefaults, ...values } as JobInfo, { onSuccess: () => setOpen(false) })} initialValues={jobDefaults}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="jobDesc" label="任务描述" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="jobGroup" label="执行器 ID" rules={[{ required: true }]}><InputNumber min={1} /></Form.Item>
@@ -63,8 +83,14 @@ export function JobsPage() {
           <Form.Item name="executorHandler" label="JobHandler" rules={[{ required: true }]}><Input /></Form.Item>
           <Collapse items={[{ key: 'advanced', label: '高级配置', children: (
             <>
-              <Form.Item name="executorRouteStrategy" label="路由策略"><Select options={[{ value: 'FIRST' }, { value: 'ROUND' }, { value: 'FAILOVER' }, { value: 'SHARDING_BROADCAST' }]} /></Form.Item>
+              <Form.Item name="misfireStrategy" label="调度过期策略"><Select options={[{ value: 'DO_NOTHING' }, { value: 'FIRE_ONCE_NOW' }]} /></Form.Item>
+              <Form.Item name="executorRouteStrategy" label="路由策略"><Select options={[{ value: 'FIRST' }, { value: 'LAST' }, { value: 'ROUND' }, { value: 'RANDOM' }, { value: 'CONSISTENT_HASH' }, { value: 'LEAST_FREQUENTLY_USED' }, { value: 'LEAST_RECENTLY_USED' }, { value: 'FAILOVER' }, { value: 'BUSYOVER' }, { value: 'SHARDING_BROADCAST' }]} /></Form.Item>
+              <Form.Item name="executorBlockStrategy" label="阻塞处理策略"><Select options={[{ value: 'SERIAL_EXECUTION' }, { value: 'DISCARD_LATER' }, { value: 'COVER_EARLY' }]} /></Form.Item>
+              <Form.Item name="executorTimeout" label="任务超时时间（秒）"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+              <Form.Item name="executorFailRetryCount" label="失败重试次数"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+              <Form.Item name="glueType" label="运行模式"><Select options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]} /></Form.Item>
               <Form.Item name="executorParam" label="任务参数"><Input.TextArea /></Form.Item>
+              <Form.Item name="childJobId" label="子任务 ID"><Input placeholder="多个 ID 使用逗号分隔" /></Form.Item>
               <Form.Item name="alarmEmail" label="告警邮箱"><Input /></Form.Item>
             </>
           ) }]} />

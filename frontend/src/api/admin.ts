@@ -17,9 +17,15 @@ export interface JobInfo {
   alarmEmail?: string;
   scheduleType: string;
   scheduleConf: string;
+  misfireStrategy?: string;
   executorRouteStrategy: string;
   executorHandler: string;
   executorParam?: string;
+  executorBlockStrategy?: string;
+  executorTimeout?: number;
+  executorFailRetryCount?: number;
+  glueType?: string;
+  childJobId?: string;
   triggerStatus?: number;
 }
 

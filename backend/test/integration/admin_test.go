@@ -110,6 +110,72 @@ func TestJobLifecycleActions(t *testing.T) {
 	}
 }
 
+func TestJobAdvancedFieldsPersistAndDefault(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"advanced-executor","title":"Advanced Executor","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"advanced job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","misfireStrategy":"FIRE_ONCE_NOW","executorRouteStrategy":"FAILOVER","executorHandler":"advancedHandler","executorParam":"{\"key\":\"value\"}","executorBlockStrategy":"DISCARD_LATER","executorTimeout":30,"executorFailRetryCount":2,"glueType":"GLUE_SHELL","childJobId":"2,3","alarmEmail":"ops@example.com"}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"default job","author":"tester","scheduleConf":"0/10 * * * * ?","executorHandler":"defaultHandler"}`)
+
+	req, _ := http.NewRequest(http.MethodGet, "/api/jobs", nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Data []struct {
+			JobDesc                string `json:"jobDesc"`
+			ScheduleType           string `json:"scheduleType"`
+			MisfireStrategy        string `json:"misfireStrategy"`
+			ExecutorRouteStrategy  string `json:"executorRouteStrategy"`
+			ExecutorParam          string `json:"executorParam"`
+			ExecutorBlockStrategy  string `json:"executorBlockStrategy"`
+			ExecutorTimeout        int    `json:"executorTimeout"`
+			ExecutorFailRetryCount int    `json:"executorFailRetryCount"`
+			GlueType               string `json:"glueType"`
+			ChildJobID             string `json:"childJobId"`
+			AlarmEmail             string `json:"alarmEmail"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data) != 2 {
+		t.Fatalf("want 2 jobs got %+v", body.Data)
+	}
+	var advanced, defaulted struct {
+		JobDesc                string `json:"jobDesc"`
+		ScheduleType           string `json:"scheduleType"`
+		MisfireStrategy        string `json:"misfireStrategy"`
+		ExecutorRouteStrategy  string `json:"executorRouteStrategy"`
+		ExecutorParam          string `json:"executorParam"`
+		ExecutorBlockStrategy  string `json:"executorBlockStrategy"`
+		ExecutorTimeout        int    `json:"executorTimeout"`
+		ExecutorFailRetryCount int    `json:"executorFailRetryCount"`
+		GlueType               string `json:"glueType"`
+		ChildJobID             string `json:"childJobId"`
+		AlarmEmail             string `json:"alarmEmail"`
+	}
+	for _, row := range body.Data {
+		switch row.JobDesc {
+		case "advanced job":
+			advanced = row
+		case "default job":
+			defaulted = row
+		}
+	}
+	if advanced.JobDesc != "advanced job" || advanced.MisfireStrategy != "FIRE_ONCE_NOW" || advanced.ExecutorRouteStrategy != "FAILOVER" || advanced.ExecutorBlockStrategy != "DISCARD_LATER" || advanced.ExecutorTimeout != 30 || advanced.ExecutorFailRetryCount != 2 || advanced.GlueType != "GLUE_SHELL" || advanced.ChildJobID != "2,3" || advanced.AlarmEmail != "ops@example.com" || advanced.ExecutorParam == "" {
+		t.Fatalf("advanced fields not persisted: %+v", advanced)
+	}
+	if defaulted.ScheduleType != "CRON" || defaulted.MisfireStrategy != "DO_NOTHING" || defaulted.ExecutorRouteStrategy != "FIRST" || defaulted.ExecutorBlockStrategy != "SERIAL_EXECUTION" || defaulted.GlueType != "BEAN" {
+		t.Fatalf("job defaults not applied: %+v", defaulted)
+	}
+}
+
 func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	var runCalled atomic.Int64
 	var logCalled atomic.Int64
@@ -137,14 +203,17 @@ func TestManualTriggerCallsExecutorRun(t *testing.T) {
 			t.Fatalf("unexpected executor path: %s", r.URL.Path)
 		}
 		var req struct {
-			JobID           int64  `json:"jobId"`
-			ExecutorHandler string `json:"executorHandler"`
-			LogID           int64  `json:"logId"`
+			JobID                 int64  `json:"jobId"`
+			ExecutorHandler       string `json:"executorHandler"`
+			ExecutorBlockStrategy string `json:"executorBlockStrategy"`
+			ExecutorTimeout       int    `json:"executorTimeout"`
+			GlueType              string `json:"glueType"`
+			LogID                 int64  `json:"logId"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			t.Fatal(err)
 		}
-		if req.JobID != 1 || req.ExecutorHandler != "demoHandler" || req.LogID == 0 {
+		if req.JobID != 1 || req.ExecutorHandler != "demoHandler" || req.ExecutorBlockStrategy != "COVER_EARLY" || req.ExecutorTimeout != 7 || req.GlueType != "GLUE_PYTHON" || req.LogID == 0 {
 			t.Fatalf("unexpected trigger param: %+v", req)
 		}
 		runCalled.Add(1)
@@ -158,7 +227,7 @@ func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	}
 	token := loginToken(t, app)
 	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"demo-executor","title":"Demo Executor","addressType":1,"addressList":%q}`, executor.URL))
-	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"demo job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"demoHandler"}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"demo job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"demoHandler","executorBlockStrategy":"COVER_EARLY","executorTimeout":7,"glueType":"GLUE_PYTHON"}`)
 	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
 	if runCalled.Load() != 1 {
 		t.Fatalf("want executor /run called once, got %d", runCalled.Load())
