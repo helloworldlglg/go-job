@@ -47,6 +47,8 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Get("/jobs", h.jobs)
 	api.Post("/jobs", h.saveJob)
 	api.Delete("/jobs/:id", h.deleteJob)
+	api.Get("/jobs/:id/glue", h.getGlue)
+	api.Post("/jobs/:id/glue", h.saveGlue)
 	api.Post("/jobs/:id/start", h.startJob)
 	api.Post("/jobs/:id/stop", h.stopJob)
 	api.Post("/jobs/:id/trigger", h.triggerJob)
@@ -248,6 +250,55 @@ func (h Handler) deleteJob(c *fiber.Ctx) error {
 		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
 	}
 	if err := h.repo.DeleteJob(id); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) getGlue(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if ok, err := h.canAccessJob(c, id); err != nil {
+		return err
+	} else if !ok {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
+	}
+	glue, err := h.repo.LatestGlue(id)
+	if err != nil {
+		return err
+	}
+	if glue == nil {
+		job, err := h.repo.GetJob(id)
+		if err != nil {
+			return err
+		}
+		glue = &model.JobGlue{JobID: id, GlueType: job.GlueType, GlueRemark: "init"}
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": glue})
+}
+
+func (h Handler) saveGlue(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if ok, err := h.canAccessJob(c, id); err != nil {
+		return err
+	} else if !ok {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
+	}
+	var glue model.JobGlue
+	if err := c.BodyParser(&glue); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	job, err := h.repo.GetJob(id)
+	if err != nil {
+		return err
+	}
+	glue.JobID = id
+	if glue.GlueType == "" {
+		glue.GlueType = job.GlueType
+	}
+	if glue.GlueRemark == "" {
+		glue.GlueRemark = "manual save"
+	}
+	if err := h.repo.SaveGlue(glue); err != nil {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": true})

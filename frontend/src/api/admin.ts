@@ -73,6 +73,16 @@ export interface LogReport {
   failCount: number;
 }
 
+export interface JobGlue {
+  id?: number;
+  jobId: number;
+  glueType: string;
+  glueSource: string;
+  glueRemark: string;
+  addTime?: string;
+  updateTime?: string;
+}
+
 export async function login(username: string, password: string) {
   const { data } = await api.post('/api/auth/login', { username, password });
   return data.data;
@@ -119,6 +129,15 @@ export async function stopJob(id: number) {
 
 export async function triggerJob(id: number) {
   await api.post(`/api/jobs/${id}/trigger`);
+}
+
+export async function getJobGlue(id: number): Promise<JobGlue> {
+  const { data } = await api.get(`/api/jobs/${id}/glue`);
+  return data.data;
+}
+
+export async function saveJobGlue(id: number, glue: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) {
+  await api.post(`/api/jobs/${id}/glue`, glue);
 }
 
 export async function listUsers(): Promise<User[]> {

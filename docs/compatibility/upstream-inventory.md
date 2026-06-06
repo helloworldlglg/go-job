@@ -15,7 +15,7 @@
 | 调度策略 | admin/core | `backend/internal/scheduler` 初版间隔触发 | In Progress |
 | 路由策略 | core route | `backend/internal/trigger` 初版地址选择和分片广播 | In Progress |
 | 阻塞策略 | core/admin | API 字段已预留 | In Progress |
-| GLUE / 脚本任务 | admin/core | 表结构已预留 | In Progress |
+| GLUE / 脚本任务 | admin/core | 后端已保存 GLUE 源码历史并触发下发最新源码；IDE、版本回溯和脚本执行待补 | In Progress |
 | 日志和报表 | admin | 表结构和页面占位 | In Progress |
 | 告警 | admin | 字段已预留 | In Progress |
 | 权限 | admin | JWT + 权限字段雏形 | In Progress |

@@ -231,8 +231,12 @@ func (r Runner) runExecutor(job *model.JobInfo, logRow *model.JobLog, broadcastI
 	}
 	messages := make([]string, 0, attempts)
 	finalCode := 500
+	glue, err := r.repo.LatestGlue(job.ID)
+	if err != nil {
+		return "failed", 500, fmt.Sprintf("读取 GLUE 源码失败: %s", err.Error())
+	}
 	for attempt := 1; attempt <= attempts; attempt++ {
-		ret, err := r.executorClient(job, logRow).Run(protocol.TriggerParam{
+		param := protocol.TriggerParam{
 			JobID:                 job.ID,
 			ExecutorHandler:       job.ExecutorHandler,
 			ExecutorParams:        job.ExecutorParam,
@@ -243,7 +247,13 @@ func (r Runner) runExecutor(job *model.JobInfo, logRow *model.JobLog, broadcastI
 			GlueType:              job.GlueType,
 			BroadcastIndex:        broadcastIndex,
 			BroadcastTotal:        broadcastTotal,
-		})
+		}
+		if glue != nil {
+			param.GlueType = glue.GlueType
+			param.GlueSource = glue.GlueSource
+			param.GlueUpdatetime = glue.UpdateTime.UnixMilli()
+		}
+		ret, err := r.executorClient(job, logRow).Run(param)
 		if err != nil {
 			finalCode = 500
 			messages = append(messages, fmt.Sprintf("第%d次执行失败: %s", attempt, err.Error()))

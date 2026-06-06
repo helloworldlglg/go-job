@@ -78,3 +78,13 @@ type LogReport struct {
 	FailCount    int       `db:"fail_count" json:"failCount"`
 	UpdateTime   time.Time `db:"update_time" json:"updateTime"`
 }
+
+type JobGlue struct {
+	ID         int64     `db:"id" json:"id"`
+	JobID      int64     `db:"job_id" json:"jobId"`
+	GlueType   string    `db:"glue_type" json:"glueType"`
+	GlueSource string    `db:"glue_source" json:"glueSource"`
+	GlueRemark string    `db:"glue_remark" json:"glueRemark"`
+	AddTime    time.Time `db:"add_time" json:"addTime"`
+	UpdateTime time.Time `db:"update_time" json:"updateTime"`
+}

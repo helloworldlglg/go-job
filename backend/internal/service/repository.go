@@ -1,6 +1,7 @@
 package service
 
 import (
+	"database/sql"
 	"strings"
 	"time"
 
@@ -182,6 +183,25 @@ func (r *Repository) SaveJob(job model.JobInfo) error {
 	_, err := r.db.Exec(`UPDATE xxl_job_info SET job_group=?, job_desc=?, author=?, alarm_email=?, schedule_type=?, schedule_conf=?, misfire_strategy=?, executor_route_strategy=?, executor_handler=?, executor_param=?, executor_block_strategy=?, executor_timeout=?, executor_fail_retry_count=?, glue_type=?, child_jobid=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`,
 		job.JobGroup, job.JobDesc, job.Author, job.AlarmEmail, job.ScheduleType, job.ScheduleConf, job.MisfireStrategy, job.ExecutorRouteStrategy, job.ExecutorHandler, job.ExecutorParam, job.ExecutorBlockStrategy, job.ExecutorTimeout, job.ExecutorFailRetryCount, job.GlueType, job.ChildJobID, job.ID)
 	return err
+}
+
+func (r *Repository) SaveGlue(glue model.JobGlue) error {
+	_, err := r.db.Exec(`INSERT INTO xxl_job_log_glue(job_id, glue_type, glue_source, glue_remark)
+		VALUES (?, ?, ?, ?)`, glue.JobID, glue.GlueType, glue.GlueSource, glue.GlueRemark)
+	return err
+}
+
+func (r *Repository) LatestGlue(jobID int64) (*model.JobGlue, error) {
+	var row model.JobGlue
+	err := r.db.Get(&row, `SELECT id, job_id, glue_type, COALESCE(glue_source, '') AS glue_source, glue_remark, add_time, update_time
+		FROM xxl_job_log_glue WHERE job_id = ? ORDER BY update_time DESC, id DESC LIMIT 1`, jobID)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
 }
 
 func (r *Repository) DeleteJob(id int64) error {

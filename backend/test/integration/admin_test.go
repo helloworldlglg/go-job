@@ -255,6 +255,60 @@ func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	}
 }
 
+func TestGlueSourceIsSavedAndSentToExecutor(t *testing.T) {
+	var received struct {
+		GlueType       string `json:"glueType"`
+		GlueSource     string `json:"glueSource"`
+		GlueUpdatetime int64  `json:"glueUpdatetime"`
+	}
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Fatal(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"glue run ok"}`))
+	}))
+	defer executor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"glue-executor","title":"Glue Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"glue job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"glueHandler","glueType":"GLUE_SHELL"}`)
+	postJSON(t, app, token, "/api/jobs/1/glue", `{"glueType":"GLUE_SHELL","glueSource":"echo hello glue","glueRemark":"initial script"}`)
+
+	req, _ := http.NewRequest(http.MethodGet, "/api/jobs/1/glue", nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var glueBody struct {
+		Data struct {
+			JobID      int64  `json:"jobId"`
+			GlueType   string `json:"glueType"`
+			GlueSource string `json:"glueSource"`
+			GlueRemark string `json:"glueRemark"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&glueBody); err != nil {
+		t.Fatal(err)
+	}
+	if glueBody.Data.JobID != 1 || glueBody.Data.GlueType != "GLUE_SHELL" || glueBody.Data.GlueSource != "echo hello glue" || glueBody.Data.GlueRemark != "initial script" {
+		t.Fatalf("unexpected glue response: %+v", glueBody.Data)
+	}
+
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	if received.GlueType != "GLUE_SHELL" || received.GlueSource != "echo hello glue" || received.GlueUpdatetime <= 0 {
+		t.Fatalf("unexpected glue trigger param: %+v", received)
+	}
+}
+
 func TestManualTriggerRetriesAndTriggersChildJob(t *testing.T) {
 	var parentAttempts atomic.Int64
 	var childAttempts atomic.Int64

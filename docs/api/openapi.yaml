@@ -62,6 +62,35 @@ paths:
           schema: { type: integer, format: int64 }
       responses:
         "200": { description: trigger accepted with logId and execution status }
+  /api/jobs/{id}/glue:
+    get:
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200": { description: latest GLUE source for the job }
+    post:
+      security: [{ bearerAuth: [], csrfToken: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                glueType: { type: string }
+                glueSource: { type: string }
+                glueRemark: { type: string }
+      responses:
+        "200": { description: GLUE source saved as a new version }
   /api/logs/{id}/rolling:
     get:
       security: [{ bearerAuth: [] }]
