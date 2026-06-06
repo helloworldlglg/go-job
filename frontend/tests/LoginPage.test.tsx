@@ -1972,6 +1972,57 @@ describe('JobsPage', () => {
     expect(getSpy).toHaveBeenCalledWith('/api/jobs/1/glue/history');
   }, 10000);
 
+  it('shows success message after saving GLUE source', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 23,
+              jobGroup: 1,
+              jobDesc: 'glue success job',
+              author: 'tester',
+              scheduleType: 'CRON',
+              scheduleConf: '0/5 * * * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'glueSuccessHandler',
+              glueType: 'GLUE_SHELL',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      if (url === '/api/jobs/23/glue') {
+        return { data: { data: { id: 5, jobId: 23, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' } } };
+      }
+      if (url === '/api/jobs/23/glue/history') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /glue success job.*glueSuccessHandler.*已停止/ });
+    fireEvent.click(within(row).getByRole('button', { name: /GLUE/ }));
+    expect(await screen.findByDisplayValue('echo latest')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('备注'), { target: { value: 'success save' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存版本' }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/23/glue', {
+      glueType: 'GLUE_SHELL',
+      glueSource: 'echo latest',
+      glueRemark: 'success save'
+    }));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('GLUE 源码已保存'));
+  }, 10000);
+
   it('shows backend validation message when saving GLUE fails', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
