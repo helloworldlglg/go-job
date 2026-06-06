@@ -9,7 +9,7 @@ import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
 import { api } from '../src/api/client';
-import { getRollingLog, listGroups, listJobs, listLogs, listReports, listUsers, previewNextTriggerTimes } from '../src/api/admin';
+import { getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 
@@ -273,6 +273,53 @@ describe('JobsPage', () => {
     }));
     expect(getSpy).toHaveBeenCalledWith('/api/jobs/1/glue/history');
   }, 10000);
+
+  it('opens GLUE editor from legacy content envelopes', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 1,
+              jobGroup: 1,
+              jobDesc: 'legacy script job',
+              author: 'tester',
+              scheduleType: 'CRON',
+              scheduleConf: '0/5 * * * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'demoHandler',
+              glueType: 'GLUE_SHELL',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      if (url === '/api/jobs/1/glue') {
+        return { data: { content: { id: 2, jobId: 1, glueType: 'GLUE_SHELL', glueSource: 'echo legacy latest', glueRemark: 'legacy latest' } } };
+      }
+      if (url === '/api/jobs/1/glue/history') {
+        return {
+          data: {
+            content: [
+              { id: 2, jobId: 1, glueType: 'GLUE_SHELL', glueSource: 'echo legacy latest', glueRemark: 'legacy latest', updateTime: '2026-06-06T10:00:00Z' },
+              { id: 1, jobId: 1, glueType: 'GLUE_SHELL', glueSource: 'echo legacy old', glueRemark: 'legacy old', updateTime: '2026-06-06T09:00:00Z' }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /GLUE/ }));
+    expect(await screen.findByDisplayValue('echo legacy latest')).toBeInTheDocument();
+    expect(screen.getByText('legacy old')).toBeInTheDocument();
+  }, 10000);
 });
 
 describe('admin api compatibility helpers', () => {
@@ -378,6 +425,40 @@ describe('admin api compatibility helpers', () => {
 
     await expect(listReports()).resolves.toEqual([
       { id: 1, triggerDay: '2026-06-06', runningCount: 2, sucCount: 8, failCount: 1 }
+    ]);
+  });
+
+  it('reads job glue from legacy content field', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: { id: 3, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'legacy save' }
+      }
+    });
+
+    await expect(getJobGlue(8)).resolves.toEqual({
+      id: 3,
+      jobId: 8,
+      glueType: 'GLUE_SHELL',
+      glueSource: 'echo latest',
+      glueRemark: 'legacy save'
+    });
+  });
+
+  it('reads glue history from legacy content list', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: [
+          { id: 3, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' },
+          { id: 2, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo old', glueRemark: 'old' }
+        ]
+      }
+    });
+
+    await expect(listJobGlueHistory(8)).resolves.toEqual([
+      { id: 3, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' },
+      { id: 2, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo old', glueRemark: 'old' }
     ]);
   });
 

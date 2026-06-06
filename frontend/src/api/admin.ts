@@ -116,6 +116,11 @@ type LegacyPageEnvelope<T> = {
   recordsFiltered?: number;
 };
 
+type LegacyItemEnvelope<T> = {
+  data?: T;
+  content?: T;
+};
+
 function unwrapListData<T>(payload: { data?: T[] } & LegacyPageEnvelope<T>): T[] {
   if (Array.isArray(payload.data)) {
     return payload.data;
@@ -124,6 +129,10 @@ function unwrapListData<T>(payload: { data?: T[] } & LegacyPageEnvelope<T>): T[]
     return payload.content;
   }
   return [];
+}
+
+function unwrapItemData<T>(payload: LegacyItemEnvelope<T>): T {
+  return payload.data ?? payload.content ?? ({} as T);
 }
 
 export async function login(username: string, password: string) {
@@ -185,12 +194,12 @@ export async function triggerJob(id: number) {
 
 export async function getJobGlue(id: number): Promise<JobGlue> {
   const { data } = await api.get(`/api/jobs/${id}/glue`);
-  return data.data;
+  return unwrapItemData<JobGlue>(data);
 }
 
 export async function listJobGlueHistory(id: number): Promise<JobGlue[]> {
   const { data } = await api.get(`/api/jobs/${id}/glue/history`);
-  return data.data;
+  return unwrapListData<JobGlue>(data);
 }
 
 export async function saveJobGlue(id: number, glue: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) {
