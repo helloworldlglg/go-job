@@ -507,6 +507,44 @@ describe('JobsPage', () => {
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/8/start'));
   });
 
+  it('stops a running job from the list', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 9,
+              jobGroup: 1,
+              jobDesc: 'running import',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 2 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'runningHandler',
+              triggerStatus: 1
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /running import ops CRON 0 0 2 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 runningHandler 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '停止' }));
+    const confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/9/stop'));
+  });
+
   it('opens GLUE editor, backfills history, and saves a new version', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
