@@ -1015,6 +1015,38 @@ describe('LogsPage', () => {
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('日志已结束'));
   });
 
+  it('disables kill action for completed logs', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 14,
+              jobGroup: 1,
+              jobId: 9,
+              executorAddress: 'http://executor',
+              executorHandler: 'completedHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 200,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /14 9 http:\/\/executor completedHandler 成功 成功/ });
+    expect(within(row).getByRole('button', { name: /终止/ })).toBeDisabled();
+  });
+
   it('clears logs from the log page', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
