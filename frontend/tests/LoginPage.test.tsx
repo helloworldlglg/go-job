@@ -161,6 +161,46 @@ describe('LogsPage', () => {
     expect(getSpy).toHaveBeenCalledWith('/api/logs/7/rolling', { params: { fromLineNum: 2 } });
   }, 10000);
 
+  it('loads rolling log chunks from legacy content envelope', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: { fromLineNum?: number } }) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 8,
+              jobGroup: 1,
+              jobId: 1,
+              executorAddress: 'http://executor',
+              executorHandler: 'legacyHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      if (url === '/api/logs/8/rolling' && config?.params?.fromLineNum === 1) {
+        return { data: { content: { fromLineNum: 1, toLineNum: 1, content: 'legacy first line', end: false } } };
+      }
+      if (url === '/api/logs/8/rolling' && config?.params?.fromLineNum === 2) {
+        return { data: { content: { fromLineNum: 2, toLineNum: 2, content: 'legacy second line', end: true } } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: '查看日志' }, { timeout: 5000 }));
+    expect(await screen.findByText('legacy first line')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
+    await waitFor(() => expect(screen.getByText(/legacy first line\s+legacy second line/)).toBeInTheDocument());
+  }, 10000);
+
   it('kills a running log from the log page', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
@@ -528,6 +568,27 @@ describe('admin api compatibility helpers', () => {
       toLineNum: 2,
       content: 'legacy remote log',
       end: true
+    });
+  });
+
+  it('reads rolling log from legacy content envelope', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: {
+          fromLineNum: 3,
+          toLineNum: 4,
+          content: 'legacy content log',
+          end: false
+        }
+      }
+    });
+
+    await expect(getRollingLog(8, 3)).resolves.toEqual({
+      fromLineNum: 3,
+      toLineNum: 4,
+      content: 'legacy content log',
+      end: false
     });
   });
 });
