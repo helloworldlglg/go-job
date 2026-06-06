@@ -1038,6 +1038,42 @@ describe('LogsPage', () => {
     expect(clearBody.get('type')).toBe('9');
   });
 
+  it('clears logs with the currently selected executor and job scope', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/api/logs', { params: {} }));
+    fireEvent.change(screen.getByLabelText('筛选执行器'), { target: { value: '7' } });
+    fireEvent.change(screen.getByLabelText('筛选任务'), { target: { value: '9' } });
+    fireEvent.submit(screen.getByRole('spinbutton', { name: '筛选执行器' }).closest('form') as HTMLFormElement);
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/logs', {
+      params: {
+        jobGroup: 7,
+        jobId: 9
+      }
+    }));
+
+    fireEvent.click(await screen.findByRole('button', { name: /清理日志/ }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/clearLog', expect.any(URLSearchParams)));
+    const clearBody = postSpy.mock.calls.find(([url]) => url === '/joblog/clearLog')?.[1] as URLSearchParams;
+    expect(clearBody.get('jobGroup')).toBe('7');
+    expect(clearBody.get('jobId')).toBe('9');
+    expect(clearBody.get('type')).toBe('9');
+  });
+
   it('shows backend validation message when clearing logs fails', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {

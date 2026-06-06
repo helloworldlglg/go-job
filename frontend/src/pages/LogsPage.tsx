@@ -86,9 +86,11 @@ export function LogsPage() {
   };
   const submitClear = async () => {
     const values = await clearForm.validateFields();
+    const selectedJobGroup = values.jobGroup && values.jobGroup > 0 ? values.jobGroup : (filters.jobGroup ?? 0);
+    const selectedJobId = values.jobId && values.jobId > 0 ? values.jobId : (filters.jobId ?? 0);
     clearMutation.mutate({
-      jobGroup: values.jobGroup ?? 0,
-      jobId: values.jobId ?? 0,
+      jobGroup: selectedJobGroup,
+      jobId: selectedJobId,
       type: values.type
     });
   };
