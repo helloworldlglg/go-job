@@ -1865,6 +1865,62 @@ describe('JobsPage', () => {
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('GLUE 备注不能为空'));
   }, 10000);
 
+  it('keeps edited GLUE source and remark after a failed save', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 22,
+              jobGroup: 1,
+              jobDesc: 'glue retry job',
+              author: 'tester',
+              scheduleType: 'CRON',
+              scheduleConf: '0/5 * * * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'retryGlueHandler',
+              glueType: 'GLUE_SHELL',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      if (url === '/api/jobs/22/glue') {
+        return { data: { data: { id: 4, jobId: 22, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' } } };
+      }
+      if (url === '/api/jobs/22/glue/history') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: 'GLUE 备注不能为空'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /glue retry job.*retryGlueHandler.*已停止/ });
+    fireEvent.click(within(row).getByRole('button', { name: /GLUE/ }));
+    expect(await screen.findByDisplayValue('echo latest')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('源码'), { target: { value: 'echo modified' } });
+    fireEvent.change(screen.getByLabelText('备注'), { target: { value: 'retry remark' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存版本' }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('GLUE 备注不能为空'));
+    expect(screen.getByDisplayValue('echo modified')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('retry remark')).toBeInTheDocument();
+  }, 10000);
+
   it('opens GLUE editor from legacy content envelopes', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
