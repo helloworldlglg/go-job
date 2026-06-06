@@ -854,6 +854,8 @@ test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '调度日志' })).toBeVisible();
   await expect(page.getByText('demoHandler')).toBeVisible();
   await expect(page.getByText('failedHandler')).toBeVisible();
+  await expect(page.getByRole('row', { name: /42 7 .* demoHandler/ }).getByText('运行中')).toBeVisible();
+  await expect(page.getByRole('row', { name: /43 8 .* failedHandler/ }).getByText('失败')).toBeVisible();
 
   const searchRequest = page.waitForRequest((request) => {
     const url = new URL(request.url());

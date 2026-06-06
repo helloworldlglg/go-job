@@ -20,6 +20,19 @@ export function toLogListFilters(values: LogSearchForm): LogListFilters {
   return filters;
 }
 
+function renderLogStatus(triggerCode: number, handleCode: number) {
+  if (triggerCode !== 200) {
+    return <Tag>待触发</Tag>;
+  }
+  if (handleCode === 200) {
+    return <Tag color="green">成功</Tag>;
+  }
+  if (handleCode > 0) {
+    return <Tag color="red">失败</Tag>;
+  }
+  return <Tag color="processing">运行中</Tag>;
+}
+
 export function LogsPage() {
   const [clearForm] = Form.useForm();
   const [searchForm] = Form.useForm<LogSearchForm>();
@@ -157,8 +170,8 @@ export function LogsPage() {
           { title: '任务 ID', dataIndex: 'jobId', width: 96 },
           { title: '执行器地址', dataIndex: 'executorAddress' },
           { title: 'Handler', dataIndex: 'executorHandler' },
-          { title: '触发结果', dataIndex: 'triggerCode', render: (code: number) => code === 200 ? <Tag color="green">成功</Tag> : <Tag>待触发</Tag> },
-          { title: '执行结果', dataIndex: 'handleCode', render: (code: number) => code === 200 ? <Tag color="green">成功</Tag> : <Tag>待回调</Tag> },
+          { title: '触发结果', render: (_, record) => renderLogStatus(record.triggerCode, record.triggerCode === 200 ? 200 : 0) },
+          { title: '执行结果', render: (_, record) => renderLogStatus(record.triggerCode, record.handleCode) },
           { title: '触发时间', dataIndex: 'triggerTime' },
           {
             title: '操作',
