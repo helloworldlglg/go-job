@@ -219,6 +219,35 @@ describe('ReportsPage', () => {
     expect((bars[1] as HTMLElement).style.width).toBe('100%');
     expect((bars[2] as HTMLElement).style.width).toBe('0%');
   });
+
+  it('renders multiple trend rows in returned report order with matching chart dates', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          { id: 1, triggerDay: '2026-06-04', runningCount: 1, sucCount: 3, failCount: 2 },
+          { id: 2, triggerDay: '2026-06-06', runningCount: 4, sucCount: 2, failCount: 1 },
+          { id: 3, triggerDay: '2026-06-05', runningCount: 2, sucCount: 5, failCount: 0 }
+        ]
+      }
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ReportsPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('row', { name: /2026-06-06 4 2 1/ });
+    const chart = screen.getByLabelText('调度趋势图');
+    const chartRows = Array.from(chart.querySelectorAll('.report-chart-row'));
+    expect(chartRows).toHaveLength(3);
+    expect(chartRows.map((row) => row.querySelector('.report-chart-date')?.textContent)).toEqual([
+      '2026-06-04',
+      '2026-06-06',
+      '2026-06-05'
+    ]);
+  });
 });
 
 describe('DashboardPage', () => {
