@@ -352,6 +352,127 @@ describe('LogsPage', () => {
     await waitFor(() => expect(screen.getByText(/legacy first line\s+legacy second line/)).toBeInTheDocument());
   }, 10000);
 
+  it('shows loading state before the first rolling log chunk arrives', async () => {
+    vi.spyOn(api, 'get').mockImplementation((url: string, config?: { params?: { fromLineNum?: number } }) => {
+      if (url === '/api/logs') {
+        return Promise.resolve({
+          data: {
+            data: [{
+              id: 10,
+              jobGroup: 1,
+              jobId: 5,
+              executorAddress: 'http://executor',
+              executorHandler: 'slowHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        });
+      }
+      if (url === '/api/logs/10/rolling' && config?.params?.fromLineNum === 1) {
+        return new Promise((resolve) => {
+          setTimeout(() => resolve({ data: { data: { fromLineNum: 1, toLineNum: 1, content: 'slow first line', end: true } } }), 50);
+        });
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /10 5 http:\/\/executor slowHandler 成功 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '查看日志' }));
+
+    expect(await screen.findByText('加载中...')).toBeInTheDocument();
+    expect(await screen.findByText('slow first line')).toBeInTheDocument();
+  });
+
+  it('shows empty state when rolling log content is blank', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: { fromLineNum?: number } }) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 11,
+              jobGroup: 1,
+              jobId: 6,
+              executorAddress: 'http://executor',
+              executorHandler: 'emptyHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 200,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      if (url === '/api/logs/11/rolling' && config?.params?.fromLineNum === 1) {
+        return { data: { data: { fromLineNum: 1, toLineNum: 1, content: '', end: true } } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /11 6 http:\/\/executor emptyHandler 成功 成功/ });
+    fireEvent.click(within(row).getByRole('button', { name: '查看日志' }));
+
+    expect(await screen.findByText('暂无日志内容')).toBeInTheDocument();
+  });
+
+  it('shows backend validation message when loading rolling log fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: { fromLineNum?: number } }) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 12,
+              jobGroup: 1,
+              jobId: 7,
+              executorAddress: 'http://executor',
+              executorHandler: 'brokenHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      if (url === '/api/logs/12/rolling' && config?.params?.fromLineNum === 1) {
+        throw {
+          response: {
+            data: {
+              msg: '日志文件不存在'
+            }
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /12 7 http:\/\/executor brokenHandler 成功 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '查看日志' }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('日志文件不存在'));
+  });
+
   it('kills a running log from the log page', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
@@ -388,6 +509,49 @@ describe('LogsPage', () => {
     expect((postSpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('9');
   });
 
+  it('shows backend validation message when killing a log fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 13,
+              jobGroup: 1,
+              jobId: 8,
+              executorAddress: 'http://executor',
+              executorHandler: 'killFailHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '日志已结束'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /13 8 http:\/\/executor killFailHandler 成功 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: /终止/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认终止 13' }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('日志已结束'));
+  });
+
   it('clears logs from the log page', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
@@ -409,6 +573,33 @@ describe('LogsPage', () => {
     expect(clearBody.get('jobGroup')).toBe('0');
     expect(clearBody.get('jobId')).toBe('0');
     expect(clearBody.get('type')).toBe('9');
+  });
+
+  it('shows backend validation message when clearing logs fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '清理类型无效'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /清理日志/ }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('清理类型无效'));
   });
 
   it('maps log trigger time range to upstream filterTime', () => {
