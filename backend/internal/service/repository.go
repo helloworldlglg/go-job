@@ -396,6 +396,98 @@ func (r *Repository) GetLog(id int64) (*model.JobLog, error) {
 	return &row, nil
 }
 
+func (r *Repository) ClearLogs(jobGroup int64, jobID int64, clearType int) (int64, error) {
+	query := `SELECT id, job_group, job_id, executor_address, executor_handler, executor_param, trigger_time, trigger_code, COALESCE(trigger_msg, '') AS trigger_msg, handle_time, handle_code, COALESCE(handle_msg, '') AS handle_msg FROM xxl_job_log`
+	conditions, args := logFilterConditions(jobGroup, jobID)
+	switch clearType {
+	case 1, 2, 3, 4:
+		cutoff := time.Now()
+		switch clearType {
+		case 1:
+			cutoff = cutoff.AddDate(0, -1, 0)
+		case 2:
+			cutoff = cutoff.AddDate(0, -3, 0)
+		case 3:
+			cutoff = cutoff.AddDate(0, -6, 0)
+		case 4:
+			cutoff = cutoff.AddDate(-1, 0, 0)
+		}
+		conditions = append(conditions, "trigger_time < ?")
+		args = append(args, cutoff.Format("2006-01-02 15:04:05"))
+	case 5, 6, 7, 8:
+		keep := map[int]int{5: 1000, 6: 10000, 7: 30000, 8: 100000}[clearType]
+		subConditions, subArgs := logFilterConditions(jobGroup, jobID)
+		subQuery := `SELECT id FROM xxl_job_log`
+		if len(subConditions) > 0 {
+			subQuery += " WHERE " + strings.Join(subConditions, " AND ")
+		}
+		subQuery += ` ORDER BY id DESC LIMIT ?`
+		conditions = append(conditions, "id NOT IN ("+subQuery+")")
+		args = append(args, subArgs...)
+		args = append(args, keep)
+	case 9:
+	default:
+		return 0, sql.ErrNoRows
+	}
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	var logs []model.JobLog
+	if err := r.db.Select(&logs, query, args...); err != nil {
+		return 0, err
+	}
+	if len(logs) == 0 {
+		return 0, nil
+	}
+	ids := make([]int64, 0, len(logs))
+	for _, logRow := range logs {
+		ids = append(ids, logRow.ID)
+		if logRow.TriggerTime == nil {
+			continue
+		}
+		runningDelta, successDelta, failDelta := reportRemovalDeltas(logRow.HandleCode)
+		if err := r.adjustReportCounts(*logRow.TriggerTime, runningDelta, successDelta, failDelta); err != nil {
+			return 0, err
+		}
+	}
+	deleteQuery, deleteArgs, err := sqlx.In(`DELETE FROM xxl_job_log WHERE id IN (?)`, ids)
+	if err != nil {
+		return 0, err
+	}
+	result, err := r.db.Exec(r.db.Rebind(deleteQuery), deleteArgs...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+func reportRemovalDeltas(code int) (int, int, int) {
+	switch reportBucket(code) {
+	case "running":
+		return -1, 0, 0
+	case "success":
+		return 0, -1, 0
+	case "fail":
+		return 0, 0, -1
+	default:
+		return 0, 0, 0
+	}
+}
+
+func logFilterConditions(jobGroup int64, jobID int64) ([]string, []interface{}) {
+	conditions := []string{}
+	args := []interface{}{}
+	if jobGroup > 0 {
+		conditions = append(conditions, "job_group = ?")
+		args = append(args, jobGroup)
+	}
+	if jobID > 0 {
+		conditions = append(conditions, "job_id = ?")
+		args = append(args, jobID)
+	}
+	return conditions, args
+}
+
 func (r *Repository) ListReports() ([]model.LogReport, error) {
 	var rows []model.LogReport
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_log_report ORDER BY trigger_day DESC LIMIT 30`)

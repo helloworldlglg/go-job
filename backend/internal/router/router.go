@@ -77,6 +77,8 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	legacy.All("/jobinfo/nextTriggerTime", h.nextTriggerTime)
 	legacy.All("/joblog/pageList", h.logs)
 	legacy.All("/joblog/logDetailCat", h.rollingLogByRequestID)
+	legacy.Post("/joblog/logKill", h.killLogByRequestID)
+	legacy.Post("/joblog/clearLog", h.clearLog)
 	legacy.All("/user/pageList", h.requireAdmin, h.users)
 	legacy.Post("/user/add", h.requireAdmin, h.saveUser)
 	legacy.Post("/user/update", h.requireAdmin, h.saveUser)
@@ -537,6 +539,71 @@ func (h Handler) rollingLogID(c *fiber.Ctx, id int64) error {
 			"end":         logRow.HandleCode != 0,
 		},
 	})
+}
+
+func (h Handler) killLogByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id", "logId")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "logId 必填"})
+	}
+	logRow, err := h.repo.GetLog(id)
+	if err != nil {
+		return err
+	}
+	if !canAccessGroup(c.Locals("claims").(*auth.Claims), logRow.JobGroup) {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
+	}
+	if logRow.TriggerCode != 200 {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "仅已触发日志可终止"})
+	}
+	if strings.TrimSpace(logRow.ExecutorAddress) == "" {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "日志缺少执行器地址"})
+	}
+	ret, err := executorclient.ExecutorClient{
+		BaseURL: logRow.ExecutorAddress,
+		Token:   h.cfg.Executor.Token,
+		Client:  &http.Client{Timeout: 5 * time.Second},
+	}.Kill(protocol.KillParam{JobID: logRow.JobID})
+	if err != nil {
+		return c.Status(502).JSON(fiber.Map{"code": 502, "msg": err.Error()})
+	}
+	if ret.Code != 200 {
+		return c.Status(400).JSON(fiber.Map{"code": ret.Code, "msg": ret.Msg})
+	}
+	msg := "人工终止"
+	if ret.Msg != "" {
+		msg += ": " + ret.Msg
+	}
+	if err := h.repo.UpdateLogHandle(logRow.ID, 500, msg); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true, "content": ret.Msg, "msg": ret.Msg})
+}
+
+func (h Handler) clearLog(c *fiber.Ctx) error {
+	jobGroup, err := requestInt64(c, "jobGroup")
+	if err != nil {
+		jobGroup = 0
+	}
+	jobID, err := requestInt64(c, "jobId")
+	if err != nil {
+		jobID = 0
+	}
+	clearType, err := requestInt64(c, "type")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "清理类型必填"})
+	}
+	if !canAccessGroup(c.Locals("claims").(*auth.Claims), jobGroup) {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
+	}
+	affected, err := h.repo.ClearLogs(jobGroup, jobID, int(clearType))
+	if err == sql.ErrNoRows {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "清理类型无效"})
+	}
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true, "content": affected})
 }
 
 func (h Handler) executorLog(logRow *model.JobLog, fromLineNum int) (*protocol.LogResult, error) {

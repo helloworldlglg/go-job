@@ -115,10 +115,17 @@ func TestJobLifecycleActions(t *testing.T) {
 
 func TestLegacyAdminPathAliases(t *testing.T) {
 	var runCalled atomic.Int64
+	var killCalled atomic.Int64
 	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/log" {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"code":200,"content":"legacy remote log","fromLineNum":1,"toLineNum":1,"end":true}`))
+			return
+		}
+		if r.URL.Path == "/kill" {
+			killCalled.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":200,"msg":"legacy kill ok"}`))
 			return
 		}
 		if r.URL.Path != "/run" {
@@ -161,6 +168,12 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("legacy rolling log: want 200 got %d", resp.StatusCode)
 	}
+	postForm(t, app, token, csrfToken, "/joblog/logKill", fmt.Sprintf("id=%d", logID))
+	if killCalled.Load() != 1 {
+		t.Fatalf("legacy logKill should call executor once, got %d", killCalled.Load())
+	}
+	postForm(t, app, token, csrfToken, "/joblog/clearLog", "jobGroup=1&jobId=1&type=9")
+	assertListCount(t, app, token, "/joblog/pageList", 0)
 
 	req, _ = http.NewRequest(http.MethodGet, "/chartInfo", nil)
 	setAuthHeaders(req, token)

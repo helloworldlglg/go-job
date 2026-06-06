@@ -26,6 +26,10 @@ func (c ExecutorClient) IdleBeat(param protocol.IdleBeatParam) (*protocol.Return
 	return c.post("/idleBeat", param)
 }
 
+func (c ExecutorClient) Kill(param protocol.KillParam) (*protocol.ReturnT, error) {
+	return c.post("/kill", param)
+}
+
 func (c ExecutorClient) Log(param protocol.LogParam) (*protocol.LogResult, error) {
 	var ret protocol.LogResult
 	if err := c.postInto("/log", param, &ret); err != nil {
