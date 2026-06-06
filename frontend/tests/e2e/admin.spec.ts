@@ -192,6 +192,125 @@ test('admin can edit a user through UI', async ({ page }) => {
   });
 });
 
+test('admin can edit, start, stop, trigger, and delete a job through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+
+  let jobs = [{
+    id: 8,
+    jobGroup: 1,
+    jobDesc: 'nightly import',
+    author: 'ops',
+    scheduleType: 'CRON',
+    scheduleConf: '0 0 1 * * ?',
+    misfireStrategy: 'DO_NOTHING',
+    executorRouteStrategy: 'FIRST',
+    executorBlockStrategy: 'SERIAL_EXECUTION',
+    executorTimeout: 0,
+    executorFailRetryCount: 0,
+    glueType: 'BEAN',
+    executorHandler: 'importHandler',
+    executorParam: '',
+    childJobId: '',
+    alarmEmail: '',
+    triggerStatus: 0
+  }];
+
+  await page.route('**/api/jobs', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: { code: 200, msg: null, data: jobs } });
+      return;
+    }
+    const payload = request.postDataJSON();
+    jobs = [{ ...jobs[0], ...payload }];
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+  await page.route('**/api/jobs/8/start', async (route) => {
+    jobs = [{ ...jobs[0], triggerStatus: 1 }];
+    await route.fulfill({ json: { code: 200, msg: null, data: { id: 8, status: 'started' } } });
+  });
+  await page.route('**/api/jobs/8/stop', async (route) => {
+    jobs = [{ ...jobs[0], triggerStatus: 0 }];
+    await route.fulfill({ json: { code: 200, msg: null, data: { id: 8, status: 'stopped' } } });
+  });
+  await page.route('**/api/jobs/8/trigger', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: { id: 8, status: 'triggered' } } });
+  });
+  await page.route('**/api/jobs/8', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      jobs = [];
+      await route.fulfill({ json: { code: 200, msg: null, data: true } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByRole('link', { name: '任务管理' }).click();
+  await expect(page.getByRole('heading', { name: '任务管理' })).toBeVisible();
+  const jobRow = page.getByRole('row', { name: /nightly import .* importHandler/ });
+  await expect(jobRow).toBeVisible();
+
+  await jobRow.getByRole('button', { name: '编辑' }).click();
+  await page.getByLabel('任务描述').fill('nightly import edited');
+  await page.getByLabel('负责人').fill('release');
+  await page.getByText('高级配置').click();
+  await page.getByLabel('失败重试次数').fill('3');
+
+  const editRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/jobs') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  const editPayload = (await editRequest).postDataJSON();
+  expect(editPayload).toMatchObject({
+    id: 8,
+    jobDesc: 'nightly import edited',
+    author: 'release',
+    executorFailRetryCount: 3,
+    executorHandler: 'importHandler'
+  });
+  await expect(page.getByText('nightly import edited')).toBeVisible();
+
+  const startRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/jobs/8/start') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('row', { name: /nightly import edited/ }).getByRole('button', { name: '启动' }).click();
+  await page.locator('.ant-popover').filter({ hasText: '启动任务' }).getByRole('button', { name: /确\s*定/ }).click();
+  await startRequest;
+  await expect(page.getByRole('row', { name: /nightly import edited .*运行中/ })).toBeVisible();
+
+  const stopRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/jobs/8/stop') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('row', { name: /nightly import edited/ }).getByRole('button', { name: '停止' }).click();
+  await page.locator('.ant-popover').filter({ hasText: '停止任务' }).getByRole('button', { name: /确\s*定/ }).click();
+  await stopRequest;
+  await expect(page.getByRole('row', { name: /nightly import edited .*已停止/ })).toBeVisible();
+
+  const triggerRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/jobs/8/trigger') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('row', { name: /nightly import edited/ }).getByRole('button', { name: '触发' }).click();
+  await triggerRequest;
+
+  const deleteRequest = page.waitForRequest((request) =>
+    request.method() === 'DELETE' &&
+    request.url().includes('/api/jobs/8') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('row', { name: /nightly import edited/ }).getByRole('button', { name: '删除' }).click();
+  await page.locator('.ant-popover').filter({ hasText: '删除任务' }).getByRole('button', { name: /确\s*定/ }).click();
+  await deleteRequest;
+  await expect(page.getByText('nightly import edited')).not.toBeVisible();
+});
+
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
