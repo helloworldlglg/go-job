@@ -2216,6 +2216,27 @@ describe('ProfilePage', () => {
 
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('新密码不能与旧密码相同'));
   });
+
+  it('keeps the typed password after a failed password change', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '后端校验失败'
+        }
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ProfilePage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.change(screen.getByLabelText('新密码'), { target: { value: 'keep-me-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue('keep-me-123'));
+  });
 });
 
 describe('AppLayout permissions', () => {
