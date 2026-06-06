@@ -13,7 +13,7 @@
 | Executor 协议 | `xxl-job-core` | `backend/pkg/protocol` | In Progress |
 | OpenAPI | 上游无完整现代 OpenAPI | `docs/api/openapi.yaml` | In Progress |
 | 调度策略 | admin/core | `backend/internal/scheduler` 初版间隔触发 | In Progress |
-| 路由策略 | core route | 待实现 executor route 包 | Not Started |
+| 路由策略 | core route | `backend/internal/trigger` 初版地址选择和分片广播 | In Progress |
 | 阻塞策略 | core/admin | API 字段已预留 | In Progress |
 | GLUE / 脚本任务 | admin/core | 表结构已预留 | In Progress |
 | 日志和报表 | admin | 表结构和页面占位 | In Progress |

@@ -290,7 +290,7 @@ func (h Handler) triggerJob(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "logId": result.LogID, "childLogIds": result.ChildLogIDs, "status": result.Status}})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status}})
 }
 
 func (h Handler) logs(c *fiber.Ctx) error {

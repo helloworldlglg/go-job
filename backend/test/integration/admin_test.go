@@ -337,6 +337,78 @@ func TestManualTriggerRetriesAndTriggersChildJob(t *testing.T) {
 	}
 }
 
+func TestManualTriggerShardingBroadcastsAllExecutorAddresses(t *testing.T) {
+	var firstCalled atomic.Int64
+	var secondCalled atomic.Int64
+	executor := func(counter *atomic.Int64, wantIndex int) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/run" {
+				t.Fatalf("unexpected executor path: %s", r.URL.Path)
+			}
+			var req struct {
+				ExecutorHandler string `json:"executorHandler"`
+				BroadcastIndex  int    `json:"broadcastIndex"`
+				BroadcastTotal  int    `json:"broadcastTotal"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatal(err)
+			}
+			if req.ExecutorHandler != "broadcastHandler" || req.BroadcastIndex != wantIndex || req.BroadcastTotal != 2 {
+				t.Fatalf("unexpected broadcast param: %+v", req)
+			}
+			counter.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":200,"msg":"broadcast ok"}`))
+		}))
+	}
+	firstExecutor := executor(&firstCalled, 0)
+	defer firstExecutor.Close()
+	secondExecutor := executor(&secondCalled, 1)
+	defer secondExecutor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"broadcast-executor","title":"Broadcast Executor","addressType":1,"addressList":%q}`, firstExecutor.URL+","+secondExecutor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"broadcast job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"SHARDING_BROADCAST","executorHandler":"broadcastHandler"}`)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/jobs/1/trigger", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("trigger: want 200 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Data struct {
+			LogID  int64   `json:"logId"`
+			LogIDs []int64 `json:"logIds"`
+			Status string  `json:"status"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Data.Status != "broadcast_handled" || body.Data.LogID == 0 || len(body.Data.LogIDs) != 2 {
+		t.Fatalf("unexpected broadcast result: %+v", body.Data)
+	}
+	if firstCalled.Load() != 1 || secondCalled.Load() != 1 {
+		t.Fatalf("expected both executors called once, first=%d second=%d", firstCalled.Load(), secondCalled.Load())
+	}
+	logs := listLogs(t, app, token)
+	if len(logs) != 2 {
+		t.Fatalf("want two broadcast logs, got %+v", logs)
+	}
+	if !logAddressExists(logs, firstExecutor.URL) || !logAddressExists(logs, secondExecutor.URL) {
+		t.Fatalf("broadcast logs missing executor addresses: %+v", logs)
+	}
+}
+
 func TestSchedulerTriggersRunningJob(t *testing.T) {
 	var runCalled atomic.Int64
 	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -615,10 +687,11 @@ func latestLogID(t *testing.T, app interface {
 }
 
 type testLogRow struct {
-	ID         int64  `json:"id"`
-	JobID      int64  `json:"jobId"`
-	HandleCode int    `json:"handleCode"`
-	HandleMsg  string `json:"handleMsg"`
+	ID              int64  `json:"id"`
+	JobID           int64  `json:"jobId"`
+	ExecutorAddress string `json:"executorAddress"`
+	HandleCode      int    `json:"handleCode"`
+	HandleMsg       string `json:"handleMsg"`
 }
 
 func listLogs(t *testing.T, app interface {
@@ -649,6 +722,15 @@ func logByJobID(t *testing.T, logs []testLogRow, jobID int64) testLogRow {
 	}
 	t.Fatalf("missing log for job %d: %+v", jobID, logs)
 	return testLogRow{}
+}
+
+func logAddressExists(logs []testLogRow, address string) bool {
+	for _, row := range logs {
+		if row.ExecutorAddress == address {
+			return true
+		}
+	}
+	return false
 }
 
 func setAuthHeaders(req *http.Request, token string) {

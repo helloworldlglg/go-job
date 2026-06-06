@@ -1,7 +1,6 @@
 package service
 
 import (
-	"database/sql"
 	"strings"
 	"time"
 
@@ -197,24 +196,36 @@ func (r *Repository) CreateTriggerLog(id int64) (*model.JobInfo, *model.JobLog, 
 	if err := r.db.Get(&job, `SELECT * FROM xxl_job_info WHERE id = ?`, id); err != nil {
 		return nil, nil, err
 	}
-	address, err := r.executorAddress(job.JobGroup)
+	addresses, err := r.ExecutorAddresses(job.JobGroup)
 	if err != nil {
 		return nil, nil, err
 	}
-	result, err := r.db.Exec(`INSERT INTO xxl_job_log(job_group, job_id, executor_address, executor_handler, executor_param, trigger_time, trigger_code, trigger_msg)
-		VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 200, ?)`, job.JobGroup, job.ID, address, job.ExecutorHandler, job.ExecutorParam, "手动触发已创建")
-	if err != nil {
-		return nil, nil, err
+	address := ""
+	if len(addresses) > 0 {
+		address = addresses[0]
 	}
-	logID, err := result.LastInsertId()
-	if err != nil {
-		return nil, nil, err
-	}
-	logRow, err := r.GetLog(logID)
+	logRow, err := r.CreateTriggerLogWithAddress(job, address, "手动触发已创建")
 	if err != nil {
 		return nil, nil, err
 	}
 	return &job, logRow, nil
+}
+
+func (r *Repository) CreateTriggerLogWithAddress(job model.JobInfo, address string, triggerMsg string) (*model.JobLog, error) {
+	result, err := r.db.Exec(`INSERT INTO xxl_job_log(job_group, job_id, executor_address, executor_handler, executor_param, trigger_time, trigger_code, trigger_msg)
+		VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 200, ?)`, job.JobGroup, job.ID, address, job.ExecutorHandler, job.ExecutorParam, triggerMsg)
+	if err != nil {
+		return nil, err
+	}
+	logID, err := result.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+	logRow, err := r.GetLog(logID)
+	if err != nil {
+		return nil, err
+	}
+	return logRow, nil
 }
 
 func (r *Repository) UpdateLogHandle(logID int64, code int, msg string) error {
@@ -222,34 +233,44 @@ func (r *Repository) UpdateLogHandle(logID int64, code int, msg string) error {
 	return err
 }
 
-func (r *Repository) executorAddress(groupID int64) (string, error) {
+func (r *Repository) ExecutorAddresses(groupID int64) ([]string, error) {
 	group, err := r.GetGroup(groupID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if address := firstAddress(group.AddressList); address != "" {
-		return address, nil
+	if addresses := splitAddresses(group.AddressList); len(addresses) > 0 {
+		return addresses, nil
 	}
-	if address := firstAddress(group.RegistryList); address != "" {
-		return address, nil
+	if addresses := splitAddresses(group.RegistryList); len(addresses) > 0 {
+		return addresses, nil
 	}
-	var registryAddress string
-	err = r.db.Get(&registryAddress, `SELECT registry_value FROM xxl_job_registry WHERE registry_group='EXECUTOR' AND registry_key=? ORDER BY update_time DESC LIMIT 1`, group.AppName)
-	if err == sql.ErrNoRows {
-		return "", nil
+	var rows []string
+	err = r.db.Select(&rows, `SELECT registry_value FROM xxl_job_registry WHERE registry_group='EXECUTOR' AND registry_key=? AND update_time>=? ORDER BY update_time DESC`, group.AppName, time.Now().Add(-90*time.Second).Format("2006-01-02 15:04:05"))
+	if err != nil {
+		return nil, err
 	}
-	return strings.TrimSpace(registryAddress), err
+	return uniqueAddresses(rows), nil
 }
 
-func firstAddress(addresses string) string {
-	for _, part := range strings.FieldsFunc(addresses, func(r rune) bool {
+func splitAddresses(addresses string) []string {
+	return uniqueAddresses(strings.FieldsFunc(addresses, func(r rune) bool {
 		return r == ',' || r == '\n' || r == '\r' || r == ';'
-	}) {
+	}))
+}
+
+func uniqueAddresses(parts []string) []string {
+	result := make([]string, 0, len(parts))
+	seen := map[string]bool{}
+	for _, part := range parts {
 		if address := strings.TrimSpace(part); address != "" {
-			return address
+			if seen[address] {
+				continue
+			}
+			seen[address] = true
+			result = append(result, address)
 		}
 	}
-	return ""
+	return result
 }
 
 func (r *Repository) ListLogs() ([]model.JobLog, error) {

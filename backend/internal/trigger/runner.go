@@ -2,6 +2,8 @@ package trigger
 
 import (
 	"fmt"
+	"hash/fnv"
+	"math/rand"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,6 +26,7 @@ type Runner struct {
 type Result struct {
 	Status      string
 	LogID       int64
+	LogIDs      []int64
 	ChildLogIDs []int64
 }
 
@@ -36,21 +39,58 @@ func (r Runner) Trigger(jobID int64) (Result, error) {
 }
 
 func (r Runner) trigger(jobID int64, depth int) (Result, error) {
-	job, logRow, err := r.repo.CreateTriggerLog(jobID)
+	job, err := r.repo.GetJob(jobID)
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{Status: "triggered", LogID: logRow.ID}
-	if logRow.ExecutorAddress == "" {
-		result.Status = "no_executor"
-		return result, r.repo.UpdateLogHandle(logRow.ID, 500, "未找到可用执行器地址")
+	addresses, err := r.repo.ExecutorAddresses(job.JobGroup)
+	if err != nil {
+		return Result{}, err
 	}
-	status, code, msg := r.runExecutor(job, logRow)
-	result.Status = status
-	if err := r.repo.UpdateLogHandle(logRow.ID, code, msg); err != nil {
-		return result, err
+	selectedAddresses := selectAddresses(*job, addresses)
+	if len(selectedAddresses) == 0 {
+		logRow, err := r.repo.CreateTriggerLogWithAddress(*job, "", "触发已创建")
+		if err != nil {
+			return Result{}, err
+		}
+		result := Result{Status: "no_executor", LogID: logRow.ID, LogIDs: []int64{logRow.ID}}
+		if err := r.repo.UpdateLogHandle(logRow.ID, 500, "未找到可用执行器地址"); err != nil {
+			return result, err
+		}
+		return result, nil
 	}
-	if code == 200 && depth < maxChildDepth {
+
+	result := Result{Status: "triggered"}
+	allSucceeded := true
+	messages := make([]string, 0, len(selectedAddresses))
+	for index, address := range selectedAddresses {
+		triggerMsg := "触发已创建"
+		if len(selectedAddresses) > 1 {
+			triggerMsg = fmt.Sprintf("分片触发已创建 %d/%d", index+1, len(selectedAddresses))
+		}
+		logRow, err := r.repo.CreateTriggerLogWithAddress(*job, address, triggerMsg)
+		if err != nil {
+			return result, err
+		}
+		if result.LogID == 0 {
+			result.LogID = logRow.ID
+		}
+		result.LogIDs = append(result.LogIDs, logRow.ID)
+		status, code, msg := r.runExecutor(job, logRow, index, len(selectedAddresses))
+		if status != "handled" {
+			allSucceeded = false
+		}
+		messages = append(messages, fmt.Sprintf("%s: %s", address, status))
+		if err := r.repo.UpdateLogHandle(logRow.ID, code, msg); err != nil {
+			return result, err
+		}
+	}
+	if !allSucceeded {
+		result.Status = "failed"
+		return result, nil
+	}
+	result.Status = "handled"
+	if depth < maxChildDepth {
 		childIDs := parseChildJobIDs(job.ChildJobID)
 		for _, childID := range childIDs {
 			childResult, err := r.trigger(childID, depth+1)
@@ -60,13 +100,60 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 			result.ChildLogIDs = append(result.ChildLogIDs, childResult.LogID)
 		}
 	}
+	if len(messages) > 1 {
+		result.Status = "broadcast_handled"
+	}
 	return result, nil
 }
 
-func (r Runner) runExecutor(job *model.JobInfo, logRow *model.JobLog) (string, int, string) {
+func selectAddresses(job model.JobInfo, addresses []string) []string {
+	if len(addresses) == 0 {
+		return nil
+	}
+	strategy := strings.ToUpper(strings.TrimSpace(job.ExecutorRouteStrategy))
+	switch strategy {
+	case "SHARDING_BROADCAST":
+		return addresses
+	case "LAST":
+		return []string{addresses[len(addresses)-1]}
+	case "RANDOM":
+		return []string{addresses[rand.New(rand.NewSource(time.Now().UnixNano())).Intn(len(addresses))]}
+	case "CONSISTENT_HASH":
+		return []string{addresses[consistentIndex(job.ExecutorHandler, len(addresses))]}
+	case "ROUND":
+		return []string{addresses[roundIndex(job, len(addresses))]}
+	default:
+		return []string{addresses[0]}
+	}
+}
+
+func consistentIndex(key string, total int) int {
+	if total <= 1 {
+		return 0
+	}
+	hash := fnv.New32a()
+	_, _ = hash.Write([]byte(key))
+	return int(hash.Sum32() % uint32(total))
+}
+
+func roundIndex(job model.JobInfo, total int) int {
+	if total <= 1 {
+		return 0
+	}
+	base := job.TriggerLastTime
+	if base == 0 {
+		base = time.Now().UnixNano()
+	}
+	return int(base % int64(total))
+}
+
+func (r Runner) runExecutor(job *model.JobInfo, logRow *model.JobLog, broadcastIndex int, broadcastTotal int) (string, int, string) {
 	attempts := 1 + job.ExecutorFailRetryCount
 	if attempts < 1 {
 		attempts = 1
+	}
+	if broadcastTotal < 1 {
+		broadcastTotal = 1
 	}
 	messages := make([]string, 0, attempts)
 	finalCode := 500
@@ -80,8 +167,8 @@ func (r Runner) runExecutor(job *model.JobInfo, logRow *model.JobLog) (string, i
 			LogID:                 logRow.ID,
 			LogDateTime:           time.Now().UnixMilli(),
 			GlueType:              job.GlueType,
-			BroadcastIndex:        0,
-			BroadcastTotal:        1,
+			BroadcastIndex:        broadcastIndex,
+			BroadcastTotal:        broadcastTotal,
 		})
 		if err != nil {
 			finalCode = 500

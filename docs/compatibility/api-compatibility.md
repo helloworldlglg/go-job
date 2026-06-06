@@ -17,7 +17,7 @@
 | 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
-| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 响应 `logId`, `childLogIds`, `status` | In Progress |
+| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 响应 `logId`, `logIds`, `childLogIds`, `status` | In Progress |
 | 调度日志 | GET | `/api/logs` | `jobId`, `triggerCode`, `handleCode` | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount` | In Progress |
@@ -44,7 +44,7 @@
 - Admin 授权：`role=1` 为管理员；普通用户访问 `/api/users` 和执行器写操作返回 403；普通用户的执行器和任务列表按 JWT `permission` 中的执行器 ID 过滤；任务写操作和触发操作按任务所属执行器校验。
 - Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
 - 执行器注册：`/api/executor/registry` 会写入 `xxl_job_registry`，执行器列表返回 90 秒内在线地址；scheduler tick 会清理过期注册项。
-- 手动触发和初版周期触发：Go 版会选择执行器地址，写入 `xxl_job_log`，调用执行器 `/run`，并将返回码和消息写回 handle 结果；`/run` 请求会传递 `executorBlockStrategy`、`executorTimeout`、`glueType` 等任务配置；`executorFailRetryCount` 会驱动失败重试，父任务最终成功后会按 `childJobId` 创建并触发子任务日志；当前 scheduler 覆盖 `FIX_RATE`、`FIX_DELAY` 秒级间隔和 `0/N * * * * ?` 形式 CRON，完整 CRON、路由选择算法、阻塞控制、分片广播和告警通知仍待补齐。
+- 手动触发和初版周期触发：Go 版会选择执行器地址，写入 `xxl_job_log`，调用执行器 `/run`，并将返回码和消息写回 handle 结果；`/run` 请求会传递 `executorBlockStrategy`、`executorTimeout`、`glueType` 等任务配置；`executorFailRetryCount` 会驱动失败重试，父任务最终成功后会按 `childJobId` 创建并触发子任务日志；执行器地址支持手动地址列表和在线注册地址列表，路由策略已覆盖 `FIRST`、`LAST`、`ROUND`、`RANDOM`、`CONSISTENT_HASH` 和 `SHARDING_BROADCAST`，广播会生成多条日志并传递 `broadcastIndex` / `broadcastTotal`；当前 scheduler 覆盖 `FIX_RATE`、`FIX_DELAY` 秒级间隔和 `0/N * * * * ?` 形式 CRON，完整 CRON、FAILOVER/BUSYOVER 心跳避让、阻塞控制和告警通知仍待补齐。
 - Rolling Log：如果日志存在 `executor_address`，优先调用执行器 `/log` 拉取远程日志；执行器不可用时回退本地 trigger/handle 日志。
 
 ## 兼容性差异
