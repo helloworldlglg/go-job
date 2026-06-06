@@ -52,6 +52,24 @@ func TestNextScheduleTimeCronQuartzWeekday(t *testing.T) {
 	}
 }
 
+func TestNextScheduleTimeCronMonthAndWeekdayAliases(t *testing.T) {
+	now := time.Date(2025, 12, 31, 10, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 0 9 ? JAN MON"}, now)
+	want := time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronLastDayOfMonth(t *testing.T) {
+	now := time.Date(2026, 2, 27, 9, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 0 8 L * ?"}, now)
+	want := time.Date(2026, 2, 28, 8, 0, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
 func TestNextScheduleTimeCronFallsBackOnInvalidExpression(t *testing.T) {
 	now := time.Date(2026, 6, 6, 10, 0, 0, 0, time.UTC)
 	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "bad cron"}, now)

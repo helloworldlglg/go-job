@@ -18,6 +18,7 @@ type cronExpression struct {
 	hasYear    bool
 	anyDay     bool
 	anyWeekday bool
+	lastDay    bool
 }
 
 type fieldSet map[int]bool
@@ -27,27 +28,27 @@ func parseCronExpression(expr string) (*cronExpression, error) {
 	if len(fields) != 6 && len(fields) != 7 {
 		return nil, fmt.Errorf("cron requires 6 or 7 fields")
 	}
-	seconds, err := parseCronField(fields[0], 0, 59, false)
+	seconds, err := parseCronField(fields[0], 0, 59, false, nil)
 	if err != nil {
 		return nil, fmt.Errorf("seconds: %w", err)
 	}
-	minutes, err := parseCronField(fields[1], 0, 59, false)
+	minutes, err := parseCronField(fields[1], 0, 59, false, nil)
 	if err != nil {
 		return nil, fmt.Errorf("minutes: %w", err)
 	}
-	hours, err := parseCronField(fields[2], 0, 23, false)
+	hours, err := parseCronField(fields[2], 0, 23, false, nil)
 	if err != nil {
 		return nil, fmt.Errorf("hours: %w", err)
 	}
-	days, err := parseCronField(fields[3], 1, 31, true)
+	days, lastDay, err := parseDayOfMonthField(fields[3])
 	if err != nil {
 		return nil, fmt.Errorf("days: %w", err)
 	}
-	months, err := parseCronField(fields[4], 1, 12, false)
+	months, err := parseCronField(fields[4], 1, 12, false, monthAliases)
 	if err != nil {
 		return nil, fmt.Errorf("months: %w", err)
 	}
-	weekdays, err := parseCronField(fields[5], 0, 7, true)
+	weekdays, err := parseCronField(fields[5], 0, 7, true, weekdayAliases)
 	if err != nil {
 		return nil, fmt.Errorf("weekdays: %w", err)
 	}
@@ -61,9 +62,10 @@ func parseCronExpression(expr string) (*cronExpression, error) {
 		weekdays:   weekdays,
 		anyDay:     isAnyCronField(fields[3]),
 		anyWeekday: isAnyCronField(fields[5]),
+		lastDay:    lastDay,
 	}
 	if len(fields) == 7 {
-		years, err := parseCronField(fields[6], 1970, 2099, false)
+		years, err := parseCronField(fields[6], 1970, 2099, false, nil)
 		if err != nil {
 			return nil, fmt.Errorf("years: %w", err)
 		}
@@ -73,7 +75,15 @@ func parseCronExpression(expr string) (*cronExpression, error) {
 	return cron, nil
 }
 
-func parseCronField(expr string, min int, max int, allowQuestion bool) (fieldSet, error) {
+func parseDayOfMonthField(expr string) (fieldSet, bool, error) {
+	if strings.EqualFold(strings.TrimSpace(expr), "L") {
+		return fullFieldSet(1, 31), true, nil
+	}
+	values, err := parseCronField(expr, 1, 31, true, nil)
+	return values, false, err
+}
+
+func parseCronField(expr string, min int, max int, allowQuestion bool, aliases map[string]int) (fieldSet, error) {
 	expr = strings.TrimSpace(expr)
 	if expr == "" {
 		return nil, fmt.Errorf("empty field")
@@ -96,7 +106,7 @@ func parseCronField(expr string, min int, max int, allowQuestion bool) (fieldSet
 			}
 			step = parsed
 		}
-		start, end, err := cronRange(base, min, max, allowQuestion, hasStep)
+		start, end, err := cronRange(base, min, max, allowQuestion, hasStep, aliases)
 		if err != nil {
 			return nil, err
 		}
@@ -110,13 +120,13 @@ func parseCronField(expr string, min int, max int, allowQuestion bool) (fieldSet
 	return values, nil
 }
 
-func cronRange(expr string, min int, max int, allowQuestion bool, stepped bool) (int, int, error) {
+func cronRange(expr string, min int, max int, allowQuestion bool, stepped bool, aliases map[string]int) (int, int, error) {
 	if expr == "*" || (allowQuestion && expr == "?") {
 		return min, max, nil
 	}
 	startText, endText, hasRange := strings.Cut(expr, "-")
 	if !hasRange {
-		value, err := parseCronNumber(expr, min, max)
+		value, err := parseCronNumber(expr, min, max, aliases)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -125,11 +135,11 @@ func cronRange(expr string, min int, max int, allowQuestion bool, stepped bool) 
 		}
 		return value, value, nil
 	}
-	start, err := parseCronNumber(startText, min, max)
+	start, err := parseCronNumber(startText, min, max, aliases)
 	if err != nil {
 		return 0, 0, err
 	}
-	end, err := parseCronNumber(endText, min, max)
+	end, err := parseCronNumber(endText, min, max, aliases)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -139,8 +149,12 @@ func cronRange(expr string, min int, max int, allowQuestion bool, stepped bool) 
 	return start, end, nil
 }
 
-func parseCronNumber(expr string, min int, max int) (int, error) {
-	value, err := strconv.Atoi(strings.TrimSpace(expr))
+func parseCronNumber(expr string, min int, max int, aliases map[string]int) (int, error) {
+	text := strings.TrimSpace(expr)
+	if value, ok := aliases[strings.ToUpper(text)]; ok {
+		return value, nil
+	}
+	value, err := strconv.Atoi(text)
 	if err != nil {
 		return 0, fmt.Errorf("invalid number %q", expr)
 	}
@@ -207,6 +221,9 @@ func (c cronExpression) matchesDate(value time.Time) bool {
 		return false
 	}
 	dayMatches := c.days[value.Day()]
+	if c.lastDay {
+		dayMatches = value.Day() == lastDayOfMonth(value)
+	}
 	weekdayMatches := c.weekdays[int(value.Weekday())]
 	switch {
 	case c.anyDay && c.anyWeekday:
@@ -218,6 +235,10 @@ func (c cronExpression) matchesDate(value time.Time) bool {
 	default:
 		return dayMatches && weekdayMatches
 	}
+}
+
+func lastDayOfMonth(value time.Time) int {
+	return time.Date(value.Year(), value.Month()+1, 0, 0, 0, 0, 0, value.Location()).Day()
 }
 
 func sortedFieldValues(values fieldSet, min int, max int) []int {
@@ -241,4 +262,29 @@ func quartzWeekdays(values fieldSet) fieldSet {
 		}
 	}
 	return mapped
+}
+
+var monthAliases = map[string]int{
+	"JAN": 1,
+	"FEB": 2,
+	"MAR": 3,
+	"APR": 4,
+	"MAY": 5,
+	"JUN": 6,
+	"JUL": 7,
+	"AUG": 8,
+	"SEP": 9,
+	"OCT": 10,
+	"NOV": 11,
+	"DEC": 12,
+}
+
+var weekdayAliases = map[string]int{
+	"SUN": 1,
+	"MON": 2,
+	"TUE": 3,
+	"WED": 4,
+	"THU": 5,
+	"FRI": 6,
+	"SAT": 7,
 }
