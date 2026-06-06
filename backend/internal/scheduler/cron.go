@@ -207,6 +207,9 @@ func cronRange(expr string, min int, max int, allowQuestion bool, stepped bool, 
 
 func parseCronNumber(expr string, min int, max int, aliases map[string]int) (int, error) {
 	text := strings.TrimSpace(expr)
+	if value, ok, err := parseCalendarNumber(text, min, max, aliases); ok || err != nil {
+		return value, err
+	}
 	if value, ok := aliases[strings.ToUpper(text)]; ok {
 		return value, nil
 	}
@@ -218,6 +221,21 @@ func parseCronNumber(expr string, min int, max int, aliases map[string]int) (int
 		return 0, fmt.Errorf("value %d outside %d-%d", value, min, max)
 	}
 	return value, nil
+}
+
+func parseCalendarNumber(expr string, min int, max int, aliases map[string]int) (int, bool, error) {
+	if !strings.HasSuffix(strings.ToUpper(expr), "C") {
+		return 0, false, nil
+	}
+	base := strings.TrimSpace(expr[:len(expr)-1])
+	if base == "" {
+		return min, true, nil
+	}
+	value, err := parseCronNumber(base, min, max, aliases)
+	if err != nil {
+		return 0, true, err
+	}
+	return value, true, nil
 }
 
 func fullFieldSet(min int, max int) fieldSet {

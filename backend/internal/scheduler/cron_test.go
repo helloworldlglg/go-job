@@ -124,6 +124,33 @@ func TestNextScheduleTimeCronLastWeekdayInWeekFieldNumeric(t *testing.T) {
 	}
 }
 
+func TestNextScheduleTimeCronCalendarDayFallsBackToBaseDay(t *testing.T) {
+	now := time.Date(2026, 6, 14, 10, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 0 8 15C * ?"}, now)
+	want := time.Date(2026, 6, 15, 8, 0, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronCalendarDayDefaultsToFirstDay(t *testing.T) {
+	now := time.Date(2026, 6, 2, 10, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 0 8 C * ?"}, now)
+	want := time.Date(2026, 7, 1, 8, 0, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronCalendarWeekdayFallsBackToBaseWeekday(t *testing.T) {
+	now := time.Date(2026, 6, 6, 10, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 0 9 ? * MONC"}, now)
+	want := time.Date(2026, 6, 8, 9, 0, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
 func TestNextScheduleTimeCronFallsBackOnInvalidExpression(t *testing.T) {
 	now := time.Date(2026, 6, 6, 10, 0, 0, 0, time.UTC)
 	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "bad cron"}, now)
