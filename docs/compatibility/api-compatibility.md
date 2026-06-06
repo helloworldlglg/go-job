@@ -19,6 +19,7 @@
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
 | 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`, 参数待扩展 | In Progress |
 | 调度日志 | GET | `/api/logs` | `jobId`, `triggerCode`, `handleCode` | In Progress |
+| Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end` | In Progress |
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount` | In Progress |
 
 ## Executor / Registry / Callback API

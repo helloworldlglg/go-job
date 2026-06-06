@@ -140,8 +140,16 @@ func (r *Repository) RecordManualTrigger(id int64) error {
 
 func (r *Repository) ListLogs() ([]model.JobLog, error) {
 	var rows []model.JobLog
-	err := r.db.Select(&rows, `SELECT * FROM xxl_job_log ORDER BY id DESC LIMIT 200`)
+	err := r.db.Select(&rows, `SELECT id, job_group, job_id, executor_address, executor_handler, executor_param, trigger_time, trigger_code, COALESCE(trigger_msg, '') AS trigger_msg, handle_time, handle_code, COALESCE(handle_msg, '') AS handle_msg FROM xxl_job_log ORDER BY id DESC LIMIT 200`)
 	return rows, err
+}
+
+func (r *Repository) GetLog(id int64) (*model.JobLog, error) {
+	var row model.JobLog
+	if err := r.db.Get(&row, `SELECT id, job_group, job_id, executor_address, executor_handler, executor_param, trigger_time, trigger_code, COALESCE(trigger_msg, '') AS trigger_msg, handle_time, handle_code, COALESCE(handle_msg, '') AS handle_msg FROM xxl_job_log WHERE id = ?`, id); err != nil {
+		return nil, err
+	}
+	return &row, nil
 }
 
 func (r *Repository) ListReports() ([]model.LogReport, error) {

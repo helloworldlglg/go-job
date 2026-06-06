@@ -40,6 +40,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Post("/jobs/:id/stop", h.stopJob)
 	api.Post("/jobs/:id/trigger", h.triggerJob)
 	api.Get("/logs", h.logs)
+	api.Get("/logs/:id/rolling", h.rollingLog)
 	api.Get("/reports", h.reports)
 
 	executor := app.Group("/api/executor")
@@ -214,6 +215,27 @@ func (h Handler) logs(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func (h Handler) rollingLog(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	logRow, err := h.repo.GetLog(id)
+	if err != nil {
+		return err
+	}
+	content := strings.TrimSpace(strings.Join([]string{logRow.TriggerMsg, logRow.HandleMsg}, "\n"))
+	if content == "" {
+		content = "暂无日志内容"
+	}
+	return c.JSON(fiber.Map{
+		"code": 200,
+		"data": fiber.Map{
+			"fromLineNum": 1,
+			"toLineNum":   len(strings.Split(content, "\n")),
+			"content":     content,
+			"end":         logRow.HandleCode != 0,
+		},
+	})
 }
 
 func (h Handler) reports(c *fiber.Ctx) error {

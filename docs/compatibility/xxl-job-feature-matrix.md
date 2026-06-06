@@ -10,5 +10,5 @@
 | 执行器协议 | beat、run、kill、log | core | In Progress | `backend/internal/executor`、`backend/pkg/protocol` | N/A | 待补充 | `make backend-test` | 示例执行器返回兼容结构，细节需 golden 测试 | 高 |
 | 数据库 | 核心表 | `doc/db/tables_xxl_job.sql` | In Progress | `backend/migrations` | N/A | `backend/internal/service/repository_test.go` | `make backend-test` | 字段尽量兼容，MySQL/SQLite 方言需继续校验 | 高 |
 | 前端 | 现代 Admin | templates/static | In Progress | N/A | `frontend/src/pages` | `frontend/tests/LoginPage.test.tsx` | `make frontend-test` | 不复制旧 UI，按 Ant Design 重建 | 中 |
-| 日志和报表 | 日志查询、报表统计 | admin | In Progress | `backend/internal/router`、`backend/internal/service` | `frontend/src/pages/LogsPage.tsx`、`frontend/src/pages/ReportsPage.tsx` | `frontend/tests/LoginPage.test.tsx` | `make test` | 日志和报表查询页面已有骨架，Rolling Log 和图表仍待补 | 高 |
+| 日志和报表 | 日志查询、Rolling Log、报表统计 | admin | In Progress | `backend/internal/router`、`backend/internal/service` | `frontend/src/pages/LogsPage.tsx`、`frontend/src/pages/ReportsPage.tsx` | `backend/test/integration/admin_test.go`、`frontend/tests/LoginPage.test.tsx` | `make test` | 日志查询、Rolling Log 抽屉和报表查询已有骨架，报表图表仍待补 | 高 |
 | 部署 | Docker Compose | doc/docker | In Progress | `docker/` | N/A | Docker build | `make docker-build` | 运行联调待补 | 中 |

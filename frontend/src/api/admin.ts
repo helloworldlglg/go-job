@@ -45,6 +45,13 @@ export interface JobLog {
   handleTime?: string;
 }
 
+export interface RollingLog {
+  fromLineNum: number;
+  toLineNum: number;
+  content: string;
+  end: boolean;
+}
+
 export interface LogReport {
   id: number;
   triggerDay: string;
@@ -111,6 +118,11 @@ export async function changePassword(password: string) {
 
 export async function listLogs(): Promise<JobLog[]> {
   const { data } = await api.get('/api/logs');
+  return data.data;
+}
+
+export async function getRollingLog(id: number): Promise<RollingLog> {
+  const { data } = await api.get(`/api/logs/${id}/rolling`);
   return data.data;
 }
 

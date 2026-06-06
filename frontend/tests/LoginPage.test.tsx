@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
+import { LogsPage } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 
 describe('LoginPage', () => {
@@ -25,5 +26,17 @@ describe('ReportsPage', () => {
     expect(screen.getAllByText('运行中').length).toBeGreaterThan(0);
     expect(screen.getAllByText('成功').length).toBeGreaterThan(0);
     expect(screen.getAllByText('失败').length).toBeGreaterThan(0);
+  });
+});
+
+describe('LogsPage', () => {
+  it('renders rolling log entry point', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('调度日志')).toBeInTheDocument();
   });
 });

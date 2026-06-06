@@ -83,9 +83,19 @@ func TestJobLifecycleActions(t *testing.T) {
 	for _, path := range []string{"/api/jobs/1/start", "/api/jobs/1/trigger", "/api/jobs/1/stop"} {
 		postJSON(t, app, token, path, `{}`)
 	}
-	req, _ := http.NewRequest(http.MethodDelete, "/api/jobs/1", nil)
+	logID := latestLogID(t, app, token)
+	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/rolling", logID), nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("rolling log: want 200 got %d", resp.StatusCode)
+	}
+	req, _ = http.NewRequest(http.MethodDelete, "/api/jobs/1", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,4 +167,28 @@ func postJSON(t *testing.T, app interface {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
 	}
+}
+
+func latestLogID(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string) int64 {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, "/api/logs", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Data []struct {
+			ID int64 `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data) == 0 {
+		t.Fatal("empty logs")
+	}
+	return body.Data[0].ID
 }
