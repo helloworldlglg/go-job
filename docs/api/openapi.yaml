@@ -27,15 +27,20 @@ paths:
                 username: { type: string }
                 password: { type: string }
       responses:
-        "200": { description: login success }
+        "200": { description: login success, headers: { Set-Cookie: { schema: { type: string } } } }
         "401": { description: login failed }
+  /api/auth/logout:
+    post:
+      security: [{ bearerAuth: [], csrfToken: [] }]
+      responses:
+        "200": { description: logout success }
   /api/job-groups:
     get:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: executor groups }
     post:
-      security: [{ bearerAuth: [] }]
+      security: [{ bearerAuth: [], csrfToken: [] }]
       responses:
         "200": { description: saved }
   /api/jobs:
@@ -44,7 +49,7 @@ paths:
       responses:
         "200": { description: jobs }
     post:
-      security: [{ bearerAuth: [] }]
+      security: [{ bearerAuth: [], csrfToken: [] }]
       responses:
         "200": { description: saved }
   /api/executor/registry:
@@ -62,3 +67,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token

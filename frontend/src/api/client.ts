@@ -10,5 +10,10 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  const method = config.method?.toUpperCase();
+  const csrfToken = window.localStorage.getItem('go_job_csrf_token');
+  if (csrfToken && method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    config.headers['X-CSRF-Token'] = csrfToken;
+  }
   return config;
 });

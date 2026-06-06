@@ -1,6 +1,7 @@
 package router
 
 import (
+	"crypto/subtle"
 	"database/sql"
 	"strconv"
 	"strings"
@@ -23,7 +24,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	app.Get("/healthz", h.health)
 	app.Get("/readyz", h.ready)
 	app.Post("/api/auth/login", h.login)
-	app.Post("/api/auth/logout", h.logout)
+	app.Post("/api/auth/logout", h.requireAuth, h.logout)
 
 	api := app.Group("/api", h.requireAuth)
 	api.Get("/me", h.me)
@@ -77,7 +78,11 @@ func (h Handler) login(c *fiber.Ctx) error {
 		return err
 	}
 	c.Cookie(&fiber.Cookie{Name: "go_job_token", Value: token, HTTPOnly: true, SameSite: "Lax"})
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"token": token, "user": user}})
+	claims, err := auth.ParseToken(token, h.cfg.Security.JWTSecret)
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"token": token, "csrfToken": claims.CSRFToken, "user": user}})
 }
 
 func (h Handler) logout(c *fiber.Ctx) error {
@@ -86,7 +91,13 @@ func (h Handler) logout(c *fiber.Ctx) error {
 }
 
 func (h Handler) me(c *fiber.Ctx) error {
-	return c.JSON(fiber.Map{"code": 200, "data": c.Locals("claims")})
+	claims := c.Locals("claims").(*auth.Claims)
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{
+		"username":   claims.Username,
+		"role":       claims.Role,
+		"permission": claims.Permission,
+		"csrfToken":  claims.CSRFToken,
+	}})
 }
 
 func (h Handler) users(c *fiber.Ctx) error {
@@ -335,7 +346,25 @@ func (h Handler) requireAuth(c *fiber.Ctx) error {
 		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "未登录或会话已过期"})
 	}
 	c.Locals("claims", claims)
+	if isUnsafeMethod(c.Method()) && !validCSRFToken(c.Get("X-CSRF-Token"), claims.CSRFToken) {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "CSRF 校验失败"})
+	}
 	return c.Next()
+}
+
+func isUnsafeMethod(method string) bool {
+	switch method {
+	case fiber.MethodPost, fiber.MethodPut, fiber.MethodPatch, fiber.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+func validCSRFToken(headerToken string, claimToken string) bool {
+	return headerToken != "" &&
+		claimToken != "" &&
+		subtle.ConstantTimeCompare([]byte(headerToken), []byte(claimToken)) == 1
 }
 
 func (h Handler) requireAdmin(c *fiber.Ctx) error {

@@ -6,7 +6,7 @@ import { useAuthStore } from '../stores/auth';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const setToken = useAuthStore((state) => state.setToken);
+  const setSession = useAuthStore((state) => state.setSession);
   const setUser = useAuthStore((state) => state.setUser);
   return (
     <main className="login-page">
@@ -17,7 +17,7 @@ export function LoginPage() {
           onFinish={async (values) => {
             try {
               const data = await login(values.username, values.password);
-              setToken(data.token);
+              setSession(data.token, data.csrfToken);
               setUser(data.user);
               navigate('/');
             } catch {

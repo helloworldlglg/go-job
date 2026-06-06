@@ -34,6 +34,8 @@ export interface User {
 export interface CurrentUser {
   username: string;
   role: number;
+  permission: string;
+  csrfToken: string;
 }
 
 export interface JobLog {

@@ -7,6 +7,7 @@ import { useAuthStore } from '../stores/auth';
 
 export function RequireAuth() {
   const token = useAuthStore((state) => state.token);
+  const setSession = useAuthStore((state) => state.setSession);
   const setUser = useAuthStore((state) => state.setUser);
   const clear = useAuthStore((state) => state.clear);
   const query = useQuery({
@@ -17,9 +18,10 @@ export function RequireAuth() {
 
   useEffect(() => {
     if (query.data) {
+      setSession(token, query.data.csrfToken);
       setUser(query.data);
     }
-  }, [query.data, setUser]);
+  }, [query.data, setSession, setUser, token]);
 
   useEffect(() => {
     if (query.isError) {

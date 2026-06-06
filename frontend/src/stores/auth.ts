@@ -2,11 +2,12 @@ import { create } from 'zustand';
 
 interface AuthState {
   token: string;
+  csrfToken: string;
   user?: {
     username: string;
     role: number;
   };
-  setToken: (token: string) => void;
+  setSession: (token: string, csrfToken: string) => void;
   setUser: (user: AuthState['user']) => void;
   clear: () => void;
 }
@@ -15,14 +16,17 @@ const storage = () => (typeof window !== 'undefined' ? window.localStorage : und
 
 export const useAuthStore = create<AuthState>((set) => ({
   token: storage()?.getItem('go_job_token') ?? '',
+  csrfToken: storage()?.getItem('go_job_csrf_token') ?? '',
   user: undefined,
-  setToken: (token) => {
+  setSession: (token, csrfToken) => {
     storage()?.setItem('go_job_token', token);
-    set({ token });
+    storage()?.setItem('go_job_csrf_token', csrfToken);
+    set({ token, csrfToken });
   },
   setUser: (user) => set({ user }),
   clear: () => {
     storage()?.removeItem('go_job_token');
-    set({ token: '', user: undefined });
+    storage()?.removeItem('go_job_csrf_token');
+    set({ token: '', csrfToken: '', user: undefined });
   }
 }));

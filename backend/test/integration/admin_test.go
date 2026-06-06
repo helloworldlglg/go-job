@@ -7,14 +7,19 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/qingfang/go-job/backend/internal/admin"
+	"github.com/qingfang/go-job/backend/internal/auth"
 	"github.com/qingfang/go-job/backend/internal/config"
 )
 
 var testDBSeq int64
+var csrfByToken sync.Map
 
 func TestAdminLoginAndProtectedAPI(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -50,7 +55,7 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 	token := loginToken(t, app)
 	for _, path := range []string{"/api/users", "/api/logs", "/api/reports"} {
 		req, _ := http.NewRequest(http.MethodGet, path, nil)
-		req.Header.Set("Authorization", "Bearer "+token)
+		setAuthHeaders(req, token)
 		resp, err := app.Test(req)
 		if err != nil {
 			t.Fatal(err)
@@ -61,7 +66,7 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 	}
 	req, _ := http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{"password":"new-password"}`))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuthHeaders(req, token)
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +90,7 @@ func TestJobLifecycleActions(t *testing.T) {
 	}
 	logID := latestLogID(t, app, token)
 	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/rolling", logID), nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuthHeaders(req, token)
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +99,7 @@ func TestJobLifecycleActions(t *testing.T) {
 		t.Fatalf("rolling log: want 200 got %d", resp.StatusCode)
 	}
 	req, _ = http.NewRequest(http.MethodDelete, "/api/jobs/1", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuthHeaders(req, token)
 	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +123,7 @@ func TestNormalUserPermissions(t *testing.T) {
 
 	userToken := loginTokenWith(t, app, "operator", "operator123")
 	req, _ := http.NewRequest(http.MethodGet, "/api/users", nil)
-	req.Header.Set("Authorization", "Bearer "+userToken)
+	setAuthHeaders(req, userToken)
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +136,7 @@ func TestNormalUserPermissions(t *testing.T) {
 	postJSON(t, app, userToken, "/api/jobs/1/trigger", `{}`)
 	req, _ = http.NewRequest(http.MethodPost, "/api/jobs/2/trigger", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+userToken)
+	setAuthHeaders(req, userToken)
 	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -140,13 +145,63 @@ func TestNormalUserPermissions(t *testing.T) {
 		t.Fatalf("normal user trigger forbidden job: want 403 got %d", resp.StatusCode)
 	}
 	req, _ = http.NewRequest(http.MethodDelete, "/api/job-groups/1", nil)
-	req.Header.Set("Authorization", "Bearer "+userToken)
+	setAuthHeaders(req, userToken)
 	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("normal user delete group: want 403 got %d", resp.StatusCode)
+	}
+}
+
+func TestAuthenticatedWritesRequireCSRFToken(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/job-groups", strings.NewReader(`{"appName":"demo-executor","title":"Demo Executor","addressType":0}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("write without csrf: want 403 got %d", resp.StatusCode)
+	}
+
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"demo-executor","title":"Demo Executor","addressType":0}`)
+}
+
+func TestAuthenticatedWritesRejectTokenWithoutCSRFClaim(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, auth.Claims{
+		Username: "admin",
+		Role:     1,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+		},
+	}).SignedString([]byte("test-secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/job-groups", strings.NewReader(`{"appName":"demo-executor","title":"Demo Executor","addressType":0}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("legacy token without csrf claim: want 403 got %d", resp.StatusCode)
 	}
 }
 
@@ -194,7 +249,8 @@ func loginTokenWith(t *testing.T, app interface {
 	}
 	var body struct {
 		Data struct {
-			Token string `json:"token"`
+			Token     string `json:"token"`
+			CSRFToken string `json:"csrfToken"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
@@ -203,6 +259,10 @@ func loginTokenWith(t *testing.T, app interface {
 	if body.Data.Token == "" {
 		t.Fatal("empty token")
 	}
+	if body.Data.CSRFToken == "" {
+		t.Fatal("empty csrf token")
+	}
+	csrfByToken.Store(body.Data.Token, body.Data.CSRFToken)
 	return body.Data.Token
 }
 
@@ -211,7 +271,7 @@ func assertListCount(t *testing.T, app interface {
 }, token string, path string, want int) {
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodGet, path, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuthHeaders(req, token)
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +293,7 @@ func postJSON(t *testing.T, app interface {
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuthHeaders(req, token)
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +308,7 @@ func latestLogID(t *testing.T, app interface {
 }, token string) int64 {
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodGet, "/api/logs", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	setAuthHeaders(req, token)
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -265,4 +325,22 @@ func latestLogID(t *testing.T, app interface {
 		t.Fatal("empty logs")
 	}
 	return body.Data[0].ID
+}
+
+func setAuthHeaders(req *http.Request, token string) {
+	req.Header.Set("Authorization", "Bearer "+token)
+	if isUnsafeTestMethod(req.Method) {
+		if csrfToken, ok := csrfByToken.Load(token); ok {
+			req.Header.Set("X-CSRF-Token", csrfToken.(string))
+		}
+	}
+}
+
+func isUnsafeTestMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
 }
