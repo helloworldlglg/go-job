@@ -31,8 +31,8 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Post("/users", h.requireAdmin, h.saveUser)
 	api.Post("/profile/password", h.changePassword)
 	api.Get("/job-groups", h.groups)
-	api.Post("/job-groups", h.saveGroup)
-	api.Delete("/job-groups/:id", h.deleteGroup)
+	api.Post("/job-groups", h.requireAdmin, h.saveGroup)
+	api.Delete("/job-groups/:id", h.requireAdmin, h.deleteGroup)
 	api.Get("/jobs", h.jobs)
 	api.Post("/jobs", h.saveJob)
 	api.Delete("/jobs/:id", h.deleteJob)
@@ -193,6 +193,9 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 	if err := c.BodyParser(&job); err != nil {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
 	}
+	if !canAccessGroup(c.Locals("claims").(*auth.Claims), job.JobGroup) {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
+	}
 	if err := h.repo.SaveJob(job); err != nil {
 		return err
 	}
@@ -201,6 +204,11 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 
 func (h Handler) deleteJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if ok, err := h.canAccessJob(c, id); err != nil {
+		return err
+	} else if !ok {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
+	}
 	if err := h.repo.DeleteJob(id); err != nil {
 		return err
 	}
@@ -209,6 +217,11 @@ func (h Handler) deleteJob(c *fiber.Ctx) error {
 
 func (h Handler) startJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if ok, err := h.canAccessJob(c, id); err != nil {
+		return err
+	} else if !ok {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
+	}
 	if err := h.repo.SetJobTriggerStatus(id, 1); err != nil {
 		return err
 	}
@@ -217,6 +230,11 @@ func (h Handler) startJob(c *fiber.Ctx) error {
 
 func (h Handler) stopJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if ok, err := h.canAccessJob(c, id); err != nil {
+		return err
+	} else if !ok {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
+	}
 	if err := h.repo.SetJobTriggerStatus(id, 0); err != nil {
 		return err
 	}
@@ -225,6 +243,11 @@ func (h Handler) stopJob(c *fiber.Ctx) error {
 
 func (h Handler) triggerJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if ok, err := h.canAccessJob(c, id); err != nil {
+		return err
+	} else if !ok {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
+	}
 	if err := h.repo.RecordManualTrigger(id); err != nil {
 		return err
 	}
@@ -323,12 +346,24 @@ func (h Handler) requireAdmin(c *fiber.Ctx) error {
 	return c.Next()
 }
 
+func (h Handler) canAccessJob(c *fiber.Ctx, jobID int64) (bool, error) {
+	job, err := h.repo.GetJob(jobID)
+	if err != nil {
+		return false, err
+	}
+	return canAccessGroup(c.Locals("claims").(*auth.Claims), job.JobGroup), nil
+}
+
 func (h Handler) validExecutorToken(c *fiber.Ctx) bool {
 	token := c.Get("XXL-JOB-ACCESS-TOKEN")
 	if token == "" {
 		token = c.Get("X-Executor-Token")
 	}
 	return h.cfg.Executor.Token == "" || token == h.cfg.Executor.Token
+}
+
+func canAccessGroup(claims *auth.Claims, groupID int64) bool {
+	return claims.Role == 1 || permissionSet(claims.Permission)[groupID]
 }
 
 func permissionSet(permission string) map[int64]bool {

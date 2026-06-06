@@ -128,6 +128,26 @@ func TestNormalUserPermissions(t *testing.T) {
 	}
 	assertListCount(t, app, userToken, "/api/job-groups", 1)
 	assertListCount(t, app, userToken, "/api/jobs", 1)
+	postJSON(t, app, userToken, "/api/jobs/1/trigger", `{}`)
+	req, _ = http.NewRequest(http.MethodPost, "/api/jobs/2/trigger", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+userToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("normal user trigger forbidden job: want 403 got %d", resp.StatusCode)
+	}
+	req, _ = http.NewRequest(http.MethodDelete, "/api/job-groups/1", nil)
+	req.Header.Set("Authorization", "Bearer "+userToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("normal user delete group: want 403 got %d", resp.StatusCode)
+	}
 }
 
 func TestExecutorRegistryRequiresToken(t *testing.T) {

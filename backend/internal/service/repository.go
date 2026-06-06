@@ -106,6 +106,14 @@ func (r *Repository) ListJobs() ([]model.JobInfo, error) {
 	return rows, err
 }
 
+func (r *Repository) GetJob(id int64) (*model.JobInfo, error) {
+	var row model.JobInfo
+	if err := r.db.Get(&row, `SELECT * FROM xxl_job_info WHERE id = ?`, id); err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
 func (r *Repository) SaveJob(job model.JobInfo) error {
 	if job.ID == 0 {
 		_, err := r.db.Exec(`INSERT INTO xxl_job_info(job_group, job_desc, author, alarm_email, schedule_type, schedule_conf, misfire_strategy, executor_route_strategy, executor_handler, executor_param, executor_block_strategy, executor_timeout, executor_fail_retry_count, glue_type, child_jobid)
