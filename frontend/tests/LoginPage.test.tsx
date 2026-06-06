@@ -108,6 +108,95 @@ describe('DashboardPage', () => {
     expect(row).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /8 failedHandler 运行中 2026-06-06 12:00:00/ })).not.toBeInTheDocument();
   });
+
+  it('aggregates overview cards from legacy list envelopes', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            code: 200,
+            recordsTotal: 2,
+            recordsFiltered: 2,
+            data: [
+              { id: 1, jobGroup: 1, jobDesc: 'running job', author: 'ops', scheduleType: 'CRON', scheduleConf: '0/5 * * * * ?', executorRouteStrategy: 'FIRST', executorHandler: 'runHandler', triggerStatus: 1 },
+              { id: 2, jobGroup: 2, jobDesc: 'stopped job', author: 'ops', scheduleType: 'CRON', scheduleConf: '0/5 * * * * ?', executorRouteStrategy: 'FIRST', executorHandler: 'stopHandler', triggerStatus: 0 }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            code: 200,
+            recordsTotal: 2,
+            recordsFiltered: 2,
+            data: [
+              { id: 1, appName: 'online-group', title: 'Online Group', registryList: 'http://127.0.0.1:9999' },
+              { id: 2, appName: 'offline-group', title: 'Offline Group', registryList: '' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/reports') {
+        return {
+          data: {
+            code: 200,
+            content: [
+              { id: 1, triggerDay: '2026-06-06', runningCount: 3, sucCount: 7, failCount: 2 }
+            ]
+          }
+        };
+      }
+      if (url === '/api/logs') {
+        return {
+          data: {
+            code: 200,
+            recordsTotal: 1,
+            recordsFiltered: 1,
+            data: [{
+              id: 31,
+              jobId: 1,
+              jobGroup: 1,
+              executorAddress: 'http://executor',
+              executorHandler: 'legacyRecentHandler',
+              triggerCode: 200,
+              triggerMsg: 'triggered',
+              handleCode: 200,
+              handleMsg: 'done',
+              triggerTime: '2026-06-06 12:30:00'
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const RealDate = Date;
+    vi.stubGlobal('Date', class extends RealDate {
+      constructor(value?: string | number | Date) {
+        super(value ?? '2026-06-06T08:00:00.000Z');
+      }
+
+      static now() {
+        return new RealDate('2026-06-06T08:00:00.000Z').valueOf();
+      }
+    } as DateConstructor);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('row', { name: /1 legacyRecentHandler 成功 2026-06-06 12:30:00/ });
+    expect(screen.getByText('运行中任务').closest('.ant-statistic')?.textContent).toContain('1');
+    expect(screen.getByText('今日成功').closest('.ant-statistic')?.textContent).toContain('7');
+    expect(screen.getByText('今日失败').closest('.ant-statistic')?.textContent).toContain('2');
+    expect(screen.getByText('在线执行器').closest('.ant-statistic')?.textContent).toContain('1');
+    expect(screen.getByText('legacyRecentHandler')).toBeInTheDocument();
+
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('LogsPage', () => {
