@@ -63,6 +63,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	legacy := app.Group("", h.requireAuth)
 	legacy.All("/chartInfo", h.reports)
 	legacy.All("/jobgroup/pageList", h.groups)
+	legacy.All("/jobgroup/loadById", h.loadGroupByRequestID)
 	legacy.Post("/jobgroup/save", h.requireAdmin, h.saveGroup)
 	legacy.Post("/jobgroup/update", h.requireAdmin, h.saveGroup)
 	legacy.Post("/jobgroup/remove", h.requireAdmin, h.deleteGroupByRequestID)
@@ -226,6 +227,21 @@ func (h Handler) deleteGroupID(c *fiber.Ctx, id int64) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) loadGroupByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	if !canAccessGroup(c.Locals("claims").(*auth.Claims), id) {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
+	}
+	group, err := h.repo.GetGroup(id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": group, "content": group})
 }
 
 func (h Handler) jobs(c *fiber.Ctx) error {

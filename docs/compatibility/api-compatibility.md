@@ -35,6 +35,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 | `POST /auth/doLogin` | 登录，兼容表单字段 `userName` / `password` |
 | `POST /auth/logout` | 登出 |
 | `GET/POST /jobgroup/pageList` | 执行器列表 |
+| `GET/POST /jobgroup/loadById` | 按 `id` 读取执行器；响应同时包含 `data` 和上游风格 `content` |
 | `POST /jobgroup/save`、`POST /jobgroup/update`、`POST /jobgroup/remove` | 执行器保存、更新、删除 |
 | `GET/POST /jobinfo/pageList` | 任务列表 |
 | `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除 |
@@ -76,6 +77,6 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 
 ## 兼容性差异
 
-- Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览；`loadById`、日志清理/终止等较细旧路径和上游响应 envelope golden 对照仍待补。
+- Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览和 `/jobgroup/loadById` 执行器读取；日志清理/终止等较细旧路径和上游响应 envelope golden 对照仍待补。
 - 错误消息优先中文，需继续与上游 i18n key 对照。
 - OpenAPI 以 `docs/api/openapi.yaml` 为准。

@@ -139,6 +139,7 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"legacy job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"legacyHandler"}`)
 
 	assertListCount(t, app, token, "/jobgroup/pageList", 1)
+	assertLegacyLoadGroup(t, app, token, "/jobgroup/loadById?id=1", "legacy-executor")
 	assertListCount(t, app, token, "/jobinfo/pageList", 1)
 	assertNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=CRON&scheduleConf=0/5%20*%20*%20*%20*%20%3F", 5)
 	assertFixedRateNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=FIX_RATE&scheduleConf=10")
@@ -1284,6 +1285,35 @@ func assertNextTriggerTimes(t *testing.T, app interface {
 		}
 	}
 	return body.Data
+}
+
+func assertLegacyLoadGroup(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, path string, wantAppName string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, path, nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
+	}
+	var body struct {
+		Data struct {
+			AppName string `json:"appName"`
+		} `json:"data"`
+		Content struct {
+			AppName string `json:"appName"`
+		} `json:"content"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Data.AppName != wantAppName || body.Content.AppName != wantAppName {
+		t.Fatalf("%s: want appName %q in data/content, got %+v", path, wantAppName, body)
+	}
 }
 
 func assertFixedRateNextTriggerTimes(t *testing.T, app interface {
