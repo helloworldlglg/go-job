@@ -303,6 +303,75 @@ test('normal user sees forbidden message when triggering unauthorized job', asyn
   await expect(page.getByText('无任务权限')).toBeVisible();
 });
 
+test('normal user sees forbidden message when clearing unauthorized logs', async ({ page }) => {
+  await page.route('**/api/auth/login', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { token: 'operator-token', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/me', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { username: 'operator', role: 0, permission: '1', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/job-groups**', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [{ id: 1, appName: 'allowed-group', title: 'Allowed Group', addressType: 0, registryList: '', addressList: '' }]
+      }
+    });
+  });
+  await page.route('**/api/jobs**', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/api/logs**', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          {
+            id: 31,
+            jobGroup: 2,
+            jobId: 9,
+            executorAddress: 'http://127.0.0.1:9999',
+            executorHandler: 'blockedHandler',
+            triggerCode: 200,
+            triggerMsg: '',
+            handleCode: 200,
+            handleMsg: 'ok',
+            triggerTime: '2026-06-06 12:00:00'
+          }
+        ]
+      }
+    });
+  });
+  await page.route('**/api/reports', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/joblog/clearLog', async (route) => {
+    await route.fulfill({ status: 403, json: { code: 403, msg: '无执行器权限' } });
+  });
+
+  await login(page, 'operator', 'operator123');
+
+  await page.getByRole('link', { name: '调度日志' }).click();
+  await expect(page.getByRole('heading', { name: '调度日志' })).toBeVisible();
+  await page.getByLabel('执行器 ID').fill('2');
+  await page.getByRole('button', { name: '清理日志' }).click();
+  await expect(page.getByText('无执行器权限')).toBeVisible();
+});
+
 test('admin can view live dashboard summaries and recent logs', async ({ page }) => {
   await page.route('**/api/jobs', async (route) => {
     await route.fulfill({
@@ -574,6 +643,7 @@ test('admin can create a user through UI', async ({ page }) => {
   await page.locator('.ant-select-dropdown').getByText('执行器 A (#1)', { exact: true }).click();
   await userDialog.getByRole('combobox', { name: '执行器权限' }).click();
   await page.locator('.ant-select-dropdown').getByText('执行器 B (#2)', { exact: true }).click();
+  await page.keyboard.press('Escape');
 
   const userRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&

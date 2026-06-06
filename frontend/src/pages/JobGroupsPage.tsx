@@ -3,6 +3,7 @@ import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobGroup, JobGroupListFilters, deleteGroup, listGroups, saveGroup } from '../api/admin';
+import { getErrorMessage } from '../lib/api-error';
 
 function splitAddresses(value?: string) {
   return (value ?? '')
@@ -22,8 +23,16 @@ export function JobGroupsPage() {
   const [filterForm] = Form.useForm<JobGroupListFilters>();
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['groups', filters], queryFn: () => listGroups(filters) });
-  const mutation = useMutation({ mutationFn: saveGroup, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }) });
-  const deleteMutation = useMutation({ mutationFn: deleteGroup, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }) });
+  const mutation = useMutation({
+    mutationFn: saveGroup,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
+    onError: (error) => message.error(getErrorMessage(error, '保存执行器失败'))
+  });
+  const deleteMutation = useMutation({
+    mutationFn: deleteGroup,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
+    onError: (error) => message.error(getErrorMessage(error, '删除执行器失败'))
+  });
   const applyFilters = (values: JobGroupListFilters) => {
     setFilters({
       appName: values.appName?.trim() || undefined,

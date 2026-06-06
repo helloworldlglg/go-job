@@ -3,6 +3,7 @@ import { Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Select, Spa
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { clearLogs, getRollingLog, killLog, listLogs, type LogListFilters, type RollingLog } from '../api/admin';
+import { getErrorMessage } from '../lib/api-error';
 
 type LogSearchForm = Omit<LogListFilters, 'filterTime'> & {
   triggerStart?: string;
@@ -43,21 +44,24 @@ export function LogsPage() {
   const { data = [] } = useQuery({ queryKey: ['logs', filters], queryFn: () => listLogs(filters) });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
-    onSuccess: (chunk) => setLogChunks((current) => [...current, chunk])
+    onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
+    onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
   });
   const killMutation = useMutation({
     mutationFn: killLog,
     onSuccess: () => {
       message.success('已终止');
       queryClient.invalidateQueries({ queryKey: ['logs'] });
-    }
+    },
+    onError: (error) => message.error(getErrorMessage(error, '终止日志失败'))
   });
   const clearMutation = useMutation({
     mutationFn: clearLogs,
     onSuccess: () => {
       message.success('已清理');
       queryClient.invalidateQueries({ queryKey: ['logs'] });
-    }
+    },
+    onError: (error) => message.error(getErrorMessage(error, '清理日志失败'))
   });
   const latestChunk = logChunks.at(-1);
   const logContent = logChunks
