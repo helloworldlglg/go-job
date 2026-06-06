@@ -1554,6 +1554,45 @@ describe('JobsPage', () => {
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/8/start'));
   });
 
+  it('shows success message after starting a stopped job', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 28,
+              jobGroup: 1,
+              jobDesc: 'start success job',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 1 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'startSuccessHandler',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const startRow = await screen.findByRole('row', { name: /start success job ops CRON 0 0 1 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 startSuccessHandler 已停止/ });
+    fireEvent.click(within(startRow).getByRole('button', { name: '启动' }));
+    let confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已启动'));
+    expect(postSpy).toHaveBeenCalledWith('/api/jobs/28/start');
+  }, 10000);
+
   it('shows backend validation message when starting a job fails', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
