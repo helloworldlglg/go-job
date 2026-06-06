@@ -1,12 +1,15 @@
 package integration
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -475,6 +478,48 @@ func TestManualTriggerFailureSendsAlertWebhook(t *testing.T) {
 	}
 }
 
+func TestManualTriggerFailureSendsAlertEmail(t *testing.T) {
+	smtpMessage, smtpAddr := startFakeSMTP(t)
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":500,"msg":"mail executor failed"}`))
+	}))
+	defer executor.Close()
+
+	host, portText, _ := strings.Cut(smtpAddr, ":")
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Alert.SMTPHost = host
+	cfg.Alert.SMTPPort = port
+	cfg.Alert.SMTPFrom = "noreply@example.com"
+	app, err := admin.NewApp(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"mail-alert-executor","title":"Mail Alert Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"mail alert job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"mailAlertHandler","alarmEmail":"ops@example.com;dev@example.com"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	select {
+	case msg := <-smtpMessage:
+		if !strings.Contains(msg, "RCPT TO:<ops@example.com>") || !strings.Contains(msg, "RCPT TO:<dev@example.com>") {
+			t.Fatalf("unexpected smtp recipients/message: %s", msg)
+		}
+		if !strings.Contains(msg, "Subject: Go Job alert: mail alert job failed") || !strings.Contains(msg, "mail executor failed") {
+			t.Fatalf("unexpected smtp body: %s", msg)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("alert email was not sent")
+	}
+}
+
 func TestManualTriggerShardingBroadcastsAllExecutorAddresses(t *testing.T) {
 	var firstCalled atomic.Int64
 	var secondCalled atomic.Int64
@@ -545,6 +590,71 @@ func TestManualTriggerShardingBroadcastsAllExecutorAddresses(t *testing.T) {
 	if !logAddressExists(logs, firstExecutor.URL) || !logAddressExists(logs, secondExecutor.URL) {
 		t.Fatalf("broadcast logs missing executor addresses: %+v", logs)
 	}
+}
+
+func startFakeSMTP(t *testing.T) (<-chan string, string) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	messages := make(chan string, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		reader := bufio.NewReader(conn)
+		writer := bufio.NewWriter(conn)
+		writeSMTPLine(writer, "220 go-job test smtp")
+		var transcript strings.Builder
+		for {
+			line, err := reader.ReadString('\n')
+			if err != nil {
+				return
+			}
+			line = strings.TrimRight(line, "\r\n")
+			upper := strings.ToUpper(line)
+			transcript.WriteString(line)
+			transcript.WriteString("\n")
+			switch {
+			case strings.HasPrefix(upper, "EHLO") || strings.HasPrefix(upper, "HELO"):
+				writeSMTPLine(writer, "250-localhost")
+				writeSMTPLine(writer, "250 OK")
+			case strings.HasPrefix(upper, "MAIL FROM:") || strings.HasPrefix(upper, "RCPT TO:"):
+				writeSMTPLine(writer, "250 OK")
+			case upper == "DATA":
+				writeSMTPLine(writer, "354 End data with <CR><LF>.<CR><LF>")
+				for {
+					dataLine, err := reader.ReadString('\n')
+					if err != nil {
+						return
+					}
+					dataLine = strings.TrimRight(dataLine, "\r\n")
+					if dataLine == "." {
+						break
+					}
+					transcript.WriteString(dataLine)
+					transcript.WriteString("\n")
+				}
+				writeSMTPLine(writer, "250 OK")
+			case upper == "QUIT":
+				writeSMTPLine(writer, "221 Bye")
+				messages <- transcript.String()
+				return
+			default:
+				writeSMTPLine(writer, "250 OK")
+			}
+		}
+	}()
+	return messages, ln.Addr().String()
+}
+
+func writeSMTPLine(writer *bufio.Writer, line string) {
+	_, _ = writer.WriteString(line + "\r\n")
+	_ = writer.Flush()
 }
 
 func TestManualTriggerFailoverRoutesToHealthyExecutor(t *testing.T) {

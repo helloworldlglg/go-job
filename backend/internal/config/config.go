@@ -39,7 +39,12 @@ type SchedulerConfig struct {
 }
 
 type AlertConfig struct {
-	WebhookURL string
+	WebhookURL   string
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
 }
 
 func Load() Config {
@@ -63,7 +68,12 @@ func Load() Config {
 			Enabled: env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
 		},
 		Alert: AlertConfig{
-			WebhookURL: env("GO_JOB_ALERT_WEBHOOK_URL", ""),
+			WebhookURL:   env("GO_JOB_ALERT_WEBHOOK_URL", ""),
+			SMTPHost:     env("GO_JOB_ALERT_SMTP_HOST", ""),
+			SMTPPort:     envInt("GO_JOB_ALERT_SMTP_PORT", 25),
+			SMTPUsername: env("GO_JOB_ALERT_SMTP_USERNAME", ""),
+			SMTPPassword: env("GO_JOB_ALERT_SMTP_PASSWORD", ""),
+			SMTPFrom:     env("GO_JOB_ALERT_SMTP_FROM", ""),
 		},
 	}
 }

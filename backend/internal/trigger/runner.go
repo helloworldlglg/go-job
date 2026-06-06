@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 	"math/rand"
 	"net/http"
+	"net/smtp"
 	"strconv"
 	"strings"
 	"time"
@@ -124,7 +125,8 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 }
 
 func (r Runner) sendFailureAlert(job model.JobInfo, logRow *model.JobLog, code int, msg string) {
-	if r.cfg.Alert.WebhookURL == "" || strings.TrimSpace(job.AlarmEmail) == "" {
+	recipients := splitAlarmEmails(job.AlarmEmail)
+	if len(recipients) == 0 {
 		return
 	}
 	payload := AlertPayload{
@@ -132,12 +134,20 @@ func (r Runner) sendFailureAlert(job model.JobInfo, logRow *model.JobLog, code i
 		JobDesc:         job.JobDesc,
 		LogID:           logRow.ID,
 		ExecutorAddress: logRow.ExecutorAddress,
-		AlarmEmails:     splitAlarmEmails(job.AlarmEmail),
+		AlarmEmails:     recipients,
 		HandleCode:      code,
 		HandleMsg:       msg,
 	}
 	if logRow.TriggerTime != nil {
 		payload.TriggerTime = logRow.TriggerTime.Format(time.RFC3339)
+	}
+	r.sendWebhookAlert(payload)
+	r.sendSMTPAlert(payload)
+}
+
+func (r Runner) sendWebhookAlert(payload AlertPayload) {
+	if r.cfg.Alert.WebhookURL == "" {
+		return
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -154,6 +164,40 @@ func (r Runner) sendFailureAlert(job model.JobInfo, logRow *model.JobLog, code i
 		return
 	}
 	defer resp.Body.Close()
+}
+
+func (r Runner) sendSMTPAlert(payload AlertPayload) {
+	if r.cfg.Alert.SMTPHost == "" || r.cfg.Alert.SMTPFrom == "" || len(payload.AlarmEmails) == 0 {
+		return
+	}
+	addr := fmt.Sprintf("%s:%d", r.cfg.Alert.SMTPHost, r.cfg.Alert.SMTPPort)
+	var auth smtp.Auth
+	if r.cfg.Alert.SMTPUsername != "" {
+		auth = smtp.PlainAuth("", r.cfg.Alert.SMTPUsername, r.cfg.Alert.SMTPPassword, r.cfg.Alert.SMTPHost)
+	}
+	_ = smtp.SendMail(addr, auth, r.cfg.Alert.SMTPFrom, payload.AlarmEmails, []byte(alertMailMessage(r.cfg.Alert.SMTPFrom, payload)))
+}
+
+func alertMailMessage(from string, payload AlertPayload) string {
+	subject := fmt.Sprintf("Go Job alert: %s failed", payload.JobDesc)
+	body := fmt.Sprintf("任务执行失败\n\nJobID: %d\n任务描述: %s\nLogID: %d\n执行器地址: %s\nHandleCode: %d\nHandleMsg: %s\nTriggerTime: %s\n",
+		payload.JobID,
+		payload.JobDesc,
+		payload.LogID,
+		payload.ExecutorAddress,
+		payload.HandleCode,
+		payload.HandleMsg,
+		payload.TriggerTime,
+	)
+	return strings.Join([]string{
+		"From: " + from,
+		"To: " + strings.Join(payload.AlarmEmails, ", "),
+		"Subject: " + subject,
+		"MIME-Version: 1.0",
+		"Content-Type: text/plain; charset=UTF-8",
+		"",
+		body,
+	}, "\r\n")
 }
 
 func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string {

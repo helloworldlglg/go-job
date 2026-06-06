@@ -10,3 +10,10 @@ executor:
   token: "default_token"
 scheduler:
   enabled: true
+alert:
+  webhookURL: ""
+  smtpHost: ""
+  smtpPort: 25
+  smtpUsername: ""
+  smtpPassword: ""
+  smtpFrom: ""
