@@ -1680,6 +1680,43 @@ describe('UsersPage', () => {
     expect(screen.queryByText('执行器 #2')).not.toBeInTheDocument();
   });
 
+  it('renders unrestricted and unknown executor permissions with explicit fallback labels', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: [
+              { id: 1, username: 'all-groups-user', role: 0, permission: '' },
+              { id: 2, username: 'legacy-missing-group', role: 0, permission: '9' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: [
+              { id: 2, appName: 'executor-a', title: '执行器 A' }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('all-groups-user')).toBeInTheDocument();
+    expect(screen.getByText('全部执行器')).toBeInTheDocument();
+    expect(screen.getByText('legacy-missing-group')).toBeInTheDocument();
+    expect(screen.getByText('执行器 #9')).toBeInTheDocument();
+  });
+
   it('deletes a listed user after confirm', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
