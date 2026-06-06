@@ -992,6 +992,39 @@ describe('UsersPage', () => {
     expect(await screen.findByText('Legacy Executor (#2)')).toBeInTheDocument();
     expect(screen.queryByText('执行器 #2')).not.toBeInTheDocument();
   });
+
+  it('deletes a listed user after confirm', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: [
+              { id: 11, username: 'target-user', role: 0, permission: '' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /target-user/ });
+    fireEvent.click(within(row).getByRole('button', { name: '删除' }));
+    const confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary');
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+
+    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/users/11'));
+  });
 });
 
 describe('JobGroupsPage', () => {
@@ -1043,6 +1076,31 @@ describe('JobGroupsPage', () => {
     expect(screen.getByText('手动录入')).toBeInTheDocument();
     expect(screen.getByText('http://10.0.0.1:9999')).toBeInTheDocument();
     expect(screen.getByText('离线')).toBeInTheDocument();
+  });
+
+  it('deletes a listed executor after confirm', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          { id: 21, appName: 'demo-executor', title: 'Demo Executor', addressType: 0, registryList: '', addressList: '' }
+        ]
+      }
+    });
+    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /demo-executor Demo Executor/ });
+    fireEvent.click(within(row).getByRole('button', { name: '删除' }));
+    const confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary');
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+
+    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/job-groups/21'));
   });
 });
 
