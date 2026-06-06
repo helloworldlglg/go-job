@@ -243,5 +243,5 @@ export async function clearLogs(params: { jobGroup: number; jobId: number; type:
 
 export async function listReports(): Promise<LogReport[]> {
   const { data } = await api.get('/api/reports');
-  return data.data;
+  return unwrapListData<LogReport>(data);
 }

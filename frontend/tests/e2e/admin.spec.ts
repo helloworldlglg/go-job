@@ -1270,6 +1270,27 @@ test('admin can view report totals and details through UI', async ({ page }) => 
   await expect(page.getByRole('row', { name: /2026-06-05 1 4 3/ })).toBeVisible();
 });
 
+test('report page accepts legacy content envelope', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/reports', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        content: [
+          { id: 1, triggerDay: '2026-06-06', runningCount: 2, sucCount: 8, failCount: 1 },
+          { id: 2, triggerDay: '2026-06-05', runningCount: 1, sucCount: 4, failCount: 3 }
+        ]
+      }
+    });
+  });
+
+  await page.getByRole('link', { name: '运行报表' }).click();
+  await expect(page.getByRole('heading', { name: '运行报表' })).toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '运行中' }).getByText('3')).toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '成功' }).getByText('12')).toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '失败' }).getByText('4')).toBeVisible();
+});
+
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 

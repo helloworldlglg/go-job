@@ -9,7 +9,7 @@ import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
 import { api } from '../src/api/client';
-import { getRollingLog, listGroups, listJobs, listLogs, listUsers, previewNextTriggerTimes } from '../src/api/admin';
+import { getRollingLog, listGroups, listJobs, listLogs, listReports, listUsers, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 
@@ -364,6 +364,21 @@ describe('admin api compatibility helpers', () => {
       handleCode: 200,
       handleMsg: 'done'
     }]);
+  });
+
+  it('reads legacy report list envelope from content field', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: [
+          { id: 1, triggerDay: '2026-06-06', runningCount: 2, sucCount: 8, failCount: 1 }
+        ]
+      }
+    });
+
+    await expect(listReports()).resolves.toEqual([
+      { id: 1, triggerDay: '2026-06-06', runningCount: 2, sucCount: 8, failCount: 1 }
+    ]);
   });
 
   it('reads next trigger preview from legacy content field', async () => {
