@@ -10,6 +10,7 @@ import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
 import { JobGroupsPage } from '../src/pages/JobGroupsPage';
+import { ProfilePage } from '../src/pages/ProfilePage';
 import { UsersPage } from '../src/pages/UsersPage';
 import { api } from '../src/api/client';
 import { currentUser, getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, login, previewNextTriggerTimes } from '../src/api/admin';
@@ -848,6 +849,25 @@ describe('JobGroupsPage', () => {
     expect(screen.getByText('手动录入')).toBeInTheDocument();
     expect(screen.getByText('http://10.0.0.1:9999')).toBeInTheDocument();
     expect(screen.getByText('离线')).toBeInTheDocument();
+  });
+});
+
+describe('ProfilePage', () => {
+  it('submits password change and resets the form on success', async () => {
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ProfilePage />
+      </QueryClientProvider>
+    );
+
+    const passwordInput = screen.getByLabelText('新密码');
+    fireEvent.change(passwordInput, { target: { value: 'new-pass-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/profile/password', { password: 'new-pass-123' }));
+    await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue(''));
   });
 });
 
