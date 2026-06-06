@@ -9,6 +9,7 @@ import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
+import { UsersPage } from '../src/pages/UsersPage';
 import { api } from '../src/api/client';
 import { currentUser, getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, login, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
@@ -598,6 +599,56 @@ describe('UsersPage', () => {
     expect(normalizePermission(['2', '1', '2', ''])).toBe('2,1');
     expect(normalizePermission([])).toBe('');
     expect(normalizePermission(undefined)).toBe('');
+  });
+
+  it('renders executor permission labels from legacy list envelopes', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            code: 200,
+            recordsTotal: 1,
+            recordsFiltered: 1,
+            data: [
+              {
+                id: 1,
+                username: 'legacy-user',
+                role: 0,
+                permission: '2'
+              }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            code: 200,
+            recordsTotal: 1,
+            recordsFiltered: 1,
+            data: [
+              {
+                id: 2,
+                appName: 'demo-executor',
+                title: 'Legacy Executor'
+              }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('legacy-user')).toBeInTheDocument();
+    expect(await screen.findByText('Legacy Executor (#2)')).toBeInTheDocument();
+    expect(screen.queryByText('执行器 #2')).not.toBeInTheDocument();
   });
 });
 
