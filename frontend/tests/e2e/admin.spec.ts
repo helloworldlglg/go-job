@@ -31,17 +31,18 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   await page.getByRole('link', { name: '任务管理' }).click();
   await expect(page.getByRole('heading', { name: '任务管理' })).toBeVisible();
   await page.getByRole('button', { name: /新增任务/ }).click();
-  await page.getByLabel('任务描述').fill('e2e job');
-  await page.getByLabel('执行器 ID').fill('1');
-  await page.getByLabel('负责人').fill('tester');
-  await page.getByLabel('Cron / 间隔配置').fill('0/5 * * * * ?');
-  await page.getByLabel('JobHandler').fill('demoHandler');
+  const jobDialog = page.getByRole('dialog', { name: '新增 / 编辑任务' });
+  await jobDialog.getByLabel('任务描述').fill('e2e job');
+  await jobDialog.getByLabel('执行器 ID').fill('1');
+  await jobDialog.getByLabel('负责人').fill('tester');
+  await jobDialog.getByLabel('Cron / 间隔配置').fill('0/5 * * * * ?');
+  await jobDialog.getByLabel('JobHandler').fill('demoHandler');
   await page.getByText('高级配置').click();
-  await page.getByLabel('任务超时时间（秒）').fill('12');
-  await page.getByLabel('失败重试次数').fill('2');
-  await page.getByLabel('任务参数').fill('hello=world');
-  await page.getByLabel('子任务 ID').fill('2,3');
-  await page.getByLabel('告警邮箱').fill('ops@example.com');
+  await jobDialog.getByLabel('任务超时时间（秒）').fill('12');
+  await jobDialog.getByLabel('失败重试次数').fill('2');
+  await jobDialog.getByLabel('任务参数').fill('hello=world');
+  await jobDialog.getByLabel('子任务 ID').fill('2,3');
+  await jobDialog.getByLabel('告警邮箱').fill('ops@example.com');
 
   const jobRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
@@ -360,6 +361,71 @@ test('admin can delete a user through UI', async ({ page }) => {
   await expect(page.getByText('temp-user')).not.toBeVisible();
 });
 
+test('admin can search jobs through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  const jobs = [
+    {
+      id: 8,
+      jobGroup: 1,
+      jobDesc: 'nightly import',
+      author: 'ops',
+      scheduleType: 'CRON',
+      scheduleConf: '0 0 1 * * ?',
+      executorRouteStrategy: 'FIRST',
+      executorBlockStrategy: 'SERIAL_EXECUTION',
+      executorFailRetryCount: 0,
+      executorHandler: 'importHandler',
+      triggerStatus: 0
+    },
+    {
+      id: 9,
+      jobGroup: 2,
+      jobDesc: 'billing cleanup',
+      author: 'finance',
+      scheduleType: 'CRON',
+      scheduleConf: '0 0 2 * * ?',
+      executorRouteStrategy: 'FIRST',
+      executorBlockStrategy: 'SERIAL_EXECUTION',
+      executorFailRetryCount: 0,
+      executorHandler: 'billingHandler',
+      triggerStatus: 1
+    }
+  ];
+  await page.route('**/api/jobs**', async (route) => {
+    const url = new URL(route.request().url());
+    const jobDesc = url.searchParams.get('jobDesc')?.toLowerCase() ?? '';
+    const author = url.searchParams.get('author')?.toLowerCase() ?? '';
+    const triggerStatus = url.searchParams.get('triggerStatus');
+    const filtered = jobs.filter((job) =>
+      (!jobDesc || job.jobDesc.toLowerCase().includes(jobDesc)) &&
+      (!author || job.author.toLowerCase().includes(author)) &&
+      (!triggerStatus || String(job.triggerStatus) === triggerStatus)
+    );
+    await route.fulfill({ json: { code: 200, msg: null, data: filtered } });
+  });
+
+  await page.getByRole('link', { name: '任务管理' }).click();
+  await expect(page.getByText('nightly import')).toBeVisible();
+  await expect(page.getByText('billing cleanup')).toBeVisible();
+
+  const searchRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' &&
+      url.pathname === '/api/jobs' &&
+      url.searchParams.get('jobDesc') === 'billing' &&
+      url.searchParams.get('author') === 'finance' &&
+      url.searchParams.get('triggerStatus') === '1';
+  });
+  await page.getByLabel('筛选状态').click();
+  await page.getByTitle('运行中').click();
+  await page.getByLabel('搜索任务').fill('billing');
+  await page.getByLabel('搜索负责人').fill('finance');
+  await page.getByRole('button', { name: /搜\s*索/ }).click();
+  await searchRequest;
+  await expect(page.getByText('billing cleanup')).toBeVisible();
+  await expect(page.getByText('nightly import')).not.toBeVisible();
+});
+
 test('admin can edit, start, stop, trigger, and delete a job through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
@@ -419,10 +485,11 @@ test('admin can edit, start, stop, trigger, and delete a job through UI', async 
   await expect(jobRow).toBeVisible();
 
   await jobRow.getByRole('button', { name: '编辑' }).click();
-  await page.getByLabel('任务描述').fill('nightly import edited');
-  await page.getByLabel('负责人').fill('release');
+  const jobDialog = page.getByRole('dialog', { name: '新增 / 编辑任务' });
+  await jobDialog.getByLabel('任务描述').fill('nightly import edited');
+  await jobDialog.getByLabel('负责人').fill('release');
   await page.getByText('高级配置').click();
-  await page.getByLabel('失败重试次数').fill('3');
+  await jobDialog.getByLabel('失败重试次数').fill('3');
 
   const editRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&

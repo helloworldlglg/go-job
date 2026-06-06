@@ -29,6 +29,14 @@ export interface JobInfo {
   triggerStatus?: number;
 }
 
+export interface JobListFilters {
+  jobGroup?: number;
+  triggerStatus?: number;
+  jobDesc?: string;
+  executorHandler?: string;
+  author?: string;
+}
+
 export interface User {
   id?: number;
   username: string;
@@ -110,8 +118,8 @@ export async function deleteGroup(id: number) {
   await api.delete(`/api/job-groups/${id}`);
 }
 
-export async function listJobs(): Promise<JobInfo[]> {
-  const { data } = await api.get('/api/jobs');
+export async function listJobs(filters?: JobListFilters): Promise<JobInfo[]> {
+  const { data } = await api.get('/api/jobs', { params: filters });
   return data.data;
 }
 

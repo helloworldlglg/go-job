@@ -252,6 +252,27 @@ func TestJobAdvancedFieldsPersistAndDefault(t *testing.T) {
 	}
 }
 
+func TestJobListFilters(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"filter-a","title":"Filter A","addressType":0}`)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"filter-b","title":"Filter B","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"daily order sync","author":"alice","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"orderSyncHandler"}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":2,"jobDesc":"billing cleanup","author":"bob","scheduleType":"CRON","scheduleConf":"0/10 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"billingCleanupHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/start", `{}`)
+
+	assertListCount(t, app, token, "/api/jobs?jobGroup=1", 1)
+	assertListCount(t, app, token, "/api/jobs?triggerStatus=1", 1)
+	assertListCount(t, app, token, "/api/jobs?jobDesc=cleanup", 1)
+	assertListCount(t, app, token, "/api/jobs?executorHandler=orderSync", 1)
+	assertListCount(t, app, token, "/api/jobs?author=alice", 1)
+	assertListCount(t, app, token, "/jobinfo/pageList?jobGroup=2&triggerStatus=0&jobDesc=billing&executorHandler=cleanup&author=bob", 1)
+	assertListCount(t, app, token, "/jobinfo/pageList?jobGroup=1&triggerStatus=0", 0)
+}
+
 func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	var runCalled atomic.Int64
 	var logCalled atomic.Int64

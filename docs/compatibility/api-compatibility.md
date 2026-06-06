@@ -13,7 +13,7 @@
 | 修改密码 | POST | `/api/profile/password` | `password`；个人信息页提供修改入口，写请求携带 CSRF | Tested |
 | 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList` | In Progress |
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
-| 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler` | In Progress |
+| 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler`；支持按 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 搜索 | In Progress |
 | 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段；缺省时补齐 `CRON`、`DO_NOTHING`、`FIRST`、`SERIAL_EXECUTION`、`BEAN` | In Progress |
 | 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
 | 保存 GLUE 源码 | POST | `/api/jobs/{id}/glue` | `glueType`, `glueSource`, `glueRemark`；按任务保留历史版本 | In Progress |
@@ -38,7 +38,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 | `GET/POST /jobgroup/pageList` | 执行器列表 |
 | `GET/POST /jobgroup/loadById` | 按 `id` 读取执行器；响应同时包含 `data` 和上游风格 `content` |
 | `POST /jobgroup/save`、`POST /jobgroup/update`、`POST /jobgroup/remove` | 执行器保存、更新、删除 |
-| `GET/POST /jobinfo/pageList` | 任务列表 |
+| `GET/POST /jobinfo/pageList` | 任务列表；支持 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 筛选 |
 | `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除 |
 | `POST /jobinfo/start`、`POST /jobinfo/stop`、`POST /jobinfo/trigger` | 任务启停和手动触发；`id` 可来自 JSON、form 或 query |
 | `GET/POST /jobinfo/nextTriggerTime` | 按 `scheduleType` / `scheduleConf` 返回后续 5 个调度时间；响应同时包含 `data` 和上游风格 `content` |

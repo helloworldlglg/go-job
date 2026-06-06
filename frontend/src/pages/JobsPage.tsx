@@ -2,7 +2,7 @@ import { CodeOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGlue, JobInfo, deleteJob, getJobGlue, listJobGlueHistory, listJobs, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
+import { JobGlue, JobInfo, JobListFilters, deleteJob, getJobGlue, listJobGlueHistory, listJobs, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -25,10 +25,12 @@ const jobDefaults: Partial<JobInfo> = {
 export function JobsPage() {
   const [open, setOpen] = useState(false);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
+  const [filters, setFilters] = useState<JobListFilters>({});
   const [form] = Form.useForm<JobInfo>();
+  const [searchForm] = Form.useForm<JobListFilters>();
   const [glueForm] = Form.useForm<Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>>();
   const queryClient = useQueryClient();
-  const { data = [] } = useQuery({ queryKey: ['jobs'], queryFn: listJobs });
+  const { data = [] } = useQuery({ queryKey: ['jobs', filters], queryFn: () => listJobs(filters) });
   const glueJobID = glueJob?.id ?? 0;
   const { data: glue } = useQuery({ queryKey: ['jobGlue', glueJobID], queryFn: () => getJobGlue(glueJobID), enabled: glueJobID > 0 });
   const { data: glueHistory = [] } = useQuery({ queryKey: ['jobGlueHistory', glueJobID], queryFn: () => listJobGlueHistory(glueJobID), enabled: glueJobID > 0 });
@@ -69,6 +71,43 @@ export function JobsPage() {
         <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>新增任务</Button>
       </div>
       <Card>
+        <Form
+          name="jobSearch"
+          form={searchForm}
+          layout="inline"
+          style={{ marginBottom: 16 }}
+          onFinish={(values) => setFilters(values)}
+        >
+          <Form.Item name="jobGroup" label="执行器">
+            <InputNumber min={1} placeholder="执行器 ID" />
+          </Form.Item>
+          <Form.Item name="triggerStatus" label="筛选状态">
+            <Select
+              allowClear
+              placeholder="全部"
+              style={{ width: 120 }}
+              options={[{ value: 1, label: '运行中' }, { value: 0, label: '已停止' }]}
+            />
+          </Form.Item>
+          <Form.Item name="jobDesc" label="搜索任务">
+            <Input allowClear placeholder="关键词" />
+          </Form.Item>
+          <Form.Item name="executorHandler" label="搜索 Handler">
+            <Input allowClear placeholder="JobHandler" />
+          </Form.Item>
+          <Form.Item name="author" label="搜索负责人">
+            <Input allowClear placeholder="负责人" />
+          </Form.Item>
+          <Form.Item>
+            <Space>
+              <Button type="primary" htmlType="submit">搜索</Button>
+              <Button onClick={() => {
+                searchForm.resetFields();
+                setFilters({});
+              }}>重置</Button>
+            </Space>
+          </Form.Item>
+        </Form>
         <Table rowKey="id" dataSource={data} columns={[
           { title: '任务描述', dataIndex: 'jobDesc' },
           { title: '负责人', dataIndex: 'author' },
@@ -100,7 +139,7 @@ export function JobsPage() {
         ]} />
       </Card>
       <Modal title="新增 / 编辑任务" open={open} width={760} onCancel={() => setOpen(false)} onOk={() => form.submit()}>
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate({ ...jobDefaults, ...values } as JobInfo, { onSuccess: () => setOpen(false) })} initialValues={jobDefaults}>
+        <Form name="jobEditor" form={form} layout="vertical" onFinish={(values) => mutation.mutate({ ...jobDefaults, ...values } as JobInfo, { onSuccess: () => setOpen(false) })} initialValues={jobDefaults}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="jobDesc" label="任务描述" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="jobGroup" label="执行器 ID" rules={[{ required: true }]}><InputNumber min={1} /></Form.Item>
@@ -133,6 +172,7 @@ export function JobsPage() {
         confirmLoading={glueMutation.isPending}
       >
         <Form
+          name="jobGlue"
           form={glueForm}
           layout="vertical"
           onFinish={(values) => glueMutation.mutate(values, { onSuccess: () => message.success('GLUE 源码已保存') })}

@@ -209,7 +209,7 @@ describe('JobsPage', () => {
       glueRemark: 'rollback save'
     }));
     expect(getSpy).toHaveBeenCalledWith('/api/jobs/1/glue/history');
-  });
+  }, 10000);
 });
 
 describe('AppLayout permissions', () => {

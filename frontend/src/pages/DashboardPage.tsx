@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { listGroups, listJobs, listLogs, listReports } from '../api/admin';
 
 export function DashboardPage() {
-  const { data: jobsData } = useQuery({ queryKey: ['jobs'], queryFn: listJobs });
+  const { data: jobsData } = useQuery({ queryKey: ['jobs'], queryFn: () => listJobs() });
   const { data: groupsData } = useQuery({ queryKey: ['groups'], queryFn: listGroups });
   const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
   const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: listLogs });

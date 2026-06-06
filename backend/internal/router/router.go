@@ -291,7 +291,59 @@ func (h Handler) jobs(c *fiber.Ctx) error {
 		}
 		rows = filtered
 	}
+	rows = filterJobs(rows, parseJobListFilter(c))
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+type jobListFilter struct {
+	JobGroup        int64
+	TriggerStatus   *int
+	JobDesc         string
+	ExecutorHandler string
+	Author          string
+}
+
+func parseJobListFilter(c *fiber.Ctx) jobListFilter {
+	value := func(name string) string {
+		if query := strings.TrimSpace(c.Query(name)); query != "" {
+			return query
+		}
+		return strings.TrimSpace(c.FormValue(name))
+	}
+	filter := jobListFilter{
+		JobDesc:         value("jobDesc"),
+		ExecutorHandler: value("executorHandler"),
+		Author:          value("author"),
+	}
+	if id, err := strconv.ParseInt(value("jobGroup"), 10, 64); err == nil && id > 0 {
+		filter.JobGroup = id
+	}
+	if status, err := strconv.Atoi(value("triggerStatus")); err == nil && status >= 0 {
+		filter.TriggerStatus = &status
+	}
+	return filter
+}
+
+func filterJobs(rows []model.JobInfo, filter jobListFilter) []model.JobInfo {
+	matchesText := func(value string, needle string) bool {
+		return needle == "" || strings.Contains(strings.ToLower(value), strings.ToLower(needle))
+	}
+	filtered := rows[:0]
+	for _, row := range rows {
+		if filter.JobGroup > 0 && row.JobGroup != filter.JobGroup {
+			continue
+		}
+		if filter.TriggerStatus != nil && row.TriggerStatus != *filter.TriggerStatus {
+			continue
+		}
+		if !matchesText(row.JobDesc, filter.JobDesc) ||
+			!matchesText(row.ExecutorHandler, filter.ExecutorHandler) ||
+			!matchesText(row.Author, filter.Author) {
+			continue
+		}
+		filtered = append(filtered, row)
+	}
+	return filtered
 }
 
 func (h Handler) saveJob(c *fiber.Ctx) error {
