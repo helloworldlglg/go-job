@@ -994,6 +994,7 @@ describe('LogsPage', () => {
       throw new Error(`unexpected GET ${url}`);
     });
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -1006,6 +1007,7 @@ describe('LogsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '确认终止 9' }));
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/logKill', expect.any(URLSearchParams)));
     expect((postSpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('9');
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已终止'));
   });
 
   it('shows backend validation message when killing a log fails', async () => {
