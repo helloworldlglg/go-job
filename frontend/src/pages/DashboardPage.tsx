@@ -27,7 +27,11 @@ export function DashboardPage() {
   const today = new Date().toISOString().slice(0, 10);
   const todayReport = reports.find((item) => String(item.triggerDay).slice(0, 10) === today) ?? reports[0];
   const runningJobs = jobs.filter((job) => job.triggerStatus === 1).length;
-  const onlineExecutors = groups.filter((group) => Boolean(group.registryList || group.addressList)).length;
+  const onlineExecutors = groups.filter((group) => {
+    const registryList = group.registryList?.trim();
+    const addressList = group.addressList?.trim();
+    return Boolean(registryList || addressList);
+  }).length;
   return (
     <>
       <Typography.Title level={3}>运行概览</Typography.Title>

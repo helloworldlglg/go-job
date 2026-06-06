@@ -310,6 +310,58 @@ describe('DashboardPage', () => {
     expect(screen.getByText('在线执行器').closest('.ant-statistic')?.textContent).toContain('0');
     expect(screen.getAllByText('No data').length).toBeGreaterThan(0);
   });
+
+  it('counts executors with registry or manual addresses as online in the dashboard overview', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [
+              { id: 1, triggerStatus: 1 },
+              { id: 2, triggerStatus: 0 }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: [
+              { id: 1, appName: 'registry-only', title: 'Registry Only', registryList: 'http://10.0.0.1:9999', addressList: '' },
+              { id: 2, appName: 'manual-only', title: 'Manual Only', registryList: '', addressList: 'http://10.0.0.2:9999' },
+              { id: 3, appName: 'offline', title: 'Offline', registryList: '', addressList: '' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/reports') {
+        return {
+          data: {
+            data: [
+              { id: 1, triggerDay: today, runningCount: 3, sucCount: 9, failCount: 1 }
+            ]
+          }
+        };
+      }
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('最近调度日志')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('在线执行器').closest('.ant-statistic')?.textContent).toContain('2');
+    });
+  });
 });
 
 describe('LogsPage', () => {
