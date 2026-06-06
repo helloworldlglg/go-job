@@ -124,6 +124,26 @@ describe('ReportsPage', () => {
     expect(screen.getAllByText('2026-06-05').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('2026-06-06').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('renders empty report trend state when no report data is returned', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ReportsPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('暂无报表数据')).toBeInTheDocument();
+    expect(screen.getAllByText('运行中')[0].closest('.ant-statistic')?.textContent).toContain('0');
+    expect(screen.getAllByText('成功')[0].closest('.ant-statistic')?.textContent).toContain('0');
+    expect(screen.getAllByText('失败')[0].closest('.ant-statistic')?.textContent).toContain('0');
+  });
 });
 
 describe('DashboardPage', () => {
@@ -257,6 +277,38 @@ describe('DashboardPage', () => {
     expect(screen.getByText('legacyRecentHandler')).toBeInTheDocument();
 
     vi.unstubAllGlobals();
+  });
+
+  it('renders zero-value overview cards and empty recent logs when all dashboard sources are empty', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/reports') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('最近调度日志')).toBeInTheDocument();
+    expect(screen.getByText('运行中任务').closest('.ant-statistic')?.textContent).toContain('0');
+    expect(screen.getByText('今日成功').closest('.ant-statistic')?.textContent).toContain('0');
+    expect(screen.getByText('今日失败').closest('.ant-statistic')?.textContent).toContain('0');
+    expect(screen.getByText('在线执行器').closest('.ant-statistic')?.textContent).toContain('0');
+    expect(screen.getAllByText('No data').length).toBeGreaterThan(0);
   });
 });
 
