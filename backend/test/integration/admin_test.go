@@ -113,6 +113,62 @@ func TestJobLifecycleActions(t *testing.T) {
 	}
 }
 
+func TestLegacyAdminPathAliases(t *testing.T) {
+	var runCalled atomic.Int64
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/log" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":200,"content":"legacy remote log","fromLineNum":1,"toLineNum":1,"end":true}`))
+			return
+		}
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		runCalled.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"legacy trigger ok"}`))
+	}))
+	defer executor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"legacy-executor","title":"Legacy Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"legacy job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"legacyHandler"}`)
+
+	assertListCount(t, app, token, "/jobgroup/pageList", 1)
+	assertListCount(t, app, token, "/jobinfo/pageList", 1)
+	postForm(t, app, token, csrfToken, "/jobinfo/start", "id=1")
+	postForm(t, app, token, csrfToken, "/jobinfo/trigger", "id=1")
+	postForm(t, app, token, csrfToken, "/jobinfo/stop", "id=1")
+
+	if runCalled.Load() != 1 {
+		t.Fatalf("legacy trigger should call executor once, got %d", runCalled.Load())
+	}
+	logID := latestLogID(t, app, token)
+	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/joblog/logDetailCat?logId=%d&fromLineNum=1", logID), nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("legacy rolling log: want 200 got %d", resp.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, "/chartInfo", nil)
+	setAuthHeaders(req, token)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("legacy chartInfo: want 200 got %d", resp.StatusCode)
+	}
+}
+
 func TestJobAdvancedFieldsPersistAndDefault(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -1129,6 +1185,23 @@ func loginTokenWith(t *testing.T, app interface {
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(fmt.Sprintf(`{"username":%q,"password":%q}`, username, password)))
 	req.Header.Set("Content-Type", "application/json")
+	token, _ := loginWithRequest(t, app, req)
+	return token
+}
+
+func loginTokenAndCSRFWithPath(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, path string) (string, string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, path, strings.NewReader("userName=admin&password=admin123"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return loginWithRequest(t, app, req)
+}
+
+func loginWithRequest(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, req *http.Request) (string, string) {
+	t.Helper()
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -1149,7 +1222,7 @@ func loginTokenWith(t *testing.T, app interface {
 		t.Fatal("empty csrf token")
 	}
 	csrfByToken.Store(body.Data.Token, body.Data.CSRFToken)
-	return body.Data.Token
+	return body.Data.Token, body.Data.CSRFToken
 }
 
 func assertListCount(t *testing.T, app interface {
@@ -1180,6 +1253,23 @@ func postJSON(t *testing.T, app interface {
 	req, _ := http.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
+	}
+}
+
+func postForm(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, csrfToken string, path string, body string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
 	resp, err := app.Test(req)
 	if err != nil {
 		t.Fatal(err)

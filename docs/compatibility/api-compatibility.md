@@ -26,6 +26,24 @@
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计 | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
 
+## 上游旧路径别名
+
+Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 Admin 旧路径别名，便于旧脚本或迁移验证直接命中现有处理器：
+
+| 上游旧路径 | Go 版处理 |
+| --- | --- |
+| `POST /auth/doLogin` | 登录，兼容表单字段 `userName` / `password` |
+| `POST /auth/logout` | 登出 |
+| `GET/POST /jobgroup/pageList` | 执行器列表 |
+| `POST /jobgroup/save`、`POST /jobgroup/update`、`POST /jobgroup/remove` | 执行器保存、更新、删除 |
+| `GET/POST /jobinfo/pageList` | 任务列表 |
+| `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除 |
+| `POST /jobinfo/start`、`POST /jobinfo/stop`、`POST /jobinfo/trigger` | 任务启停和手动触发；`id` 可来自 JSON、form 或 query |
+| `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`logId` 可来自 JSON、form 或 query |
+| `GET/POST /chartInfo` | 运行报表 |
+| `GET/POST /user/pageList`、`POST /user/add`、`POST /user/update` | 用户列表、新增、更新 |
+| `POST /jobcode/save` | GLUE 源码保存；`id` / `jobId` 可来自 JSON、form 或 query |
+
 ## Executor / Registry / Callback API
 
 | API | 方法 | Go 版路径 | 请求字段 | 响应字段 | 状态 |
@@ -57,6 +75,6 @@
 
 ## 兼容性差异
 
-- Go 版 API 目前使用 `/api/*` REST 命名，后续需要补齐上游旧路径别名。
+- Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名；`nextTriggerTime`、`loadById`、日志清理/终止等较细旧路径和上游响应 envelope golden 对照仍待补。
 - 错误消息优先中文，需继续与上游 i18n key 对照。
 - OpenAPI 以 `docs/api/openapi.yaml` 为准。

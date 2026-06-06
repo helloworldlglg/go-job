@@ -30,6 +30,8 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	app.Get("/readyz", h.ready)
 	app.Post("/api/auth/login", h.login)
 	app.Post("/api/auth/logout", h.requireAuth, h.logout)
+	app.Post("/auth/doLogin", h.login)
+	app.Post("/auth/logout", h.requireAuth, h.logout)
 
 	executor := app.Group("/api/executor")
 	executor.Post("/registry", h.registry)
@@ -56,6 +58,26 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Get("/logs", h.logs)
 	api.Get("/logs/:id/rolling", h.rollingLog)
 	api.Get("/reports", h.reports)
+
+	legacy := app.Group("", h.requireAuth)
+	legacy.All("/chartInfo", h.reports)
+	legacy.All("/jobgroup/pageList", h.groups)
+	legacy.Post("/jobgroup/save", h.requireAdmin, h.saveGroup)
+	legacy.Post("/jobgroup/update", h.requireAdmin, h.saveGroup)
+	legacy.Post("/jobgroup/remove", h.requireAdmin, h.deleteGroupByRequestID)
+	legacy.All("/jobinfo/pageList", h.jobs)
+	legacy.Post("/jobinfo/add", h.saveJob)
+	legacy.Post("/jobinfo/update", h.saveJob)
+	legacy.Post("/jobinfo/remove", h.deleteJobByRequestID)
+	legacy.Post("/jobinfo/start", h.startJobByRequestID)
+	legacy.Post("/jobinfo/stop", h.stopJobByRequestID)
+	legacy.Post("/jobinfo/trigger", h.triggerJobByRequestID)
+	legacy.All("/joblog/pageList", h.logs)
+	legacy.All("/joblog/logDetailCat", h.rollingLogByRequestID)
+	legacy.All("/user/pageList", h.requireAdmin, h.users)
+	legacy.Post("/user/add", h.requireAdmin, h.saveUser)
+	legacy.Post("/user/update", h.requireAdmin, h.saveUser)
+	legacy.Post("/jobcode/save", h.saveGlueByRequestID)
 }
 
 func (h Handler) health(c *fiber.Ctx) error {
@@ -68,11 +90,15 @@ func (h Handler) ready(c *fiber.Ctx) error {
 
 func (h Handler) login(c *fiber.Ctx) error {
 	var req struct {
-		Username string `json:"username"`
-		Password string `json:"password"`
+		Username string `json:"username" form:"username"`
+		UserName string `json:"userName" form:"userName"`
+		Password string `json:"password" form:"password"`
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if req.Username == "" {
+		req.Username = req.UserName
 	}
 	user, err := h.repo.FindUser(req.Username)
 	if err == sql.ErrNoRows || (err == nil && !auth.VerifyPassword(user.Password, req.Password)) {
@@ -182,6 +208,18 @@ func (h Handler) saveGroup(c *fiber.Ctx) error {
 
 func (h Handler) deleteGroup(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	return h.deleteGroupID(c, id)
+}
+
+func (h Handler) deleteGroupByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.deleteGroupID(c, id)
+}
+
+func (h Handler) deleteGroupID(c *fiber.Ctx, id int64) error {
 	if err := h.repo.DeleteGroup(id); err != nil {
 		return err
 	}
@@ -245,6 +283,18 @@ func normalizeJobDefaults(job *model.JobInfo) {
 
 func (h Handler) deleteJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	return h.deleteJobID(c, id)
+}
+
+func (h Handler) deleteJobByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.deleteJobID(c, id)
+}
+
+func (h Handler) deleteJobID(c *fiber.Ctx, id int64) error {
 	if ok, err := h.canAccessJob(c, id); err != nil {
 		return err
 	} else if !ok {
@@ -293,6 +343,18 @@ func (h Handler) listGlue(c *fiber.Ctx) error {
 
 func (h Handler) saveGlue(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	return h.saveGlueID(c, id)
+}
+
+func (h Handler) saveGlueByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id", "jobId")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.saveGlueID(c, id)
+}
+
+func (h Handler) saveGlueID(c *fiber.Ctx, id int64) error {
 	if ok, err := h.canAccessJob(c, id); err != nil {
 		return err
 	} else if !ok {
@@ -321,6 +383,18 @@ func (h Handler) saveGlue(c *fiber.Ctx) error {
 
 func (h Handler) startJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	return h.startJobID(c, id)
+}
+
+func (h Handler) startJobByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.startJobID(c, id)
+}
+
+func (h Handler) startJobID(c *fiber.Ctx, id int64) error {
 	if ok, err := h.canAccessJob(c, id); err != nil {
 		return err
 	} else if !ok {
@@ -329,11 +403,23 @@ func (h Handler) startJob(c *fiber.Ctx) error {
 	if err := h.repo.SetJobTriggerStatus(id, 1); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "started"}})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "status": "started"}})
 }
 
 func (h Handler) stopJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	return h.stopJobID(c, id)
+}
+
+func (h Handler) stopJobByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.stopJobID(c, id)
+}
+
+func (h Handler) stopJobID(c *fiber.Ctx, id int64) error {
 	if ok, err := h.canAccessJob(c, id); err != nil {
 		return err
 	} else if !ok {
@@ -342,11 +428,23 @@ func (h Handler) stopJob(c *fiber.Ctx) error {
 	if err := h.repo.SetJobTriggerStatus(id, 0); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "stopped"}})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "status": "stopped"}})
 }
 
 func (h Handler) triggerJob(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	return h.triggerJobID(c, id)
+}
+
+func (h Handler) triggerJobByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.triggerJobID(c, id)
+}
+
+func (h Handler) triggerJobID(c *fiber.Ctx, id int64) error {
 	if ok, err := h.canAccessJob(c, id); err != nil {
 		return err
 	} else if !ok {
@@ -356,7 +454,7 @@ func (h Handler) triggerJob(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status}})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status}})
 }
 
 func (h Handler) logs(c *fiber.Ctx) error {
@@ -369,6 +467,18 @@ func (h Handler) logs(c *fiber.Ctx) error {
 
 func (h Handler) rollingLog(c *fiber.Ctx) error {
 	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	return h.rollingLogID(c, id)
+}
+
+func (h Handler) rollingLogByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id", "logId")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "logId 必填"})
+	}
+	return h.rollingLogID(c, id)
+}
+
+func (h Handler) rollingLogID(c *fiber.Ctx, id int64) error {
 	logRow, err := h.repo.GetLog(id)
 	if err != nil {
 		return err
@@ -415,6 +525,44 @@ func (h Handler) reports(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func requestInt64(c *fiber.Ctx, names ...string) (int64, error) {
+	for _, name := range names {
+		if value := strings.TrimSpace(c.Params(name)); value != "" {
+			if id, err := strconv.ParseInt(value, 10, 64); err == nil && id > 0 {
+				return id, nil
+			}
+		}
+		if value := strings.TrimSpace(c.Query(name)); value != "" {
+			if id, err := strconv.ParseInt(value, 10, 64); err == nil && id > 0 {
+				return id, nil
+			}
+		}
+		if value := strings.TrimSpace(c.FormValue(name)); value != "" {
+			if id, err := strconv.ParseInt(value, 10, 64); err == nil && id > 0 {
+				return id, nil
+			}
+		}
+	}
+	var body map[string]interface{}
+	if err := c.BodyParser(&body); err == nil {
+		for _, name := range names {
+			if value, ok := body[name]; ok {
+				switch typed := value.(type) {
+				case float64:
+					if typed > 0 {
+						return int64(typed), nil
+					}
+				case string:
+					if id, err := strconv.ParseInt(strings.TrimSpace(typed), 10, 64); err == nil && id > 0 {
+						return id, nil
+					}
+				}
+			}
+		}
+	}
+	return 0, strconv.ErrSyntax
 }
 
 func (h Handler) registry(c *fiber.Ctx) error {
