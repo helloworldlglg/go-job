@@ -9,6 +9,11 @@ export interface JobGroup {
   registryList?: string;
 }
 
+export interface JobGroupListFilters {
+  appName?: string;
+  title?: string;
+}
+
 export interface JobInfo {
   id?: number;
   jobGroup: number;
@@ -43,6 +48,11 @@ export interface User {
   role: number;
   permission: string;
   password?: string;
+}
+
+export interface UserListFilters {
+  username?: string;
+  role?: number;
 }
 
 export interface CurrentUser {
@@ -113,8 +123,8 @@ export async function currentUser(): Promise<CurrentUser> {
   return data.data;
 }
 
-export async function listGroups(): Promise<JobGroup[]> {
-  const { data } = await api.get('/api/job-groups');
+export async function listGroups(filters?: JobGroupListFilters): Promise<JobGroup[]> {
+  const { data } = await api.get('/api/job-groups', { params: filters });
   return data.data;
 }
 
@@ -165,8 +175,8 @@ export async function saveJobGlue(id: number, glue: Pick<JobGlue, 'glueType' | '
   await api.post(`/api/jobs/${id}/glue`, glue);
 }
 
-export async function listUsers(): Promise<User[]> {
-  const { data } = await api.get('/api/users');
+export async function listUsers(filters?: UserListFilters): Promise<User[]> {
+  const { data } = await api.get('/api/users', { params: filters });
   return data.data;
 }
 

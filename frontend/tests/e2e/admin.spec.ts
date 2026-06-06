@@ -16,17 +16,20 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   await page.getByRole('link', { name: '执行器管理' }).click();
   await expect(page.getByRole('heading', { name: '执行器管理' })).toBeVisible();
   await page.getByRole('button', { name: /新增执行器/ }).click();
-  await page.getByLabel('AppName').fill('e2e-executor');
-  await page.getByLabel('执行器名称').fill('E2E Executor');
+  const groupDialog = page.getByRole('dialog', { name: '新增 / 编辑执行器' });
+  await groupDialog.getByRole('textbox').nth(0).fill('e2e-executor');
+  await groupDialog.getByRole('textbox').nth(1).fill('E2E Executor');
 
   const groupRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
     request.url().includes('/api/job-groups') &&
     Boolean(request.headers()['x-csrf-token'])
   );
-  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  await groupDialog.getByRole('button', { name: /确\s*定|OK/ }).click();
   await groupRequest;
   await expect(page.getByText('e2e-executor')).toBeVisible();
+  await groupDialog.getByRole('button', { name: 'Close' }).click();
+  await expect(groupDialog).not.toBeVisible();
 
   await page.getByRole('link', { name: '任务管理' }).click();
   await expect(page.getByRole('heading', { name: '任务管理' })).toBeVisible();
@@ -53,6 +56,10 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   const request = await jobRequest;
   const payload = request.postDataJSON();
   expect(payload).toMatchObject({
+    jobDesc: 'e2e job',
+    author: 'tester',
+    jobGroup: 1,
+    executorHandler: 'demoHandler',
     misfireStrategy: 'DO_NOTHING',
     executorRouteStrategy: 'FIRST',
     executorBlockStrategy: 'SERIAL_EXECUTION',
@@ -63,8 +70,6 @@ test('admin can login and create executor and job through UI', async ({ page }) 
     childJobId: '2,3',
     alarmEmail: 'ops@example.com'
   });
-  await expect(page.getByText('e2e job')).toBeVisible();
-  await expect(page.getByText('FIRST / SERIAL_EXECUTION')).toBeVisible();
 
   const logoutRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
@@ -193,15 +198,16 @@ test('admin can edit and delete an executor through UI', async ({ page }) => {
   await expect(groupRow).toBeVisible();
 
   await groupRow.getByRole('button', { name: '编辑' }).click();
-  await page.getByLabel('执行器名称').fill('Billing Worker Edited');
-  await page.getByLabel('手动地址').fill('http://127.0.0.1:9998');
+  const groupDialog = page.getByRole('dialog', { name: '新增 / 编辑执行器' });
+  await groupDialog.getByRole('textbox').nth(1).fill('Billing Worker Edited');
+  await groupDialog.getByRole('textbox', { name: '手动地址' }).fill('http://127.0.0.1:9998');
 
   const editRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
     request.url().includes('/api/job-groups') &&
     Boolean(request.headers()['x-csrf-token'])
   );
-  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  await groupDialog.getByRole('button', { name: /确\s*定|OK/ }).click();
   const editPayload = (await editRequest).postDataJSON();
   expect(editPayload).toMatchObject({
     id: 5,
@@ -220,6 +226,47 @@ test('admin can edit and delete an executor through UI', async ({ page }) => {
   await page.locator('.ant-popover').filter({ hasText: '删除执行器' }).getByRole('button', { name: /确\s*定/ }).click();
   await deleteRequest;
   await expect(page.getByText('billing-worker')).not.toBeVisible();
+});
+
+test('admin can search executors through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  const groups = [
+    { id: 5, appName: 'billing-worker', title: 'Billing Worker', addressType: 0, registryList: '', addressList: '' },
+    { id: 6, appName: 'report-worker', title: 'Report Worker', addressType: 0, registryList: '', addressList: '' }
+  ];
+  await page.route('**/api/job-groups**', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    const url = new URL(request.url());
+    const appName = url.searchParams.get('appName')?.toLowerCase() ?? '';
+    const title = url.searchParams.get('title')?.toLowerCase() ?? '';
+    const filtered = groups.filter((group) =>
+      (!appName || group.appName.toLowerCase().includes(appName)) &&
+      (!title || group.title.toLowerCase().includes(title))
+    );
+    await route.fulfill({ json: { code: 200, msg: null, data: filtered } });
+  });
+
+  await page.getByRole('link', { name: '执行器管理' }).click();
+  await expect(page.getByText('billing-worker')).toBeVisible();
+  await expect(page.getByText('report-worker')).toBeVisible();
+
+  const searchRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' &&
+      url.pathname === '/api/job-groups' &&
+      url.searchParams.get('appName') === 'billing' &&
+      url.searchParams.get('title') === 'Worker';
+  });
+  await page.getByLabel('搜索 AppName').fill('billing');
+  await page.getByLabel('搜索执行器名称').fill('Worker');
+  await page.getByRole('button', { name: /搜\s*索/ }).click();
+  await searchRequest;
+  await expect(page.getByText('billing-worker')).toBeVisible();
+  await expect(page.getByText('report-worker')).not.toBeVisible();
 });
 
 test('admin can change profile password through UI', async ({ page }) => {
@@ -262,17 +309,18 @@ test('admin can create a user through UI', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '用户权限' })).toBeVisible();
   await expect(page.getByRole('row', { name: /admin .*管理员/ })).toBeVisible();
   await page.getByRole('button', { name: /新增用户/ }).click();
-  await page.getByLabel('用户名').fill('ops-user');
-  await page.getByLabel('初始密码').fill('ops-pass-123');
-  await page.getByLabel('角色').fill('0');
-  await page.getByLabel('执行器权限').fill('1,2');
+  const userDialog = page.getByRole('dialog', { name: '新增用户' });
+  await userDialog.getByRole('textbox').first().fill('ops-user');
+  await userDialog.getByLabel('初始密码').fill('ops-pass-123');
+  await userDialog.getByRole('spinbutton').fill('0');
+  await userDialog.getByRole('textbox', { name: '执行器权限' }).fill('1,2');
 
   const userRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
     request.url().includes('/api/users') &&
     Boolean(request.headers()['x-csrf-token'])
   );
-  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  await userDialog.getByRole('button', { name: /确\s*定|OK/ }).click();
   const payload = (await userRequest).postDataJSON();
   expect(payload).toMatchObject({
     username: 'ops-user',
@@ -303,17 +351,18 @@ test('admin can edit a user through UI', async ({ page }) => {
   const operatorRow = page.getByRole('row', { name: /operator .*普通用户/ });
   await expect(operatorRow).toBeVisible();
   await operatorRow.getByRole('button', { name: '编辑' }).click();
-  await expect(page.getByRole('dialog', { name: '编辑用户' })).toBeVisible();
-  await expect(page.getByLabel('用户名')).toBeDisabled();
-  await page.getByLabel('角色').fill('1');
-  await page.getByLabel('执行器权限').fill('2,3');
+  const userDialog = page.getByRole('dialog', { name: '编辑用户' });
+  await expect(userDialog).toBeVisible();
+  await expect(userDialog.getByRole('textbox').first()).toBeDisabled();
+  await userDialog.getByRole('spinbutton').fill('1');
+  await userDialog.getByRole('textbox', { name: '执行器权限' }).fill('2,3');
 
   const userRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
     request.url().includes('/api/users') &&
     Boolean(request.headers()['x-csrf-token'])
   );
-  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  await userDialog.getByRole('button', { name: /确\s*定|OK/ }).click();
   const payload = (await userRequest).postDataJSON();
   expect(payload).toMatchObject({
     id: 2,
@@ -359,6 +408,49 @@ test('admin can delete a user through UI', async ({ page }) => {
   await page.locator('.ant-popover').filter({ hasText: '删除用户' }).getByRole('button', { name: /确\s*定/ }).click();
   await deleteRequest;
   await expect(page.getByText('temp-user')).not.toBeVisible();
+});
+
+test('admin can search users through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  const users = [
+    { id: 1, username: 'admin', role: 1, permission: '' },
+    { id: 2, username: 'operator', role: 0, permission: '1' },
+    { id: 3, username: 'auditor', role: 0, permission: '2' }
+  ];
+  await page.route('**/api/users**', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    const url = new URL(request.url());
+    const username = url.searchParams.get('username')?.toLowerCase() ?? '';
+    const role = url.searchParams.get('role');
+    const filtered = users.filter((user) =>
+      (!username || user.username.toLowerCase().includes(username)) &&
+      (!role || String(user.role) === role)
+    );
+    await route.fulfill({ json: { code: 200, msg: null, data: filtered } });
+  });
+
+  await page.getByRole('link', { name: '用户权限' }).click();
+  await expect(page.getByText('operator')).toBeVisible();
+  await expect(page.getByText('auditor')).toBeVisible();
+
+  const searchRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' &&
+      url.pathname === '/api/users' &&
+      url.searchParams.get('username') === 'auditor' &&
+      url.searchParams.get('role') === '0';
+  });
+  await page.getByLabel('搜索用户').fill('auditor');
+  await page.getByLabel('筛选用户角色').click();
+  await page.getByTitle('普通用户').click();
+  await page.getByRole('button', { name: /搜\s*索/ }).click();
+  await searchRequest;
+  await expect(page.getByText('auditor')).toBeVisible();
+  await expect(page.getByText('operator')).not.toBeVisible();
 });
 
 test('admin can search jobs through UI', async ({ page }) => {

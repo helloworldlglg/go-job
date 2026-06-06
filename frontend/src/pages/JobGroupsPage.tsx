@@ -1,16 +1,28 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { Button, Card, Form, Input, Modal, Popconfirm, Space, Table, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGroup, deleteGroup, listGroups, saveGroup } from '../api/admin';
+import { JobGroup, JobGroupListFilters, deleteGroup, listGroups, saveGroup } from '../api/admin';
 
 export function JobGroupsPage() {
   const [open, setOpen] = useState(false);
+  const [filters, setFilters] = useState<JobGroupListFilters>({});
   const [form] = Form.useForm<JobGroup>();
+  const [filterForm] = Form.useForm<JobGroupListFilters>();
   const queryClient = useQueryClient();
-  const { data = [] } = useQuery({ queryKey: ['groups'], queryFn: listGroups });
+  const { data = [] } = useQuery({ queryKey: ['groups', filters], queryFn: () => listGroups(filters) });
   const mutation = useMutation({ mutationFn: saveGroup, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }) });
   const deleteMutation = useMutation({ mutationFn: deleteGroup, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }) });
+  const applyFilters = (values: JobGroupListFilters) => {
+    setFilters({
+      appName: values.appName?.trim() || undefined,
+      title: values.title?.trim() || undefined
+    });
+  };
+  const resetFilters = () => {
+    filterForm.resetFields();
+    setFilters({});
+  };
   const openEditor = (group?: JobGroup) => {
     form.setFieldsValue(group ?? { appName: '', title: '', addressType: 0, addressList: '' });
     setOpen(true);
@@ -23,6 +35,20 @@ export function JobGroupsPage() {
         <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>新增执行器</Button>
       </div>
       <Card>
+        <Form form={filterForm} layout="inline" onFinish={applyFilters} className="table-toolbar">
+          <Form.Item name="appName" label="AppName">
+            <Input allowClear aria-label="搜索 AppName" placeholder="AppName" />
+          </Form.Item>
+          <Form.Item name="title" label="名称">
+            <Input allowClear aria-label="搜索执行器名称" placeholder="执行器名称" />
+          </Form.Item>
+          <Form.Item>
+            <Space>
+              <Button icon={<SearchOutlined />} type="primary" htmlType="submit">搜索</Button>
+              <Button icon={<ReloadOutlined />} onClick={resetFilters}>重置</Button>
+            </Space>
+          </Form.Item>
+        </Form>
         <Table rowKey="id" dataSource={data} columns={[
           { title: 'AppName', dataIndex: 'appName' },
           { title: '名称', dataIndex: 'title' },

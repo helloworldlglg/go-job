@@ -1,17 +1,29 @@
-import { PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { User, deleteUser, listUsers, saveUser } from '../api/admin';
+import { User, UserListFilters, deleteUser, listUsers, saveUser } from '../api/admin';
 
 export function UsersPage() {
   const [open, setOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User>();
+  const [filters, setFilters] = useState<UserListFilters>({});
   const [form] = Form.useForm<User>();
+  const [filterForm] = Form.useForm<UserListFilters>();
   const queryClient = useQueryClient();
-  const { data = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers });
+  const { data = [] } = useQuery({ queryKey: ['users', filters], queryFn: () => listUsers(filters) });
   const mutation = useMutation({ mutationFn: saveUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
   const deleteMutation = useMutation({ mutationFn: deleteUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
+  const applyFilters = (values: UserListFilters) => {
+    setFilters({
+      username: values.username?.trim() || undefined,
+      role: values.role
+    });
+  };
+  const resetFilters = () => {
+    filterForm.resetFields();
+    setFilters({});
+  };
   const openEditor = (user?: User) => {
     setEditingUser(user);
     form.setFieldsValue(user ? { ...user, password: '' } : { username: '', password: '', role: 0, permission: '' });
@@ -29,6 +41,29 @@ export function UsersPage() {
         <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>新增用户</Button>
       </div>
       <Card>
+        <Form form={filterForm} layout="inline" onFinish={applyFilters} className="table-toolbar">
+          <Form.Item name="username" label="用户名">
+            <Input allowClear aria-label="搜索用户" placeholder="用户名" />
+          </Form.Item>
+          <Form.Item name="role" label="角色">
+            <Select
+              allowClear
+              aria-label="筛选用户角色"
+              placeholder="全部角色"
+              options={[
+                { value: 1, label: '管理员' },
+                { value: 0, label: '普通用户' }
+              ]}
+              style={{ width: 140 }}
+            />
+          </Form.Item>
+          <Form.Item>
+            <Space>
+              <Button icon={<SearchOutlined />} type="primary" htmlType="submit">搜索</Button>
+              <Button icon={<ReloadOutlined />} onClick={resetFilters}>重置</Button>
+            </Space>
+          </Form.Item>
+        </Form>
         <Table rowKey="username" dataSource={data} columns={[
           { title: '用户名', dataIndex: 'username' },
           { title: '角色', dataIndex: 'role', render: (role: number) => role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag> },
