@@ -2168,6 +2168,49 @@ describe('UsersPage', () => {
       }
     }));
   });
+
+  it('clears user list filters back to an empty request after reset', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: []
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: []
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/api/users', { params: {} }));
+    fireEvent.change(screen.getByLabelText('搜索用户'), { target: { value: '  filter-user  ' } });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选用户角色' }));
+    fireEvent.click(await screen.findByText('管理员'));
+    fireEvent.click(screen.getByRole('button', { name: /搜索/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/users', {
+      params: {
+        username: 'filter-user',
+        role: 1
+      }
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s*置/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/users', { params: {} }));
+  });
 });
 
 describe('JobGroupsPage', () => {
