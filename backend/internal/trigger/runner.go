@@ -47,7 +47,7 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	selectedAddresses := selectAddresses(*job, addresses)
+	selectedAddresses := r.selectAddresses(*job, addresses)
 	if len(selectedAddresses) == 0 {
 		logRow, err := r.repo.CreateTriggerLogWithAddress(*job, "", "触发已创建")
 		if err != nil {
@@ -106,7 +106,7 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 	return result, nil
 }
 
-func selectAddresses(job model.JobInfo, addresses []string) []string {
+func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string {
 	if len(addresses) == 0 {
 		return nil
 	}
@@ -122,9 +122,33 @@ func selectAddresses(job model.JobInfo, addresses []string) []string {
 		return []string{addresses[consistentIndex(job.ExecutorHandler, len(addresses))]}
 	case "ROUND":
 		return []string{addresses[roundIndex(job, len(addresses))]}
+	case "FAILOVER":
+		return r.firstResponsiveAddress(addresses, func(client executorclient.ExecutorClient) bool {
+			ret, err := client.Beat()
+			return err == nil && ret.Code == 200
+		})
+	case "BUSYOVER":
+		return r.firstResponsiveAddress(addresses, func(client executorclient.ExecutorClient) bool {
+			ret, err := client.IdleBeat(protocol.IdleBeatParam{JobID: job.ID})
+			return err == nil && ret.Code == 200
+		})
 	default:
 		return []string{addresses[0]}
 	}
+}
+
+func (r Runner) firstResponsiveAddress(addresses []string, probe func(executorclient.ExecutorClient) bool) []string {
+	for _, address := range addresses {
+		client := executorclient.ExecutorClient{
+			BaseURL: address,
+			Token:   r.cfg.Executor.Token,
+			Client:  &http.Client{Timeout: 2 * time.Second},
+		}
+		if probe(client) {
+			return []string{address}
+		}
+	}
+	return nil
 }
 
 func consistentIndex(key string, total int) int {

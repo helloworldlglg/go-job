@@ -409,6 +409,111 @@ func TestManualTriggerShardingBroadcastsAllExecutorAddresses(t *testing.T) {
 	}
 }
 
+func TestManualTriggerFailoverRoutesToHealthyExecutor(t *testing.T) {
+	var unhealthyRunCalled atomic.Int64
+	var healthyRunCalled atomic.Int64
+	unhealthyExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/beat":
+			_, _ = w.Write([]byte(`{"code":500,"msg":"down"}`))
+		case "/run":
+			unhealthyRunCalled.Add(1)
+			_, _ = w.Write([]byte(`{"code":500,"msg":"should not run"}`))
+		default:
+			t.Fatalf("unexpected unhealthy executor path: %s", r.URL.Path)
+		}
+	}))
+	defer unhealthyExecutor.Close()
+	healthyExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/beat":
+			_, _ = w.Write([]byte(`{"code":200,"msg":"ok"}`))
+		case "/run":
+			healthyRunCalled.Add(1)
+			_, _ = w.Write([]byte(`{"code":200,"msg":"healthy run"}`))
+		default:
+			t.Fatalf("unexpected healthy executor path: %s", r.URL.Path)
+		}
+	}))
+	defer healthyExecutor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"failover-executor","title":"Failover Executor","addressType":1,"addressList":%q}`, unhealthyExecutor.URL+","+healthyExecutor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"failover job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FAILOVER","executorHandler":"failoverHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	if unhealthyRunCalled.Load() != 0 || healthyRunCalled.Load() != 1 {
+		t.Fatalf("unexpected failover run calls unhealthy=%d healthy=%d", unhealthyRunCalled.Load(), healthyRunCalled.Load())
+	}
+	logs := listLogs(t, app, token)
+	if len(logs) != 1 || logs[0].ExecutorAddress != healthyExecutor.URL || logs[0].HandleCode != 200 {
+		t.Fatalf("unexpected failover log: %+v", logs)
+	}
+}
+
+func TestManualTriggerBusyoverRoutesToIdleExecutor(t *testing.T) {
+	var busyRunCalled atomic.Int64
+	var idleRunCalled atomic.Int64
+	busyExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/idleBeat":
+			var req struct {
+				JobID int64 `json:"jobId"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatal(err)
+			}
+			if req.JobID != 1 {
+				t.Fatalf("unexpected idleBeat job id: %+v", req)
+			}
+			_, _ = w.Write([]byte(`{"code":500,"msg":"busy"}`))
+		case "/run":
+			busyRunCalled.Add(1)
+			_, _ = w.Write([]byte(`{"code":500,"msg":"should not run"}`))
+		default:
+			t.Fatalf("unexpected busy executor path: %s", r.URL.Path)
+		}
+	}))
+	defer busyExecutor.Close()
+	idleExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/idleBeat":
+			_, _ = w.Write([]byte(`{"code":200,"msg":"idle"}`))
+		case "/run":
+			idleRunCalled.Add(1)
+			_, _ = w.Write([]byte(`{"code":200,"msg":"idle run"}`))
+		default:
+			t.Fatalf("unexpected idle executor path: %s", r.URL.Path)
+		}
+	}))
+	defer idleExecutor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"busyover-executor","title":"Busyover Executor","addressType":1,"addressList":%q}`, busyExecutor.URL+","+idleExecutor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"busyover job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"BUSYOVER","executorHandler":"busyoverHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	if busyRunCalled.Load() != 0 || idleRunCalled.Load() != 1 {
+		t.Fatalf("unexpected busyover run calls busy=%d idle=%d", busyRunCalled.Load(), idleRunCalled.Load())
+	}
+	logs := listLogs(t, app, token)
+	if len(logs) != 1 || logs[0].ExecutorAddress != idleExecutor.URL || logs[0].HandleCode != 200 {
+		t.Fatalf("unexpected busyover log: %+v", logs)
+	}
+}
+
 func TestSchedulerTriggersRunningJob(t *testing.T) {
 	var runCalled atomic.Int64
 	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
