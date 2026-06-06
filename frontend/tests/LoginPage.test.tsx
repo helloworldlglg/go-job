@@ -869,6 +869,53 @@ describe('JobsPage', () => {
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('Cron 表达式无效'));
   });
 
+  it('resets stale job editor fields and preview results after canceling and reopening a new dialog', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: Record<string, string> }) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      if (url === '/jobinfo/nextTriggerTime') {
+        expect(config?.params).toEqual({
+          scheduleType: 'CRON',
+          scheduleConf: '0 0 10 * * ?'
+        });
+        return {
+          data: {
+            content: ['2026-06-07 10:00:00']
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增任务/ }));
+    fireEvent.change(screen.getByLabelText('任务描述'), { target: { value: 'Stale Job' } });
+    fireEvent.change(screen.getByLabelText('执行器 ID'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('负责人'), { target: { value: 'stale-owner' } });
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: '0 0 10 * * ?' } });
+    fireEvent.change(screen.getByLabelText('JobHandler'), { target: { value: 'staleHandler' } });
+    fireEvent.click(screen.getByRole('button', { name: '预览未来 5 次触发时间' }));
+
+    expect(await screen.findByText('2026-06-07 10:00:00')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: /新增任务/ }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('任务描述')).toHaveValue('');
+      expect(screen.getByLabelText('负责人')).toHaveValue('');
+      expect(screen.getByLabelText('Cron / 间隔配置')).toHaveValue('');
+      expect(screen.queryByText('2026-06-07 10:00:00')).not.toBeInTheDocument();
+      expect(screen.getByText('填写调度类型和配置后可预览未来 5 次触发时间')).toBeInTheDocument();
+    });
+  });
+
   it('starts a stopped job from the list', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
