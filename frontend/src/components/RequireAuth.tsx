@@ -13,7 +13,8 @@ export function RequireAuth() {
   const query = useQuery({
     queryKey: ['me'],
     queryFn: currentUser,
-    enabled: token !== ''
+    enabled: token !== '',
+    retry: false
   });
 
   useEffect(() => {

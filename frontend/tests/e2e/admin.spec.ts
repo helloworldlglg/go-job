@@ -75,6 +75,22 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
 });
 
+test('expired admin session is cleared and redirected to login', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('go_job_token', 'expired-token');
+    window.localStorage.setItem('go_job_csrf_token', 'expired-csrf');
+  });
+  await page.route('**/api/me', async (route) => {
+    await route.fulfill({ status: 401, json: { code: 401, msg: '未登录' } });
+  });
+
+  await page.goto('/');
+
+  await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('go_job_token'))).toBeNull();
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('go_job_csrf_token'))).toBeNull();
+});
+
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 

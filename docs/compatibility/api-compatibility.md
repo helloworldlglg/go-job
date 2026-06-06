@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | 登录 | POST | `/api/auth/login` | `username`, `password`; 响应 `token`, `csrfToken`, `user` | Tested |
 | 登出 | POST | `/api/auth/logout` | Cookie / Token；前端退出入口会清理本地 session 并返回登录页 | Tested |
-| 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken` | In Progress |
+| 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`；前端认证守卫遇到 401 会清理本地 session 并返回登录页 | Tested |
 | 用户列表 | GET | `/api/users` | `username`, `role`, `permission` | In Progress |
 | 保存用户 | POST | `/api/users` | `username`, `password`, `role`, `permission` | In Progress |
 | 修改密码 | POST | `/api/profile/password` | `password` | In Progress |
