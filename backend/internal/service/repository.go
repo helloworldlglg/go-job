@@ -2,6 +2,7 @@ package service
 
 import (
 	"database/sql"
+	"errors"
 	"strings"
 	"time"
 
@@ -15,6 +16,8 @@ type Repository struct {
 	db          *sqlx.DB
 	registryTTL time.Duration
 }
+
+var ErrDeleteCurrentUser = errors.New("cannot delete current user")
 
 func NewRepository(db *sqlx.DB) *Repository {
 	return &Repository{db: db, registryTTL: 90 * time.Second}
@@ -67,6 +70,18 @@ func (r *Repository) SaveUser(user model.User, password string) error {
 		return err
 	}
 	_, err := r.db.Exec(`UPDATE xxl_job_user SET role=?, permission=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, user.Role, user.Permission, user.ID)
+	return err
+}
+
+func (r *Repository) DeleteUser(id int64, currentUsername string) error {
+	var username string
+	if err := r.db.Get(&username, `SELECT username FROM xxl_job_user WHERE id = ?`, id); err != nil {
+		return err
+	}
+	if username == currentUsername {
+		return ErrDeleteCurrentUser
+	}
+	_, err := r.db.Exec(`DELETE FROM xxl_job_user WHERE id = ?`, id)
 	return err
 }
 

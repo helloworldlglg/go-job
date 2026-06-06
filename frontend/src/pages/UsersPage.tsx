@@ -1,8 +1,8 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Form, Input, InputNumber, Modal, Space, Table, Tag, Typography } from 'antd';
+import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { User, listUsers, saveUser } from '../api/admin';
+import { User, deleteUser, listUsers, saveUser } from '../api/admin';
 
 export function UsersPage() {
   const [open, setOpen] = useState(false);
@@ -11,6 +11,7 @@ export function UsersPage() {
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers });
   const mutation = useMutation({ mutationFn: saveUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
+  const deleteMutation = useMutation({ mutationFn: deleteUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
   const openEditor = (user?: User) => {
     setEditingUser(user);
     form.setFieldsValue(user ? { ...user, password: '' } : { username: '', password: '', role: 0, permission: '' });
@@ -37,6 +38,9 @@ export function UsersPage() {
             render: (_, record) => (
               <Space>
                 <Button type="link" onClick={() => openEditor(record)}>编辑</Button>
+                <Popconfirm title="删除用户" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
+                  <Button type="link" danger>删除</Button>
+                </Popconfirm>
               </Space>
             )
           }

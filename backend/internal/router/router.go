@@ -43,6 +43,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Get("/me", h.me)
 	api.Get("/users", h.requireAdmin, h.users)
 	api.Post("/users", h.requireAdmin, h.saveUser)
+	api.Delete("/users/:id", h.requireAdmin, h.deleteUser)
 	api.Post("/profile/password", h.changePassword)
 	api.Get("/job-groups", h.groups)
 	api.Post("/job-groups", h.requireAdmin, h.saveGroup)
@@ -82,6 +83,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	legacy.All("/user/pageList", h.requireAdmin, h.users)
 	legacy.Post("/user/add", h.requireAdmin, h.saveUser)
 	legacy.Post("/user/update", h.requireAdmin, h.saveUser)
+	legacy.Post("/user/remove", h.requireAdmin, h.deleteUserByRequestID)
 	legacy.Post("/jobcode/save", h.saveGlueByRequestID)
 }
 
@@ -159,6 +161,33 @@ func (h Handler) saveUser(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "新增用户必须设置密码"})
 	}
 	if err := h.repo.SaveUser(req.User, req.Password); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) deleteUser(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.deleteUserID(c, id)
+}
+
+func (h Handler) deleteUserByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	return h.deleteUserID(c, id)
+}
+
+func (h Handler) deleteUserID(c *fiber.Ctx, id int64) error {
+	claims := c.Locals("claims").(*auth.Claims)
+	if err := h.repo.DeleteUser(id, claims.Username); err != nil {
+		if err == service.ErrDeleteCurrentUser {
+			return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "不能删除当前登录用户"})
+		}
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": true})

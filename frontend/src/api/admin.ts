@@ -158,6 +158,10 @@ export async function saveUser(user: User) {
   await api.post('/api/users', user);
 }
 
+export async function deleteUser(id: number) {
+  await api.delete(`/api/users/${id}`);
+}
+
 export async function changePassword(password: string) {
   await api.post('/api/profile/password', { password });
 }

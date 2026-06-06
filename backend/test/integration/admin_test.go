@@ -1037,6 +1037,41 @@ func TestNormalUserPermissions(t *testing.T) {
 	}
 }
 
+func TestAdminCanDeleteUsers(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/api/auth/login")
+	postJSON(t, app, token, "/api/users", `{"username":"operator","password":"operator123","role":0,"permission":"1"}`)
+	postJSON(t, app, token, "/api/users", `{"username":"auditor","password":"auditor123","role":0,"permission":"2"}`)
+	assertListCount(t, app, token, "/api/users", 3)
+
+	req, _ := http.NewRequest(http.MethodDelete, "/api/users/2", nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("delete user: want 200 got %d", resp.StatusCode)
+	}
+	assertListCount(t, app, token, "/api/users", 2)
+
+	postForm(t, app, token, csrfToken, "/user/remove", "id=3")
+	assertListCount(t, app, token, "/api/users", 1)
+
+	req, _ = http.NewRequest(http.MethodDelete, "/api/users/1", nil)
+	setAuthHeaders(req, token)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("delete current user: want 400 got %d", resp.StatusCode)
+	}
+}
+
 func TestAuthenticatedWritesRequireCSRFToken(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

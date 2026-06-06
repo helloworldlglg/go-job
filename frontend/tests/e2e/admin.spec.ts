@@ -322,6 +322,44 @@ test('admin can edit a user through UI', async ({ page }) => {
   });
 });
 
+test('admin can delete a user through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  let users = [
+    { id: 1, username: 'admin', role: 1, permission: '' },
+    { id: 3, username: 'temp-user', role: 0, permission: '1' }
+  ];
+  await page.route('**/api/users', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: { code: 200, msg: null, data: users } });
+      return;
+    }
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+  await page.route('**/api/users/3', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      users = users.filter((user) => user.id !== 3);
+      await route.fulfill({ json: { code: 200, msg: null, data: true } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByRole('link', { name: '用户权限' }).click();
+  await expect(page.getByRole('heading', { name: '用户权限' })).toBeVisible();
+  const userRow = page.getByRole('row', { name: /temp-user .*普通用户/ });
+  await expect(userRow).toBeVisible();
+
+  const deleteRequest = page.waitForRequest((request) =>
+    request.method() === 'DELETE' &&
+    request.url().includes('/api/users/3') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await userRow.getByRole('button', { name: '删除' }).click();
+  await page.locator('.ant-popover').filter({ hasText: '删除用户' }).getByRole('button', { name: /确\s*定/ }).click();
+  await deleteRequest;
+  await expect(page.getByText('temp-user')).not.toBeVisible();
+});
+
 test('admin can edit, start, stop, trigger, and delete a job through UI', async ({ page }) => {
   await loginAsAdmin(page);
 

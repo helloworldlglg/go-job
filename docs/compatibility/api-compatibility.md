@@ -9,6 +9,7 @@
 | 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`；前端认证守卫遇到 401 会清理本地 session 并返回登录页 | Tested |
 | 用户列表 | GET | `/api/users` | `username`, `role`, `permission` | In Progress |
 | 保存用户 | POST | `/api/users` | `id`, `username`, `password`, `role`, `permission`；用户权限页提供新增和编辑入口，写请求携带 CSRF | In Progress |
+| 删除用户 | DELETE | `/api/users/{id}` | `id`；不允许删除当前登录用户，用户权限页提供删除入口，写请求携带 CSRF | In Progress |
 | 修改密码 | POST | `/api/profile/password` | `password`；个人信息页提供修改入口，写请求携带 CSRF | Tested |
 | 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList` | In Progress |
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
@@ -44,7 +45,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 | `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`logId` 可来自 JSON、form 或 query |
 | `POST /joblog/logKill`、`POST /joblog/clearLog` | 终止执行器任务并清理日志；`clearLog` 支持上游 `type=1..9` 清理类型，基础路径已集成测试 |
 | `GET/POST /chartInfo` | 运行报表 |
-| `GET/POST /user/pageList`、`POST /user/add`、`POST /user/update` | 用户列表、新增、更新 |
+| `GET/POST /user/pageList`、`POST /user/add`、`POST /user/update`、`POST /user/remove` | 用户列表、新增、更新、删除 |
 | `POST /jobcode/save` | GLUE 源码保存；`id` / `jobId` 可来自 JSON、form 或 query |
 
 ## Executor / Registry / Callback API

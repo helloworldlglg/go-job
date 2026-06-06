@@ -121,6 +121,29 @@ func TestRepositoryUsersAndReports(t *testing.T) {
 	if len(users) != 1 || users[0].Password == "admin123" {
 		t.Fatalf("unexpected users: %+v", users)
 	}
+	if err := repo.SaveUser(model.User{Username: "operator", Role: 0, Permission: "1"}, "operator123"); err != nil {
+		t.Fatal(err)
+	}
+	users, err = repo.ListUsers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("want 2 users got %+v", users)
+	}
+	if err := repo.DeleteUser(users[0].ID, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	users, err = repo.ListUsers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 1 || users[0].Username != "admin" {
+		t.Fatalf("unexpected users after delete: %+v", users)
+	}
+	if err := repo.DeleteUser(users[0].ID, "admin"); err != ErrDeleteCurrentUser {
+		t.Fatalf("want ErrDeleteCurrentUser got %v", err)
+	}
 	if err := repo.ChangePassword("admin", "new-password"); err != nil {
 		t.Fatal(err)
 	}
