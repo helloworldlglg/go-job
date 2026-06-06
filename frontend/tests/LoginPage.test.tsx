@@ -1684,6 +1684,7 @@ describe('JobsPage', () => {
       throw new Error(`unexpected GET ${url}`);
     });
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -1698,6 +1699,7 @@ describe('JobsPage', () => {
     fireEvent.click(confirm!);
 
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/9/stop'));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已停止'));
   });
 
   it('shows backend validation message when stopping a job fails', async () => {
