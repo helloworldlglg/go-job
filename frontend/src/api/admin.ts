@@ -66,6 +66,13 @@ export interface JobLog {
   handleTime?: string;
 }
 
+export interface LogListFilters {
+  jobGroup?: number;
+  jobId?: number;
+  logStatus?: number;
+  executorHandler?: string;
+}
+
 export interface RollingLog {
   fromLineNum: number;
   toLineNum: number;
@@ -174,8 +181,8 @@ export async function changePassword(password: string) {
   await api.post('/api/profile/password', { password });
 }
 
-export async function listLogs(): Promise<JobLog[]> {
-  const { data } = await api.get('/api/logs');
+export async function listLogs(filters?: LogListFilters): Promise<JobLog[]> {
+  const { data } = await api.get('/api/logs', { params: filters });
   return data.data;
 }
 

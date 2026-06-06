@@ -273,6 +273,45 @@ func TestJobListFilters(t *testing.T) {
 	assertListCount(t, app, token, "/jobinfo/pageList?jobGroup=1&triggerStatus=0", 0)
 }
 
+func TestLogListFilters(t *testing.T) {
+	successExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected success executor path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"success log"}`))
+	}))
+	defer successExecutor.Close()
+	failedExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected failed executor path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":500,"msg":"failed log"}`))
+	}))
+	defer failedExecutor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"log-filter-a","title":"Log Filter A","addressType":1,"addressList":%q}`, successExecutor.URL))
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"log-filter-b","title":"Log Filter B","addressType":1,"addressList":%q}`, failedExecutor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"success log job","author":"alice","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"successLogHandler"}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":2,"jobDesc":"failed log job","author":"bob","scheduleType":"CRON","scheduleConf":"0/10 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"failedLogHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	postJSON(t, app, token, "/api/jobs/2/trigger", `{}`)
+
+	assertListCount(t, app, token, "/api/logs?jobGroup=1", 1)
+	assertListCount(t, app, token, "/api/logs?jobId=2", 1)
+	assertListCount(t, app, token, "/api/logs?logStatus=1", 1)
+	assertListCount(t, app, token, "/api/logs?logStatus=2", 1)
+	assertListCount(t, app, token, "/api/logs?executorHandler=success", 1)
+	assertListCount(t, app, token, "/joblog/pageList?jobGroup=2&jobId=2&logStatus=2&executorHandler=failed", 1)
+	assertListCount(t, app, token, "/joblog/pageList?jobGroup=1&logStatus=2", 0)
+}
+
 func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	var runCalled atomic.Int64
 	var logCalled atomic.Int64

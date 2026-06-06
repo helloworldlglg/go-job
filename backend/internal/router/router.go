@@ -577,7 +577,97 @@ func (h Handler) logs(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	claims := c.Locals("claims").(*auth.Claims)
+	if claims.Role != 1 {
+		allowed := permissionSet(claims.Permission)
+		filtered := rows[:0]
+		for _, row := range rows {
+			if allowed[row.JobGroup] {
+				filtered = append(filtered, row)
+			}
+		}
+		rows = filtered
+	}
+	rows = filterLogs(rows, parseLogListFilter(c))
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+type logListFilter struct {
+	JobGroup      int64
+	JobID         int64
+	LogStatus     *int
+	TriggerCode   *int
+	HandleCode    *int
+	HandlerSearch string
+}
+
+func parseLogListFilter(c *fiber.Ctx) logListFilter {
+	value := func(name string) string {
+		if query := strings.TrimSpace(c.Query(name)); query != "" {
+			return query
+		}
+		return strings.TrimSpace(c.FormValue(name))
+	}
+	filter := logListFilter{
+		HandlerSearch: value("executorHandler"),
+	}
+	if id, err := strconv.ParseInt(value("jobGroup"), 10, 64); err == nil && id > 0 {
+		filter.JobGroup = id
+	}
+	if id, err := strconv.ParseInt(value("jobId"), 10, 64); err == nil && id > 0 {
+		filter.JobID = id
+	}
+	if status, err := strconv.Atoi(value("logStatus")); err == nil && status >= 0 {
+		filter.LogStatus = &status
+	}
+	if code, err := strconv.Atoi(value("triggerCode")); err == nil && code >= 0 {
+		filter.TriggerCode = &code
+	}
+	if code, err := strconv.Atoi(value("handleCode")); err == nil && code >= 0 {
+		filter.HandleCode = &code
+	}
+	return filter
+}
+
+func filterLogs(rows []model.JobLog, filter logListFilter) []model.JobLog {
+	filtered := rows[:0]
+	for _, row := range rows {
+		if filter.JobGroup > 0 && row.JobGroup != filter.JobGroup {
+			continue
+		}
+		if filter.JobID > 0 && row.JobID != filter.JobID {
+			continue
+		}
+		if filter.LogStatus != nil && !matchesLogStatus(row, *filter.LogStatus) {
+			continue
+		}
+		if filter.TriggerCode != nil && row.TriggerCode != *filter.TriggerCode {
+			continue
+		}
+		if filter.HandleCode != nil && row.HandleCode != *filter.HandleCode {
+			continue
+		}
+		if filter.HandlerSearch != "" && !strings.Contains(strings.ToLower(row.ExecutorHandler), strings.ToLower(filter.HandlerSearch)) {
+			continue
+		}
+		filtered = append(filtered, row)
+	}
+	return filtered
+}
+
+func matchesLogStatus(row model.JobLog, status int) bool {
+	switch status {
+	case 0:
+		return true
+	case 1:
+		return row.HandleCode == 200
+	case 2:
+		return (row.TriggerCode != 0 && row.TriggerCode != 200) || (row.HandleCode != 0 && row.HandleCode != 200)
+	case 3:
+		return row.TriggerCode == 200 && row.HandleCode == 0
+	default:
+		return true
+	}
 }
 
 func (h Handler) rollingLog(c *fiber.Ctx) error {

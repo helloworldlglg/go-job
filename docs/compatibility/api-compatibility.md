@@ -22,7 +22,7 @@
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
 | 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 响应 `logId`, `logIds`, `childLogIds`, `status` | In Progress |
-| 调度日志 | GET | `/api/logs` | `jobId`, `triggerCode`, `handleCode` | In Progress |
+| 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `executorHandler` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中` | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计 | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
@@ -42,7 +42,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 | `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除 |
 | `POST /jobinfo/start`、`POST /jobinfo/stop`、`POST /jobinfo/trigger` | 任务启停和手动触发；`id` 可来自 JSON、form 或 query |
 | `GET/POST /jobinfo/nextTriggerTime` | 按 `scheduleType` / `scheduleConf` 返回后续 5 个调度时间；响应同时包含 `data` 和上游风格 `content` |
-| `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`logId` 可来自 JSON、form 或 query |
+| `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`pageList` 支持 `jobGroup`, `jobId`, `logStatus`, `executorHandler` 筛选，`logId` 可来自 JSON、form 或 query |
 | `POST /joblog/logKill`、`POST /joblog/clearLog` | 终止执行器任务并清理日志；`clearLog` 支持上游 `type=1..9` 清理类型，基础路径已集成测试 |
 | `GET/POST /chartInfo` | 运行报表 |
 | `GET/POST /user/pageList`、`POST /user/add`、`POST /user/update`、`POST /user/remove` | 用户列表、新增、更新、删除 |
@@ -79,6 +79,6 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 
 ## 兼容性差异
 
-- Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览、`/jobgroup/loadById` 执行器读取和日志终止/清理旧路径；上游响应 envelope golden、清理边界条件和更多页面级旧流程对照仍待补。
+- Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览、`/jobgroup/loadById` 执行器读取和日志列表筛选、终止、清理旧路径；上游响应 envelope golden、日志 `filterTime` 时间范围、清理边界条件和更多页面级旧流程对照仍待补。
 - 错误消息优先中文，需继续与上游 i18n key 对照。
 - OpenAPI 以 `docs/api/openapi.yaml` 为准。

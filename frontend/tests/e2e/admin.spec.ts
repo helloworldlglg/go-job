@@ -651,21 +651,46 @@ test('admin can view report totals and details through UI', async ({ page }) => 
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
-  const logRows = [{
-    id: 42,
-    jobGroup: 1,
-    jobId: 7,
-    executorAddress: 'http://127.0.0.1:9999',
-    executorHandler: 'demoHandler',
-    triggerCode: 200,
-    triggerMsg: '',
-    handleCode: 0,
-    handleMsg: '',
-    triggerTime: '2026-06-06 10:00:00'
-  }];
+  const logRows = [
+    {
+      id: 42,
+      jobGroup: 1,
+      jobId: 7,
+      executorAddress: 'http://127.0.0.1:9999',
+      executorHandler: 'demoHandler',
+      triggerCode: 200,
+      triggerMsg: '',
+      handleCode: 0,
+      handleMsg: '',
+      triggerTime: '2026-06-06 10:00:00'
+    },
+    {
+      id: 43,
+      jobGroup: 2,
+      jobId: 8,
+      executorAddress: 'http://127.0.0.1:9998',
+      executorHandler: 'failedHandler',
+      triggerCode: 200,
+      triggerMsg: '',
+      handleCode: 500,
+      handleMsg: 'failed',
+      triggerTime: '2026-06-06 10:01:00'
+    }
+  ];
 
-  await page.route('**/api/logs', async (route) => {
-    await route.fulfill({ json: { code: 200, msg: null, data: logRows } });
+  await page.route(/\/api\/logs(?:\?.*)?$/, async (route) => {
+    const url = new URL(route.request().url());
+    const jobGroup = url.searchParams.get('jobGroup');
+    const jobId = url.searchParams.get('jobId');
+    const logStatus = url.searchParams.get('logStatus');
+    const executorHandler = url.searchParams.get('executorHandler')?.toLowerCase() ?? '';
+    const filtered = logRows.filter((log) =>
+      (!jobGroup || String(log.jobGroup) === jobGroup) &&
+      (!jobId || String(log.jobId) === jobId) &&
+      (!executorHandler || log.executorHandler.toLowerCase().includes(executorHandler)) &&
+      (!logStatus || (logStatus === '1' ? log.handleCode === 200 : logStatus === '2' ? log.handleCode !== 0 && log.handleCode !== 200 : log.handleCode === 0))
+    );
+    await route.fulfill({ json: { code: 200, msg: null, data: filtered } });
   });
   await page.route('**/api/logs/42/rolling?*', async (route) => {
     const fromLineNum = new URL(route.request().url()).searchParams.get('fromLineNum');
@@ -689,8 +714,32 @@ test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await page.getByRole('link', { name: '调度日志' }).click();
   await expect(page.getByRole('heading', { name: '调度日志' })).toBeVisible();
   await expect(page.getByText('demoHandler')).toBeVisible();
+  await expect(page.getByText('failedHandler')).toBeVisible();
 
-  await page.getByRole('button', { name: '查看日志' }).click();
+  const searchRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' &&
+      url.pathname === '/api/logs' &&
+      url.searchParams.get('jobGroup') === '2' &&
+      url.searchParams.get('jobId') === '8' &&
+      url.searchParams.get('logStatus') === '2' &&
+      url.searchParams.get('executorHandler') === 'failed';
+  });
+  await page.getByLabel('筛选执行器').fill('2');
+  await page.getByLabel('筛选任务').fill('8');
+  await page.getByLabel('日志状态').click();
+  await page.getByTitle('失败').click();
+  await page.getByLabel('搜索 Handler').fill('failed');
+  await page.getByRole('button', { name: /搜\s*索/ }).click();
+  await searchRequest;
+  await expect(page.getByText('failedHandler')).toBeVisible();
+  await expect(page.getByText('demoHandler')).not.toBeVisible();
+
+  await page.getByRole('button', { name: /重\s*置/ }).click();
+  await expect(page.getByText('demoHandler')).toBeVisible();
+
+  const runningLogRow = page.getByRole('row', { name: /42 7 .* demoHandler/ });
+  await runningLogRow.getByRole('button', { name: '查看日志' }).click();
   await expect(page.getByText('first e2e line')).toBeVisible();
   await page.getByRole('button', { name: '加载更多' }).click();
   await expect(page.getByText(/first e2e line\s+second e2e line/)).toBeVisible();
@@ -702,8 +751,7 @@ test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
     request.url().includes('/joblog/logKill') &&
     Boolean(request.headers()['x-csrf-token'])
   );
-  const logRow = page.getByRole('row', { name: /42 7 .* demoHandler/ });
-  await logRow.getByRole('button', { name: /终止/ }).click();
+  await runningLogRow.getByRole('button', { name: /终止/ }).click();
   await page.locator('.ant-popover').getByRole('button', { name: '终止' }).click();
   const killPayload = (await killRequest).postData() ?? '';
   expect(new URLSearchParams(killPayload).get('id')).toBe('42');

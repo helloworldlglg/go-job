@@ -6,7 +6,7 @@ export function DashboardPage() {
   const { data: jobsData } = useQuery({ queryKey: ['jobs'], queryFn: () => listJobs() });
   const { data: groupsData } = useQuery({ queryKey: ['groups'], queryFn: listGroups });
   const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
-  const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: listLogs });
+  const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: () => listLogs() });
   const jobs = jobsData ?? [];
   const groups = groupsData ?? [];
   const reports = reportsData ?? [];

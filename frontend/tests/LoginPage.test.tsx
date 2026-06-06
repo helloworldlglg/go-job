@@ -121,6 +121,7 @@ describe('LogsPage', () => {
       </QueryClientProvider>
     );
 
+    await screen.findByText('demoHandler', {}, { timeout: 5000 });
     fireEvent.click(await screen.findByRole('button', { name: /终止/ }));
     fireEvent.click(await screen.findByRole('button', { name: '确认终止 9' }));
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/logKill', expect.any(URLSearchParams)));

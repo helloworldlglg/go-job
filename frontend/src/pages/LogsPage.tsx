@@ -1,15 +1,17 @@
 import { DeleteOutlined, StopOutlined } from '@ant-design/icons';
-import { Button, Card, Drawer, Form, InputNumber, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { clearLogs, getRollingLog, killLog, listLogs, type RollingLog } from '../api/admin';
+import { clearLogs, getRollingLog, killLog, listLogs, type LogListFilters, type RollingLog } from '../api/admin';
 
 export function LogsPage() {
-  const [form] = Form.useForm();
+  const [clearForm] = Form.useForm();
+  const [searchForm] = Form.useForm<LogListFilters>();
   const queryClient = useQueryClient();
+  const [filters, setFilters] = useState<LogListFilters>({});
   const [selectedLogId, setSelectedLogId] = useState<number>();
   const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
-  const { data = [] } = useQuery({ queryKey: ['logs'], queryFn: listLogs });
+  const { data = [] } = useQuery({ queryKey: ['logs', filters], queryFn: () => listLogs(filters) });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
     onSuccess: (chunk) => setLogChunks((current) => [...current, chunk])
@@ -50,7 +52,7 @@ export function LogsPage() {
     rollingLog.reset();
   };
   const submitClear = async () => {
-    const values = await form.validateFields();
+    const values = await clearForm.validateFields();
     clearMutation.mutate({
       jobGroup: values.jobGroup ?? 0,
       jobId: values.jobId ?? 0,
@@ -61,7 +63,45 @@ export function LogsPage() {
     <>
       <Typography.Title level={3}>调度日志</Typography.Title>
       <Card>
-        <Form form={form} layout="inline" initialValues={{ jobGroup: 0, jobId: 0, type: 9 }} onFinish={submitClear} className="table-toolbar">
+        <Form
+          name="logSearch"
+          form={searchForm}
+          layout="inline"
+          className="table-toolbar"
+          onFinish={(values) => setFilters(values)}
+        >
+          <Form.Item label="筛选执行器" name="jobGroup">
+            <InputNumber min={1} placeholder="执行器 ID" />
+          </Form.Item>
+          <Form.Item label="筛选任务" name="jobId">
+            <InputNumber min={1} placeholder="任务 ID" />
+          </Form.Item>
+          <Form.Item label="日志状态" name="logStatus">
+            <Select
+              allowClear
+              placeholder="全部"
+              style={{ width: 140 }}
+              options={[
+                { value: 1, label: '成功' },
+                { value: 2, label: '失败' },
+                { value: 3, label: '运行中' }
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label="搜索 Handler" name="executorHandler">
+            <Input allowClear placeholder="JobHandler" />
+          </Form.Item>
+          <Form.Item>
+            <Space>
+              <Button type="primary" htmlType="submit">搜索</Button>
+              <Button onClick={() => {
+                searchForm.resetFields();
+                setFilters({});
+              }}>重置</Button>
+            </Space>
+          </Form.Item>
+        </Form>
+        <Form name="logClear" form={clearForm} layout="inline" initialValues={{ jobGroup: 0, jobId: 0, type: 9 }} onFinish={submitClear} className="table-toolbar">
           <Form.Item label="执行器 ID" name="jobGroup">
             <InputNumber min={0} />
           </Form.Item>
