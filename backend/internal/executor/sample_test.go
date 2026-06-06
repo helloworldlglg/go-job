@@ -1,0 +1,106 @@
+package executor
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSampleExecutorIdleBeatReflectsRunningJob(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	done := make(chan executorReturn, 1)
+	go func() {
+		done <- postExecutor(t, server, "/run", `{"jobId":1,"executorBlockStrategy":"SERIAL_EXECUTION","executorParams":"sleepMillis=120"}`)
+	}()
+	waitForBusy(t, server, 1)
+
+	ret := postExecutor(t, server, "/idleBeat", `{"jobId":1}`)
+	if ret.Code != 500 || !strings.Contains(ret.Msg, "running") {
+		t.Fatalf("unexpected busy idleBeat response: %+v", ret)
+	}
+	if ret := <-done; ret.Code != 200 {
+		t.Fatalf("unexpected run response: %+v", ret)
+	}
+}
+
+func TestSampleExecutorDiscardLaterRejectsConcurrentRun(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	done := make(chan executorReturn, 1)
+	go func() {
+		done <- postExecutor(t, server, "/run", `{"jobId":2,"executorBlockStrategy":"DISCARD_LATER","executorParams":"sleepMillis=120"}`)
+	}()
+	waitForBusy(t, server, 2)
+
+	ret := postExecutor(t, server, "/run", `{"jobId":2,"executorBlockStrategy":"DISCARD_LATER"}`)
+	if ret.Code != 500 || !strings.Contains(ret.Msg, "DISCARD_LATER") {
+		t.Fatalf("unexpected discard response: %+v", ret)
+	}
+	if ret := <-done; ret.Code != 200 {
+		t.Fatalf("unexpected first run response: %+v", ret)
+	}
+}
+
+func TestSampleExecutorCoverEarlyCancelsPreviousRun(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	firstDone := make(chan executorReturn, 1)
+	go func() {
+		firstDone <- postExecutor(t, server, "/run", `{"jobId":3,"executorBlockStrategy":"SERIAL_EXECUTION","executorParams":"sleepMillis=500"}`)
+	}()
+	waitForBusy(t, server, 3)
+
+	second := postExecutor(t, server, "/run", `{"jobId":3,"executorBlockStrategy":"COVER_EARLY"}`)
+	if second.Code != 200 {
+		t.Fatalf("unexpected cover response: %+v", second)
+	}
+	first := <-firstDone
+	if first.Code != 500 || !strings.Contains(first.Msg, "COVER_EARLY") {
+		t.Fatalf("unexpected canceled first response: %+v", first)
+	}
+}
+
+type executorReturn struct {
+	Code int    `json:"code"`
+	Msg  string `json:"msg"`
+}
+
+func postExecutor(t *testing.T, server *SampleServer, path string, body string) executorReturn {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "token")
+	resp, err := server.app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var ret executorReturn
+	if err := json.NewDecoder(resp.Body).Decode(&ret); err != nil {
+		t.Fatal(err)
+	}
+	return ret
+}
+
+func waitForBusy(t *testing.T, server *SampleServer, jobID int64) {
+	t.Helper()
+	body := `{"jobId":` + strconvFormatInt(jobID) + `}`
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		ret := postExecutor(t, server, "/idleBeat", body)
+		if ret.Code == 500 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("job %d did not become busy", jobID)
+}
+
+func strconvFormatInt(value int64) string {
+	return strconv.FormatInt(value, 10)
+}

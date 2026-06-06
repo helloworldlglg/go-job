@@ -1,6 +1,15 @@
 package executor
 
-import "github.com/gofiber/fiber/v2"
+import (
+	"context"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/qingfang/go-job/backend/pkg/protocol"
+)
 
 type SampleConfig struct {
 	Addr    string
@@ -9,22 +18,25 @@ type SampleConfig struct {
 }
 
 type SampleServer struct {
-	cfg SampleConfig
-	app *fiber.App
+	cfg     SampleConfig
+	app     *fiber.App
+	mu      sync.Mutex
+	running map[int64]*runningJob
+}
+
+type runningJob struct {
+	done   chan struct{}
+	cancel context.CancelFunc
 }
 
 func NewSampleServer(cfg SampleConfig) *SampleServer {
 	app := fiber.New(fiber.Config{AppName: "go-job-executor-sample"})
-	s := &SampleServer{cfg: cfg, app: app}
+	s := &SampleServer{cfg: cfg, app: app, running: map[int64]*runningJob{}}
 	app.Post("/beat", s.auth, func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 200, "msg": "success"})
 	})
-	app.Post("/idleBeat", s.auth, func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{"code": 200, "msg": "success"})
-	})
-	app.Post("/run", s.auth, func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{"code": 200, "msg": "sample handler executed"})
-	})
+	app.Post("/idleBeat", s.auth, s.idleBeat)
+	app.Post("/run", s.auth, s.run)
 	app.Post("/kill", s.auth, func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 200, "msg": "success"})
 	})
@@ -32,6 +44,91 @@ func NewSampleServer(cfg SampleConfig) *SampleServer {
 		return c.JSON(fiber.Map{"code": 200, "content": "sample log", "fromLineNum": 1, "toLineNum": 1})
 	})
 	return s
+}
+
+func (s *SampleServer) idleBeat(c *fiber.Ctx) error {
+	var param protocol.IdleBeatParam
+	if err := c.BodyParser(&param); err != nil {
+		return c.JSON(fiber.Map{"code": 500, "msg": "invalid idleBeat param"})
+	}
+	s.mu.Lock()
+	_, busy := s.running[param.JobID]
+	s.mu.Unlock()
+	if busy {
+		return c.JSON(fiber.Map{"code": 500, "msg": "job is running"})
+	}
+	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+}
+
+func (s *SampleServer) run(c *fiber.Ctx) error {
+	var param protocol.TriggerParam
+	if err := c.BodyParser(&param); err != nil {
+		return c.JSON(fiber.Map{"code": 500, "msg": "invalid trigger param"})
+	}
+	strategy := strings.ToUpper(strings.TrimSpace(param.ExecutorBlockStrategy))
+	for {
+		s.mu.Lock()
+		current := s.running[param.JobID]
+		if current == nil {
+			ctx, cancel := context.WithCancel(context.Background())
+			state := &runningJob{done: make(chan struct{}), cancel: cancel}
+			s.running[param.JobID] = state
+			s.mu.Unlock()
+			return s.execute(c, param, state, ctx)
+		}
+		switch strategy {
+		case "DISCARD_LATER":
+			s.mu.Unlock()
+			return c.JSON(fiber.Map{"code": 500, "msg": "block strategy effect: DISCARD_LATER"})
+		case "COVER_EARLY":
+			current.cancel()
+			ctx, cancel := context.WithCancel(context.Background())
+			state := &runningJob{done: make(chan struct{}), cancel: cancel}
+			s.running[param.JobID] = state
+			s.mu.Unlock()
+			return s.execute(c, param, state, ctx)
+		default:
+			done := current.done
+			s.mu.Unlock()
+			<-done
+		}
+	}
+}
+
+func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state *runningJob, ctx context.Context) error {
+	defer func() {
+		s.mu.Lock()
+		if s.running[param.JobID] == state {
+			delete(s.running, param.JobID)
+		}
+		close(state.done)
+		s.mu.Unlock()
+	}()
+	duration := sampleRunDuration(param.ExecutorParams)
+	if duration > 0 {
+		select {
+		case <-time.After(duration):
+		case <-ctx.Done():
+			return c.JSON(fiber.Map{"code": 500, "msg": "job killed by COVER_EARLY"})
+		}
+	}
+	return c.JSON(fiber.Map{"code": 200, "msg": "sample handler executed"})
+}
+
+func sampleRunDuration(params string) time.Duration {
+	for _, part := range strings.FieldsFunc(params, func(r rune) bool {
+		return r == '&' || r == ',' || r == ';' || r == '\n' || r == '\r'
+	}) {
+		key, value, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok || strings.TrimSpace(key) != "sleepMillis" {
+			continue
+		}
+		millis, err := strconv.Atoi(strings.TrimSpace(value))
+		if err == nil && millis > 0 {
+			return time.Duration(millis) * time.Millisecond
+		}
+	}
+	return 0
 }
 
 func (s *SampleServer) Addr() string {
