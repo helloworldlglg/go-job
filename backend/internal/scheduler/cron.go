@@ -8,17 +8,20 @@ import (
 )
 
 type cronExpression struct {
-	seconds    fieldSet
-	minutes    fieldSet
-	hours      fieldSet
-	days       fieldSet
-	months     fieldSet
-	weekdays   fieldSet
-	years      fieldSet
-	hasYear    bool
-	anyDay     bool
-	anyWeekday bool
-	lastDay    bool
+	seconds           fieldSet
+	minutes           fieldSet
+	hours             fieldSet
+	days              fieldSet
+	months            fieldSet
+	weekdays          fieldSet
+	years             fieldSet
+	hasYear           bool
+	anyDay            bool
+	anyWeekday        bool
+	lastDay           bool
+	nearestWeekdayDay int
+	nthWeekday        int
+	nthWeekdayOrdinal int
 }
 
 type fieldSet map[int]bool
@@ -40,7 +43,7 @@ func parseCronExpression(expr string) (*cronExpression, error) {
 	if err != nil {
 		return nil, fmt.Errorf("hours: %w", err)
 	}
-	days, lastDay, err := parseDayOfMonthField(fields[3])
+	days, lastDay, nearestWeekdayDay, err := parseDayOfMonthField(fields[3])
 	if err != nil {
 		return nil, fmt.Errorf("days: %w", err)
 	}
@@ -48,21 +51,24 @@ func parseCronExpression(expr string) (*cronExpression, error) {
 	if err != nil {
 		return nil, fmt.Errorf("months: %w", err)
 	}
-	weekdays, err := parseCronField(fields[5], 0, 7, true, weekdayAliases)
+	weekdays, nthWeekday, nthWeekdayOrdinal, err := parseDayOfWeekField(fields[5])
 	if err != nil {
 		return nil, fmt.Errorf("weekdays: %w", err)
 	}
 	weekdays = quartzWeekdays(weekdays)
 	cron := &cronExpression{
-		seconds:    seconds,
-		minutes:    minutes,
-		hours:      hours,
-		days:       days,
-		months:     months,
-		weekdays:   weekdays,
-		anyDay:     isAnyCronField(fields[3]),
-		anyWeekday: isAnyCronField(fields[5]),
-		lastDay:    lastDay,
+		seconds:           seconds,
+		minutes:           minutes,
+		hours:             hours,
+		days:              days,
+		months:            months,
+		weekdays:          weekdays,
+		anyDay:            isAnyCronField(fields[3]),
+		anyWeekday:        isAnyCronField(fields[5]),
+		lastDay:           lastDay,
+		nearestWeekdayDay: nearestWeekdayDay,
+		nthWeekday:        nthWeekday,
+		nthWeekdayOrdinal: nthWeekdayOrdinal,
 	}
 	if len(fields) == 7 {
 		years, err := parseCronField(fields[6], 1970, 2099, false, nil)
@@ -75,12 +81,43 @@ func parseCronExpression(expr string) (*cronExpression, error) {
 	return cron, nil
 }
 
-func parseDayOfMonthField(expr string) (fieldSet, bool, error) {
-	if strings.EqualFold(strings.TrimSpace(expr), "L") {
-		return fullFieldSet(1, 31), true, nil
+func parseDayOfMonthField(expr string) (fieldSet, bool, int, error) {
+	text := strings.TrimSpace(expr)
+	if strings.EqualFold(text, "L") {
+		return fullFieldSet(1, 31), true, 0, nil
+	}
+	if strings.HasSuffix(strings.ToUpper(text), "W") {
+		dayText := strings.TrimSuffix(strings.ToUpper(text), "W")
+		day, err := parseCronNumber(dayText, 1, 31, nil)
+		if err != nil {
+			return nil, false, 0, err
+		}
+		return fullFieldSet(1, 31), false, day, nil
 	}
 	values, err := parseCronField(expr, 1, 31, true, nil)
-	return values, false, err
+	return values, false, 0, err
+}
+
+func parseDayOfWeekField(expr string) (fieldSet, int, int, error) {
+	text := strings.TrimSpace(expr)
+	weekdayText, ordinalText, hasNth := strings.Cut(text, "#")
+	if !hasNth {
+		values, err := parseCronField(expr, 0, 7, true, weekdayAliases)
+		return values, 0, 0, err
+	}
+	weekday, err := parseCronNumber(weekdayText, 0, 7, weekdayAliases)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	ordinal, err := strconv.Atoi(strings.TrimSpace(ordinalText))
+	if err != nil || ordinal < 1 || ordinal > 5 {
+		return nil, 0, 0, fmt.Errorf("invalid nth weekday %q", ordinalText)
+	}
+	values := quartzWeekdays(fieldSet{weekday: true})
+	for mapped := range values {
+		return fullFieldSet(0, 7), mapped, ordinal, nil
+	}
+	return nil, 0, 0, fmt.Errorf("invalid weekday %q", weekdayText)
 }
 
 func parseCronField(expr string, min int, max int, allowQuestion bool, aliases map[string]int) (fieldSet, error) {
@@ -223,8 +260,13 @@ func (c cronExpression) matchesDate(value time.Time) bool {
 	dayMatches := c.days[value.Day()]
 	if c.lastDay {
 		dayMatches = value.Day() == lastDayOfMonth(value)
+	} else if c.nearestWeekdayDay > 0 {
+		dayMatches = value.Day() == nearestWeekdayOfMonth(value.Year(), value.Month(), c.nearestWeekdayDay, value.Location())
 	}
 	weekdayMatches := c.weekdays[int(value.Weekday())]
+	if c.nthWeekdayOrdinal > 0 {
+		weekdayMatches = int(value.Weekday()) == c.nthWeekday && nthWeekdayOfMonth(value) == c.nthWeekdayOrdinal
+	}
 	switch {
 	case c.anyDay && c.anyWeekday:
 		return true
@@ -239,6 +281,32 @@ func (c cronExpression) matchesDate(value time.Time) bool {
 
 func lastDayOfMonth(value time.Time) int {
 	return time.Date(value.Year(), value.Month()+1, 0, 0, 0, 0, 0, value.Location()).Day()
+}
+
+func nearestWeekdayOfMonth(year int, month time.Month, day int, location *time.Location) int {
+	last := time.Date(year, month+1, 0, 0, 0, 0, 0, location).Day()
+	if day > last {
+		day = last
+	}
+	candidate := time.Date(year, month, day, 0, 0, 0, 0, location)
+	switch candidate.Weekday() {
+	case time.Saturday:
+		if day == 1 {
+			return 3
+		}
+		return day - 1
+	case time.Sunday:
+		if day == last {
+			return day - 2
+		}
+		return day + 1
+	default:
+		return day
+	}
+}
+
+func nthWeekdayOfMonth(value time.Time) int {
+	return ((value.Day() - 1) / 7) + 1
 }
 
 func sortedFieldValues(values fieldSet, min int, max int) []int {
