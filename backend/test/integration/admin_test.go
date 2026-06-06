@@ -112,12 +112,29 @@ func TestJobLifecycleActions(t *testing.T) {
 
 func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	var runCalled atomic.Int64
+	var logCalled atomic.Int64
 	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/run" {
-			t.Fatalf("unexpected executor path: %s", r.URL.Path)
-		}
 		if r.Header.Get("XXL-JOB-ACCESS-TOKEN") != "test-token" {
 			t.Fatalf("missing executor token")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/log" {
+			var req struct {
+				LogID       int64 `json:"logId"`
+				FromLineNum int   `json:"fromLineNum"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatal(err)
+			}
+			if req.LogID == 0 || req.FromLineNum != 1 {
+				t.Fatalf("unexpected log param: %+v", req)
+			}
+			logCalled.Add(1)
+			_, _ = w.Write([]byte(`{"code":200,"content":"remote executor log","fromLineNum":1,"toLineNum":1,"end":true}`))
+			return
+		}
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
 		}
 		var req struct {
 			JobID           int64  `json:"jobId"`
@@ -131,7 +148,6 @@ func TestManualTriggerCallsExecutorRun(t *testing.T) {
 			t.Fatalf("unexpected trigger param: %+v", req)
 		}
 		runCalled.Add(1)
-		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"code":200,"msg":"executor run ok"}`))
 	}))
 	defer executor.Close()
@@ -162,8 +178,11 @@ func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(body.Data.Content, "executor run ok") {
-		t.Fatalf("rolling log missing executor result: %q", body.Data.Content)
+	if !strings.Contains(body.Data.Content, "remote executor log") {
+		t.Fatalf("rolling log missing remote executor result: %q", body.Data.Content)
+	}
+	if logCalled.Load() != 1 {
+		t.Fatalf("want executor /log called once, got %d", logCalled.Load())
 	}
 }
 

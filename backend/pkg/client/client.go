@@ -22,10 +22,26 @@ func (c ExecutorClient) Beat() (*protocol.ReturnT, error) {
 	return c.post("/beat", map[string]string{})
 }
 
+func (c ExecutorClient) Log(param protocol.LogParam) (*protocol.LogResult, error) {
+	var ret protocol.LogResult
+	if err := c.postInto("/log", param, &ret); err != nil {
+		return nil, err
+	}
+	return &ret, nil
+}
+
 func (c ExecutorClient) post(path string, body interface{}) (*protocol.ReturnT, error) {
+	var ret protocol.ReturnT
+	if err := c.postInto(path, body, &ret); err != nil {
+		return nil, err
+	}
+	return &ret, nil
+}
+
+func (c ExecutorClient) postInto(path string, body interface{}, target interface{}) error {
 	payload, err := json.Marshal(body)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	client := c.Client
 	if client == nil {
@@ -33,15 +49,14 @@ func (c ExecutorClient) post(path string, body interface{}) (*protocol.ReturnT, 
 	}
 	req, err := http.NewRequest(http.MethodPost, c.BaseURL+path, bytes.NewReader(payload))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("XXL-JOB-ACCESS-TOKEN", c.Token)
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
-	var ret protocol.ReturnT
-	return &ret, json.NewDecoder(resp.Body).Decode(&ret)
+	return json.NewDecoder(resp.Body).Decode(target)
 }

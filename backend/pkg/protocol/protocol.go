@@ -26,3 +26,17 @@ type TriggerParam struct {
 	BroadcastIndex        int    `json:"broadcastIndex"`
 	BroadcastTotal        int    `json:"broadcastTotal"`
 }
+
+type LogParam struct {
+	LogID       int64 `json:"logId"`
+	FromLineNum int   `json:"fromLineNum"`
+}
+
+type LogResult struct {
+	Code        int    `json:"code"`
+	Msg         string `json:"msg,omitempty"`
+	Content     string `json:"content"`
+	FromLineNum int    `json:"fromLineNum"`
+	ToLineNum   int    `json:"toLineNum"`
+	End         bool   `json:"end"`
+}

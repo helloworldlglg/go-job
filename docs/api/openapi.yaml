@@ -62,6 +62,19 @@ paths:
           schema: { type: integer, format: int64 }
       responses:
         "200": { description: trigger accepted with logId and execution status }
+  /api/logs/{id}/rolling:
+    get:
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+        - in: query
+          name: fromLineNum
+          schema: { type: integer, default: 1 }
+      responses:
+        "200": { description: local or executor remote rolling log chunk }
   /api/executor/registry:
     post:
       parameters:

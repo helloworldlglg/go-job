@@ -293,6 +293,15 @@ func (h Handler) rollingLog(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	fromLineNum, _ := strconv.Atoi(c.Query("fromLineNum", "1"))
+	if fromLineNum < 1 {
+		fromLineNum = 1
+	}
+	if logRow.ExecutorAddress != "" {
+		if remoteLog, err := h.executorLog(logRow, fromLineNum); err == nil && remoteLog.Code == 200 {
+			return c.JSON(fiber.Map{"code": 200, "data": remoteLog})
+		}
+	}
 	content := strings.TrimSpace(strings.Join([]string{logRow.TriggerMsg, logRow.HandleMsg}, "\n"))
 	if content == "" {
 		content = "暂无日志内容"
@@ -306,6 +315,14 @@ func (h Handler) rollingLog(c *fiber.Ctx) error {
 			"end":         logRow.HandleCode != 0,
 		},
 	})
+}
+
+func (h Handler) executorLog(logRow *model.JobLog, fromLineNum int) (*protocol.LogResult, error) {
+	return executorclient.ExecutorClient{
+		BaseURL: logRow.ExecutorAddress,
+		Token:   h.cfg.Executor.Token,
+		Client:  &http.Client{Timeout: 5 * time.Second},
+	}.Log(protocol.LogParam{LogID: logRow.ID, FromLineNum: fromLineNum})
 }
 
 func (h Handler) reports(c *fiber.Ctx) error {
