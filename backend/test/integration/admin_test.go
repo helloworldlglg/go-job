@@ -255,6 +255,88 @@ func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	}
 }
 
+func TestManualTriggerRetriesAndTriggersChildJob(t *testing.T) {
+	var parentAttempts atomic.Int64
+	var childAttempts atomic.Int64
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		var req struct {
+			JobID           int64  `json:"jobId"`
+			ExecutorHandler string `json:"executorHandler"`
+			LogID           int64  `json:"logId"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch req.ExecutorHandler {
+		case "parentHandler":
+			attempt := parentAttempts.Add(1)
+			if attempt == 1 {
+				_, _ = w.Write([]byte(`{"code":500,"msg":"parent failed once"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"code":200,"msg":"parent recovered"}`))
+		case "childHandler":
+			childAttempts.Add(1)
+			_, _ = w.Write([]byte(`{"code":200,"msg":"child ok"}`))
+		default:
+			t.Fatalf("unexpected handler: %+v", req)
+		}
+	}))
+	defer executor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"retry-executor","title":"Retry Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"parent job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"parentHandler","executorFailRetryCount":1,"childJobId":"2"}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"child job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"childHandler"}`)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/jobs/1/trigger", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("trigger: want 200 got %d", resp.StatusCode)
+	}
+	var triggerBody struct {
+		Data struct {
+			LogID       int64   `json:"logId"`
+			ChildLogIDs []int64 `json:"childLogIds"`
+			Status      string  `json:"status"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&triggerBody); err != nil {
+		t.Fatal(err)
+	}
+	if triggerBody.Data.Status != "handled" || triggerBody.Data.LogID == 0 || len(triggerBody.Data.ChildLogIDs) != 1 {
+		t.Fatalf("unexpected trigger result: %+v", triggerBody.Data)
+	}
+	if parentAttempts.Load() != 2 || childAttempts.Load() != 1 {
+		t.Fatalf("unexpected attempts parent=%d child=%d", parentAttempts.Load(), childAttempts.Load())
+	}
+	logs := listLogs(t, app, token)
+	if len(logs) != 2 {
+		t.Fatalf("want parent and child logs, got %+v", logs)
+	}
+	parentLog := logByJobID(t, logs, 1)
+	childLog := logByJobID(t, logs, 2)
+	if parentLog.HandleCode != 200 || !strings.Contains(parentLog.HandleMsg, "第1次执行失败: parent failed once") || !strings.Contains(parentLog.HandleMsg, "第2次执行成功: parent recovered") {
+		t.Fatalf("unexpected parent log: %+v", parentLog)
+	}
+	if childLog.HandleCode != 200 || !strings.Contains(childLog.HandleMsg, "child ok") {
+		t.Fatalf("unexpected child log: %+v", childLog)
+	}
+}
+
 func TestSchedulerTriggersRunningJob(t *testing.T) {
 	var runCalled atomic.Int64
 	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -525,6 +607,24 @@ func latestLogID(t *testing.T, app interface {
 	Test(*http.Request, ...int) (*http.Response, error)
 }, token string) int64 {
 	t.Helper()
+	logs := listLogs(t, app, token)
+	if len(logs) == 0 {
+		t.Fatal("empty logs")
+	}
+	return logs[0].ID
+}
+
+type testLogRow struct {
+	ID         int64  `json:"id"`
+	JobID      int64  `json:"jobId"`
+	HandleCode int    `json:"handleCode"`
+	HandleMsg  string `json:"handleMsg"`
+}
+
+func listLogs(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string) []testLogRow {
+	t.Helper()
 	req, _ := http.NewRequest(http.MethodGet, "/api/logs", nil)
 	setAuthHeaders(req, token)
 	resp, err := app.Test(req)
@@ -532,17 +632,23 @@ func latestLogID(t *testing.T, app interface {
 		t.Fatal(err)
 	}
 	var body struct {
-		Data []struct {
-			ID int64 `json:"id"`
-		} `json:"data"`
+		Data []testLogRow `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if len(body.Data) == 0 {
-		t.Fatal("empty logs")
+	return body.Data
+}
+
+func logByJobID(t *testing.T, logs []testLogRow, jobID int64) testLogRow {
+	t.Helper()
+	for _, row := range logs {
+		if row.JobID == jobID {
+			return row
+		}
 	}
-	return body.Data[0].ID
+	t.Fatalf("missing log for job %d: %+v", jobID, logs)
+	return testLogRow{}
 }
 
 func setAuthHeaders(req *http.Request, token string) {

@@ -14,6 +14,7 @@ import (
 	"github.com/qingfang/go-job/backend/internal/config"
 	"github.com/qingfang/go-job/backend/internal/model"
 	"github.com/qingfang/go-job/backend/internal/service"
+	"github.com/qingfang/go-job/backend/internal/trigger"
 	executorclient "github.com/qingfang/go-job/backend/pkg/client"
 	"github.com/qingfang/go-job/backend/pkg/protocol"
 )
@@ -285,20 +286,11 @@ func (h Handler) triggerJob(c *fiber.Ctx) error {
 	} else if !ok {
 		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
 	}
-	job, logRow, err := h.repo.CreateTriggerLog(id)
+	result, err := trigger.NewRunner(h.cfg, h.repo).Trigger(id)
 	if err != nil {
 		return err
 	}
-	status := "triggered"
-	if logRow.ExecutorAddress == "" {
-		status = "no_executor"
-		if err := h.repo.UpdateLogHandle(logRow.ID, 500, "未找到可用执行器地址"); err != nil {
-			return err
-		}
-	} else {
-		status = h.runExecutor(job, logRow)
-	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "logId": logRow.ID, "status": status}})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "logId": result.LogID, "childLogIds": result.ChildLogIDs, "status": result.Status}})
 }
 
 func (h Handler) logs(c *fiber.Ctx) error {
@@ -353,44 +345,6 @@ func (h Handler) reports(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
-}
-
-func (h Handler) runExecutor(job *model.JobInfo, logRow *model.JobLog) string {
-	timeout := 5 * time.Second
-	if job.ExecutorTimeout > 0 {
-		timeout = time.Duration(job.ExecutorTimeout) * time.Second
-	}
-	ret, err := executorclient.ExecutorClient{
-		BaseURL: logRow.ExecutorAddress,
-		Token:   h.cfg.Executor.Token,
-		Client:  &http.Client{Timeout: timeout},
-	}.Run(protocol.TriggerParam{
-		JobID:                 job.ID,
-		ExecutorHandler:       job.ExecutorHandler,
-		ExecutorParams:        job.ExecutorParam,
-		ExecutorBlockStrategy: job.ExecutorBlockStrategy,
-		ExecutorTimeout:       job.ExecutorTimeout,
-		LogID:                 logRow.ID,
-		LogDateTime:           time.Now().UnixMilli(),
-		GlueType:              job.GlueType,
-		BroadcastIndex:        0,
-		BroadcastTotal:        1,
-	})
-	if err != nil {
-		_ = h.repo.UpdateLogHandle(logRow.ID, 500, err.Error())
-		return "failed"
-	}
-	msg := ret.Msg
-	if msg == "" {
-		msg = "success"
-	}
-	if err := h.repo.UpdateLogHandle(logRow.ID, ret.Code, msg); err != nil {
-		return "failed"
-	}
-	if ret.Code == 200 {
-		return "handled"
-	}
-	return "failed"
 }
 
 func (h Handler) registry(c *fiber.Ctx) error {

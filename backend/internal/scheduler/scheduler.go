@@ -2,7 +2,6 @@ package scheduler
 
 import (
 	"log/slog"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -10,8 +9,7 @@ import (
 	"github.com/qingfang/go-job/backend/internal/config"
 	"github.com/qingfang/go-job/backend/internal/model"
 	"github.com/qingfang/go-job/backend/internal/service"
-	executorclient "github.com/qingfang/go-job/backend/pkg/client"
-	"github.com/qingfang/go-job/backend/pkg/protocol"
+	"github.com/qingfang/go-job/backend/internal/trigger"
 )
 
 type Scheduler struct {
@@ -53,44 +51,10 @@ func (s *Scheduler) tick(now time.Time) {
 }
 
 func (s *Scheduler) trigger(jobID int64) {
-	job, logRow, err := s.repo.CreateTriggerLog(jobID)
+	_, err := trigger.NewRunner(s.cfg, s.repo).Trigger(jobID)
 	if err != nil {
-		s.logger.Warn("scheduler create trigger log failed", "jobId", jobID, "err", err)
-		return
+		s.logger.Warn("scheduler trigger failed", "jobId", jobID, "err", err)
 	}
-	if logRow.ExecutorAddress == "" {
-		_ = s.repo.UpdateLogHandle(logRow.ID, 500, "未找到可用执行器地址")
-		return
-	}
-	timeout := 5 * time.Second
-	if job.ExecutorTimeout > 0 {
-		timeout = time.Duration(job.ExecutorTimeout) * time.Second
-	}
-	ret, err := executorclient.ExecutorClient{
-		BaseURL: logRow.ExecutorAddress,
-		Token:   s.cfg.Executor.Token,
-		Client:  &http.Client{Timeout: timeout},
-	}.Run(protocol.TriggerParam{
-		JobID:                 job.ID,
-		ExecutorHandler:       job.ExecutorHandler,
-		ExecutorParams:        job.ExecutorParam,
-		ExecutorBlockStrategy: job.ExecutorBlockStrategy,
-		ExecutorTimeout:       job.ExecutorTimeout,
-		LogID:                 logRow.ID,
-		LogDateTime:           time.Now().UnixMilli(),
-		GlueType:              job.GlueType,
-		BroadcastIndex:        0,
-		BroadcastTotal:        1,
-	})
-	if err != nil {
-		_ = s.repo.UpdateLogHandle(logRow.ID, 500, err.Error())
-		return
-	}
-	msg := ret.Msg
-	if msg == "" {
-		msg = "success"
-	}
-	_ = s.repo.UpdateLogHandle(logRow.ID, ret.Code, msg)
 }
 
 func scheduleInterval(job model.JobInfo) time.Duration {
