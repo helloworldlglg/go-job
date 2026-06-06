@@ -1042,6 +1042,43 @@ describe('JobsPage', () => {
     }));
   });
 
+  it('clears job list filters back to an empty request after reset', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/api/jobs', { params: {} }));
+    fireEvent.change(screen.getByLabelText('执行器'), { target: { value: '7' } });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选状态' }));
+    fireEvent.click(await screen.findByText('运行中'));
+    fireEvent.change(screen.getByLabelText('搜索任务'), { target: { value: 'nightly import' } });
+    fireEvent.change(screen.getByLabelText('搜索 Handler'), { target: { value: 'demoHandler' } });
+    fireEvent.change(screen.getByLabelText('搜索负责人'), { target: { value: 'ops' } });
+    fireEvent.submit(screen.getByRole('spinbutton', { name: '执行器' }).closest('form') as HTMLFormElement);
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/jobs', {
+      params: {
+        jobGroup: 7,
+        triggerStatus: 1,
+        jobDesc: 'nightly import',
+        executorHandler: 'demoHandler',
+        author: 'ops'
+      }
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s*置/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/jobs', { params: {} }));
+  });
+
   it('previews next trigger times from the job editor', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: Record<string, string> }) => {
       if (url === '/api/jobs') {
