@@ -424,6 +424,51 @@ describe('LogsPage', () => {
 });
 
 describe('JobsPage', () => {
+  it('previews next trigger times from the job editor', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: Record<string, string> }) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      if (url === '/jobinfo/nextTriggerTime') {
+        expect(config?.params).toEqual({
+          scheduleType: 'CRON',
+          scheduleConf: '0/5 * * * * ?'
+        });
+        return {
+          data: {
+            content: ['2026-06-06 10:00:00', '2026-06-06 10:05:00']
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增任务/ }));
+    fireEvent.change(screen.getByLabelText('任务描述'), { target: { value: 'preview job' } });
+    fireEvent.change(screen.getByLabelText('执行器 ID'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('负责人'), { target: { value: 'tester' } });
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: '0/5 * * * * ?' } });
+    fireEvent.change(screen.getByLabelText('JobHandler'), { target: { value: 'previewHandler' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '预览未来 5 次触发时间' }));
+
+    expect(await screen.findByText('2026-06-06 10:00:00')).toBeInTheDocument();
+    expect(screen.getByText('2026-06-06 10:05:00')).toBeInTheDocument();
+    expect(getSpy).toHaveBeenCalledWith('/jobinfo/nextTriggerTime', {
+      params: {
+        scheduleType: 'CRON',
+        scheduleConf: '0/5 * * * * ?'
+      }
+    });
+  });
+
   it('opens GLUE editor, backfills history, and saves a new version', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
