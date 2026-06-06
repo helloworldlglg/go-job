@@ -1,0 +1,62 @@
+package scheduler
+
+import (
+	"testing"
+	"time"
+
+	"github.com/qingfang/go-job/backend/internal/model"
+)
+
+func TestNextScheduleTimeCronEveryFiveSeconds(t *testing.T) {
+	now := time.Date(2026, 6, 6, 10, 0, 1, 200*int(time.Millisecond), time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0/5 * * * * ?"}, now)
+	want := time.Date(2026, 6, 6, 10, 0, 5, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronMinuteStep(t *testing.T) {
+	now := time.Date(2026, 6, 6, 10, 2, 30, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 0/5 * * * ?"}, now)
+	want := time.Date(2026, 6, 6, 10, 5, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronDailyAtFixedTime(t *testing.T) {
+	now := time.Date(2026, 6, 6, 10, 2, 30, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 30 9 * * ?"}, now)
+	want := time.Date(2026, 6, 7, 9, 30, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronListAndRange(t *testing.T) {
+	now := time.Date(2026, 6, 6, 10, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "10,20 1-2 10 * * ?"}, now)
+	want := time.Date(2026, 6, 6, 10, 1, 10, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronQuartzWeekday(t *testing.T) {
+	now := time.Date(2026, 6, 6, 10, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "0 0 9 ? * 2"}, now)
+	want := time.Date(2026, 6, 8, 9, 0, 0, 0, time.UTC)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected next time: want %s got %s", want, next)
+	}
+}
+
+func TestNextScheduleTimeCronFallsBackOnInvalidExpression(t *testing.T) {
+	now := time.Date(2026, 6, 6, 10, 0, 0, 0, time.UTC)
+	next := nextScheduleTime(model.JobInfo{ScheduleType: "CRON", ScheduleConf: "bad cron"}, now)
+	want := now.Add(time.Minute)
+	if !next.Equal(want) {
+		t.Fatalf("unexpected fallback time: want %s got %s", want, next)
+	}
+}

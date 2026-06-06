@@ -41,7 +41,7 @@ func (s *Scheduler) tick(now time.Time) {
 		return
 	}
 	for _, job := range jobs {
-		next := now.Add(scheduleInterval(job)).UnixMilli()
+		next := nextScheduleTime(job, now).UnixMilli()
 		if err := s.repo.UpdateJobTriggerTime(job.ID, now.UnixMilli(), next); err != nil {
 			s.logger.Warn("scheduler update trigger time failed", "jobId", job.ID, "err", err)
 			continue
@@ -58,20 +58,24 @@ func (s *Scheduler) trigger(jobID int64) {
 }
 
 func scheduleInterval(job model.JobInfo) time.Duration {
+	next := nextScheduleTime(job, time.Unix(0, 0))
+	return next.Sub(time.Unix(0, 0))
+}
+
+func nextScheduleTime(job model.JobInfo, now time.Time) time.Time {
 	conf := strings.TrimSpace(job.ScheduleConf)
 	switch strings.ToUpper(strings.TrimSpace(job.ScheduleType)) {
 	case "FIX_RATE", "FIX_DELAY":
 		if seconds, err := strconv.Atoi(conf); err == nil && seconds > 0 {
-			return time.Duration(seconds) * time.Second
+			return now.Add(time.Duration(seconds) * time.Second)
 		}
 	case "CRON":
-		if strings.HasPrefix(conf, "0/") {
-			part := strings.Fields(conf)[0]
-			secondsText := strings.TrimPrefix(part, "0/")
-			if seconds, err := strconv.Atoi(secondsText); err == nil && seconds > 0 {
-				return time.Duration(seconds) * time.Second
+		cron, err := parseCronExpression(conf)
+		if err == nil {
+			if next, ok := cron.next(now); ok {
+				return next
 			}
 		}
 	}
-	return time.Minute
+	return now.Add(time.Minute)
 }

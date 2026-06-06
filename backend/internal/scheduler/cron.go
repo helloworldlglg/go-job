@@ -1,0 +1,244 @@
+package scheduler
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type cronExpression struct {
+	seconds    fieldSet
+	minutes    fieldSet
+	hours      fieldSet
+	days       fieldSet
+	months     fieldSet
+	weekdays   fieldSet
+	years      fieldSet
+	hasYear    bool
+	anyDay     bool
+	anyWeekday bool
+}
+
+type fieldSet map[int]bool
+
+func parseCronExpression(expr string) (*cronExpression, error) {
+	fields := strings.Fields(expr)
+	if len(fields) != 6 && len(fields) != 7 {
+		return nil, fmt.Errorf("cron requires 6 or 7 fields")
+	}
+	seconds, err := parseCronField(fields[0], 0, 59, false)
+	if err != nil {
+		return nil, fmt.Errorf("seconds: %w", err)
+	}
+	minutes, err := parseCronField(fields[1], 0, 59, false)
+	if err != nil {
+		return nil, fmt.Errorf("minutes: %w", err)
+	}
+	hours, err := parseCronField(fields[2], 0, 23, false)
+	if err != nil {
+		return nil, fmt.Errorf("hours: %w", err)
+	}
+	days, err := parseCronField(fields[3], 1, 31, true)
+	if err != nil {
+		return nil, fmt.Errorf("days: %w", err)
+	}
+	months, err := parseCronField(fields[4], 1, 12, false)
+	if err != nil {
+		return nil, fmt.Errorf("months: %w", err)
+	}
+	weekdays, err := parseCronField(fields[5], 0, 7, true)
+	if err != nil {
+		return nil, fmt.Errorf("weekdays: %w", err)
+	}
+	weekdays = quartzWeekdays(weekdays)
+	cron := &cronExpression{
+		seconds:    seconds,
+		minutes:    minutes,
+		hours:      hours,
+		days:       days,
+		months:     months,
+		weekdays:   weekdays,
+		anyDay:     isAnyCronField(fields[3]),
+		anyWeekday: isAnyCronField(fields[5]),
+	}
+	if len(fields) == 7 {
+		years, err := parseCronField(fields[6], 1970, 2099, false)
+		if err != nil {
+			return nil, fmt.Errorf("years: %w", err)
+		}
+		cron.years = years
+		cron.hasYear = true
+	}
+	return cron, nil
+}
+
+func parseCronField(expr string, min int, max int, allowQuestion bool) (fieldSet, error) {
+	expr = strings.TrimSpace(expr)
+	if expr == "" {
+		return nil, fmt.Errorf("empty field")
+	}
+	if allowQuestion && expr == "?" {
+		return fullFieldSet(min, max), nil
+	}
+	values := fieldSet{}
+	for _, part := range strings.Split(expr, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			return nil, fmt.Errorf("empty list item")
+		}
+		base, stepText, hasStep := strings.Cut(part, "/")
+		step := 1
+		if hasStep {
+			parsed, err := strconv.Atoi(stepText)
+			if err != nil || parsed <= 0 {
+				return nil, fmt.Errorf("invalid step %q", stepText)
+			}
+			step = parsed
+		}
+		start, end, err := cronRange(base, min, max, allowQuestion, hasStep)
+		if err != nil {
+			return nil, err
+		}
+		for value := start; value <= end; value += step {
+			values[value] = true
+		}
+	}
+	if len(values) == 0 {
+		return nil, fmt.Errorf("no values")
+	}
+	return values, nil
+}
+
+func cronRange(expr string, min int, max int, allowQuestion bool, stepped bool) (int, int, error) {
+	if expr == "*" || (allowQuestion && expr == "?") {
+		return min, max, nil
+	}
+	startText, endText, hasRange := strings.Cut(expr, "-")
+	if !hasRange {
+		value, err := parseCronNumber(expr, min, max)
+		if err != nil {
+			return 0, 0, err
+		}
+		if stepped {
+			return value, max, nil
+		}
+		return value, value, nil
+	}
+	start, err := parseCronNumber(startText, min, max)
+	if err != nil {
+		return 0, 0, err
+	}
+	end, err := parseCronNumber(endText, min, max)
+	if err != nil {
+		return 0, 0, err
+	}
+	if end < start {
+		return 0, 0, fmt.Errorf("range %q ends before it starts", expr)
+	}
+	return start, end, nil
+}
+
+func parseCronNumber(expr string, min int, max int) (int, error) {
+	value, err := strconv.Atoi(strings.TrimSpace(expr))
+	if err != nil {
+		return 0, fmt.Errorf("invalid number %q", expr)
+	}
+	if value < min || value > max {
+		return 0, fmt.Errorf("value %d outside %d-%d", value, min, max)
+	}
+	return value, nil
+}
+
+func fullFieldSet(min int, max int) fieldSet {
+	values := fieldSet{}
+	for value := min; value <= max; value++ {
+		values[value] = true
+	}
+	return values
+}
+
+func isAnyCronField(expr string) bool {
+	expr = strings.TrimSpace(expr)
+	return expr == "*" || expr == "?"
+}
+
+func (c cronExpression) next(after time.Time) (time.Time, bool) {
+	minAfter := after.Add(time.Second).Truncate(time.Second)
+	startDay := time.Date(minAfter.Year(), minAfter.Month(), minAfter.Day(), 0, 0, 0, 0, minAfter.Location())
+	deadline := minAfter.AddDate(1, 0, 0)
+	hours := sortedFieldValues(c.hours, 0, 23)
+	minutes := sortedFieldValues(c.minutes, 0, 59)
+	seconds := sortedFieldValues(c.seconds, 0, 59)
+	for day := startDay; !day.After(deadline); day = day.AddDate(0, 0, 1) {
+		if !c.matchesDate(day) {
+			continue
+		}
+		for _, hour := range hours {
+			for _, minute := range minutes {
+				for _, second := range seconds {
+					candidate := time.Date(day.Year(), day.Month(), day.Day(), hour, minute, second, 0, minAfter.Location())
+					if candidate.Before(minAfter) {
+						continue
+					}
+					return candidate, true
+				}
+			}
+		}
+	}
+	return time.Time{}, false
+}
+
+func (c cronExpression) matches(value time.Time) bool {
+	if c.hasYear && !c.years[value.Year()] {
+		return false
+	}
+	if !c.months[int(value.Month())] || !c.hours[value.Hour()] || !c.minutes[value.Minute()] || !c.seconds[value.Second()] {
+		return false
+	}
+	return c.matchesDate(value)
+}
+
+func (c cronExpression) matchesDate(value time.Time) bool {
+	if c.hasYear && !c.years[value.Year()] {
+		return false
+	}
+	if !c.months[int(value.Month())] {
+		return false
+	}
+	dayMatches := c.days[value.Day()]
+	weekdayMatches := c.weekdays[int(value.Weekday())]
+	switch {
+	case c.anyDay && c.anyWeekday:
+		return true
+	case c.anyDay:
+		return weekdayMatches
+	case c.anyWeekday:
+		return dayMatches
+	default:
+		return dayMatches && weekdayMatches
+	}
+}
+
+func sortedFieldValues(values fieldSet, min int, max int) []int {
+	sorted := make([]int, 0, len(values))
+	for value := min; value <= max; value++ {
+		if values[value] {
+			sorted = append(sorted, value)
+		}
+	}
+	return sorted
+}
+
+func quartzWeekdays(values fieldSet) fieldSet {
+	mapped := fieldSet{}
+	for value := range values {
+		switch value {
+		case 0, 1:
+			mapped[0] = true
+		default:
+			mapped[value-1] = true
+		}
+	}
+	return mapped
+}
