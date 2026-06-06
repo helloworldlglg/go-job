@@ -1594,6 +1594,33 @@ describe('UsersPage', () => {
 
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('用户名已存在'));
   });
+
+  it('submits trimmed username and role filters from the user list toolbar', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/api/users', { params: {} }));
+    fireEvent.change(screen.getByLabelText('搜索用户'), { target: { value: '  filter-user  ' } });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选用户角色' }));
+    fireEvent.click(await screen.findByText('管理员'));
+    fireEvent.click(screen.getByRole('button', { name: /搜索/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/users', {
+      params: {
+        username: 'filter-user',
+        role: 1
+      }
+    }));
+  });
 });
 
 describe('JobGroupsPage', () => {
@@ -1750,6 +1777,32 @@ describe('JobGroupsPage', () => {
     fireEvent.click(screen.getByTestId('group-editor-submit'));
 
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('AppName 已存在'));
+  });
+
+  it('submits trimmed appName and title filters from the executor list toolbar', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/api/job-groups', { params: {} }));
+    fireEvent.change(screen.getByLabelText('搜索 AppName'), { target: { value: '  demo-executor  ' } });
+    fireEvent.change(screen.getByLabelText('搜索执行器名称'), { target: { value: '  Demo Title  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /搜索/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/job-groups', {
+      params: {
+        appName: 'demo-executor',
+        title: 'Demo Title'
+      }
+    }));
   });
 });
 
