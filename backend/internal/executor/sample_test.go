@@ -111,6 +111,38 @@ func TestSampleExecutorLogRespectsFromLineNum(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorRunsGlueShellSource(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	run := postExecutor(t, server, "/run", `{"jobId":7,"logId":77,"executorBlockStrategy":"SERIAL_EXECUTION","glueType":"GLUE_SHELL","glueSource":"echo glue-output"}`)
+	if run.Code != 200 || !strings.Contains(run.Msg, "GLUE_SHELL executed") {
+		t.Fatalf("unexpected glue shell response: %+v", run)
+	}
+	logResult := postExecutorLog(t, server, `{"logId":77,"fromLineNum":1}`)
+	if logResult.Code != 200 || !strings.Contains(logResult.Content, "glue-output") {
+		t.Fatalf("expected glue output in log: %+v", logResult)
+	}
+}
+
+func TestSampleExecutorReportsGlueShellFailure(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	run := postExecutor(t, server, "/run", `{"jobId":8,"logId":88,"executorBlockStrategy":"SERIAL_EXECUTION","glueType":"GLUE_SHELL","glueSource":"echo before-fail\nexit 3"}`)
+	if run.Code != 500 || !strings.Contains(run.Msg, "before-fail") {
+		t.Fatalf("unexpected glue shell failure response: %+v", run)
+	}
+	logResult := postExecutorLog(t, server, `{"logId":88,"fromLineNum":1}`)
+	if logResult.Code != 200 || !strings.Contains(logResult.Content, "before-fail") {
+		t.Fatalf("expected failure output in log: %+v", logResult)
+	}
+}
+
+func TestSampleExecutorRejectsEmptyGlueSource(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	run := postExecutor(t, server, "/run", `{"jobId":9,"executorBlockStrategy":"SERIAL_EXECUTION","glueType":"GLUE_SHELL"}`)
+	if run.Code != 500 || !strings.Contains(run.Msg, "empty") {
+		t.Fatalf("unexpected empty glue response: %+v", run)
+	}
+}
+
 type executorReturn struct {
 	Code int    `json:"code"`
 	Msg  string `json:"msg"`

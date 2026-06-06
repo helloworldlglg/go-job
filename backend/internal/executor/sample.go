@@ -2,6 +2,8 @@ package executor
 
 import (
 	"context"
+	"fmt"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -127,8 +129,67 @@ func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state 
 			return c.JSON(fiber.Map{"code": 500, "msg": "job killed"})
 		}
 	}
+	if isGlueScript(param.GlueType) {
+		code, msg := s.executeGlue(ctx, param)
+		return c.JSON(fiber.Map{"code": code, "msg": msg})
+	}
 	s.appendLog(param.LogID, "sample handler executed")
 	return c.JSON(fiber.Map{"code": 200, "msg": "sample handler executed"})
+}
+
+func (s *SampleServer) executeGlue(ctx context.Context, param protocol.TriggerParam) (int, string) {
+	if strings.TrimSpace(param.GlueSource) == "" {
+		s.appendLog(param.LogID, "GLUE source is empty")
+		return 500, "GLUE source is empty"
+	}
+	cmd, display, ok := glueCommand(ctx, param.GlueType)
+	if !ok {
+		msg := fmt.Sprintf("unsupported GLUE type: %s", param.GlueType)
+		s.appendLog(param.LogID, msg)
+		return 500, msg
+	}
+	cmd.Stdin = strings.NewReader(param.GlueSource)
+	output, err := cmd.CombinedOutput()
+	text := strings.TrimSpace(string(output))
+	if text != "" {
+		s.appendLog(param.LogID, text)
+	}
+	if ctx.Err() != nil {
+		s.appendLog(param.LogID, "GLUE script killed")
+		return 500, "job killed"
+	}
+	if err != nil {
+		msg := fmt.Sprintf("%s failed: %s", display, err.Error())
+		if text != "" {
+			msg += ": " + text
+		}
+		s.appendLog(param.LogID, msg)
+		return 500, msg
+	}
+	msg := fmt.Sprintf("%s executed", display)
+	s.appendLog(param.LogID, msg)
+	return 200, msg
+}
+
+func isGlueScript(glueType string) bool {
+	return strings.HasPrefix(strings.ToUpper(strings.TrimSpace(glueType)), "GLUE_")
+}
+
+func glueCommand(ctx context.Context, glueType string) (*exec.Cmd, string, bool) {
+	switch strings.ToUpper(strings.TrimSpace(glueType)) {
+	case "GLUE_SHELL":
+		return exec.CommandContext(ctx, "/bin/sh"), "GLUE_SHELL", true
+	case "GLUE_PYTHON":
+		return exec.CommandContext(ctx, "python3"), "GLUE_PYTHON", true
+	case "GLUE_NODEJS":
+		return exec.CommandContext(ctx, "node"), "GLUE_NODEJS", true
+	case "GLUE_PHP":
+		return exec.CommandContext(ctx, "php"), "GLUE_PHP", true
+	case "GLUE_POWERSHELL":
+		return exec.CommandContext(ctx, "pwsh", "-NoProfile", "-Command", "-"), "GLUE_POWERSHELL", true
+	default:
+		return nil, "", false
+	}
 }
 
 func (s *SampleServer) log(c *fiber.Ctx) error {
