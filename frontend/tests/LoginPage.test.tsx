@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -467,6 +467,44 @@ describe('JobsPage', () => {
         scheduleConf: '0/5 * * * * ?'
       }
     });
+  });
+
+  it('starts a stopped job from the list', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 8,
+              jobGroup: 1,
+              jobDesc: 'nightly import',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 1 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'importHandler',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /nightly import ops CRON 0 0 1 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 importHandler 已停止/ });
+    fireEvent.click(within(row).getByRole('button', { name: '启动' }));
+    const confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/8/start'));
   });
 
   it('opens GLUE editor, backfills history, and saves a new version', async () => {
