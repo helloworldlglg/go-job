@@ -1,19 +1,22 @@
 SHELL := /bin/bash
 
-.PHONY: dev test backend-test frontend-test docker-build backend-run frontend-run migrate
+.PHONY: dev test backend-test frontend-test frontend-e2e docker-build backend-run frontend-run migrate
 
 dev:
 	@echo "启动开发环境: backend + frontend"
 	$(MAKE) backend-test
 	$(MAKE) frontend-test
 
-test: backend-test frontend-test
+test: backend-test frontend-test frontend-e2e
 
 backend-test:
 	cd backend && go test ./...
 
 frontend-test:
 	cd frontend && npm test -- --run
+
+frontend-e2e:
+	cd frontend && npm run e2e
 
 docker-build:
 	@if ! command -v docker >/dev/null; then \
