@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
 import { AppLayout } from '../src/layouts/AppLayout';
-import { RequireAuth } from '../src/components/RequireAuth';
+import { RequireAdmin, RequireAuth } from '../src/components/RequireAuth';
 import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
@@ -877,5 +877,31 @@ describe('RequireAuth', () => {
     expect(await screen.findByText('protected dashboard')).toBeInTheDocument();
     expect(screen.queryByText('login page')).not.toBeInTheDocument();
     expect(useAuthStore.getState().csrfToken).toBe('fresh-csrf');
+  });
+});
+
+describe('RequireAdmin', () => {
+  it('redirects restored normal user away from admin route', async () => {
+    useAuthStore.setState({
+      token: 'token',
+      csrfToken: 'stale',
+      user: { username: 'operator', role: 0 }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/users']}>
+          <Routes>
+            <Route path="/" element={<div>dashboard page</div>} />
+            <Route element={<RequireAdmin />}>
+              <Route path="/users" element={<div>users page</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('dashboard page')).toBeInTheDocument();
+    expect(screen.queryByText('users page')).not.toBeInTheDocument();
   });
 });
