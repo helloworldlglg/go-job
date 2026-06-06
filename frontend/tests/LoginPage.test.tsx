@@ -8,6 +8,7 @@ import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { api } from '../src/api/client';
+import { previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 
@@ -226,6 +227,22 @@ describe('JobsPage', () => {
     }));
     expect(getSpy).toHaveBeenCalledWith('/api/jobs/1/glue/history');
   }, 10000);
+});
+
+describe('admin api compatibility helpers', () => {
+  it('reads next trigger preview from legacy content field', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: ['2026-06-06 10:00:00', '2026-06-06 10:05:00']
+      }
+    });
+
+    await expect(previewNextTriggerTimes('CRON', '0/5 * * * * ?')).resolves.toEqual([
+      '2026-06-06 10:00:00',
+      '2026-06-06 10:05:00'
+    ]);
+  });
 });
 
 describe('UsersPage', () => {
