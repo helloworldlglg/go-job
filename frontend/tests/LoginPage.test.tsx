@@ -144,6 +144,26 @@ describe('ReportsPage', () => {
     expect(screen.getAllByText('成功')[0].closest('.ant-statistic')?.textContent).toContain('0');
     expect(screen.getAllByText('失败')[0].closest('.ant-statistic')?.textContent).toContain('0');
   });
+
+  it('renders date-like triggerDay values as local calendar dates in trend and detail rows', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          { id: 1, triggerDay: new Date('2026-06-06T12:34:56+08:00'), runningCount: 1, sucCount: 2, failCount: 3 }
+        ]
+      }
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ReportsPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('row', { name: /2026-06-06 1 2 3/ });
+    expect(screen.getAllByText('2026-06-06').length).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe('DashboardPage', () => {

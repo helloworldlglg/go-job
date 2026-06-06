@@ -2,6 +2,17 @@ import { Card, Col, Row, Statistic, Table, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { listReports } from '../api/admin';
 
+function formatLocalDay(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return String(value).slice(0, 10);
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function ReportsPage() {
   const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
   const data = reportsData ?? [];
@@ -25,7 +36,7 @@ export function ReportsPage() {
             <div className="report-chart-empty">暂无报表数据</div>
           ) : data.map((item) => (
             <div className="report-chart-row" key={item.id}>
-              <span className="report-chart-date">{String(item.triggerDay).slice(0, 10)}</span>
+              <span className="report-chart-date">{formatLocalDay(item.triggerDay)}</span>
               <span className="report-chart-track"><i className="report-chart-bar running" style={{ width: `${(item.runningCount / maxCount) * 100}%` }} /></span>
               <span className="report-chart-track"><i className="report-chart-bar success" style={{ width: `${(item.sucCount / maxCount) * 100}%` }} /></span>
               <span className="report-chart-track"><i className="report-chart-bar fail" style={{ width: `${(item.failCount / maxCount) * 100}%` }} /></span>
@@ -35,7 +46,7 @@ export function ReportsPage() {
       </Card>
       <Card className="section-card" title="报表明细">
         <Table rowKey="id" dataSource={data} columns={[
-          { title: '日期', dataIndex: 'triggerDay' },
+          { title: '日期', dataIndex: 'triggerDay', render: (value: string | Date) => formatLocalDay(value) },
           { title: '运行中', dataIndex: 'runningCount' },
           { title: '成功', dataIndex: 'sucCount' },
           { title: '失败', dataIndex: 'failCount' }
