@@ -2975,6 +2975,7 @@ describe('JobGroupsPage', () => {
       }
     });
     const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -2989,6 +2990,7 @@ describe('JobGroupsPage', () => {
     fireEvent.click(confirm!);
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/job-groups/21'));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
   });
 
   it('submits a new manual executor with manual address type', async () => {
