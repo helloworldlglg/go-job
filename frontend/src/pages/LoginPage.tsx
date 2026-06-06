@@ -7,6 +7,7 @@ import { useAuthStore } from '../stores/auth';
 export function LoginPage() {
   const navigate = useNavigate();
   const setToken = useAuthStore((state) => state.setToken);
+  const setUser = useAuthStore((state) => state.setUser);
   return (
     <main className="login-page">
       <section className="login-panel">
@@ -17,6 +18,7 @@ export function LoginPage() {
             try {
               const data = await login(values.username, values.password);
               setToken(data.token);
+              setUser(data.user);
               navigate('/');
             } catch {
               message.error('用户名或密码错误');

@@ -115,3 +115,10 @@ body {
   padding: 20px 0;
   text-align: center;
 }
+
+.route-loading {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+}

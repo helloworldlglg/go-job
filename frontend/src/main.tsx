@@ -13,22 +13,33 @@ import { UsersPage } from './pages/UsersPage';
 import { LogsPage } from './pages/LogsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { RequireAdmin, RequireAuth } from './components/RequireAuth';
 import './styles/global.css';
 
 const queryClient = new QueryClient();
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
-    path: '/',
-    element: <AppLayout />,
+    element: <RequireAuth />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'job-groups', element: <JobGroupsPage /> },
-      { path: 'jobs', element: <JobsPage /> },
-      { path: 'logs', element: <LogsPage /> },
-      { path: 'reports', element: <ReportsPage /> },
-      { path: 'users', element: <UsersPage /> },
-      { path: 'profile', element: <ProfilePage /> }
+      {
+        path: '/',
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <DashboardPage /> },
+          { path: 'job-groups', element: <JobGroupsPage /> },
+          { path: 'jobs', element: <JobsPage /> },
+          { path: 'logs', element: <LogsPage /> },
+          { path: 'reports', element: <ReportsPage /> },
+          { path: 'profile', element: <ProfilePage /> },
+          {
+            element: <RequireAdmin />,
+            children: [
+              { path: 'users', element: <UsersPage /> }
+            ]
+          }
+        ]
+      }
     ]
   }
 ]);

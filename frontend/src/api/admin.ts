@@ -31,6 +31,11 @@ export interface User {
   password?: string;
 }
 
+export interface CurrentUser {
+  username: string;
+  role: number;
+}
+
 export interface JobLog {
   id: number;
   jobId: number;
@@ -62,6 +67,11 @@ export interface LogReport {
 
 export async function login(username: string, password: string) {
   const { data } = await api.post('/api/auth/login', { username, password });
+  return data.data;
+}
+
+export async function currentUser(): Promise<CurrentUser> {
+  const { data } = await api.get('/api/me');
   return data.data;
 }
 
