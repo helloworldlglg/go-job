@@ -151,6 +151,47 @@ test('admin can create a user through UI', async ({ page }) => {
   });
 });
 
+test('admin can edit a user through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/users', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        json: {
+          code: 200,
+          msg: null,
+          data: [{ id: 2, username: 'operator', role: 0, permission: '1' }]
+        }
+      });
+      return;
+    }
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+
+  await page.getByRole('link', { name: '用户权限' }).click();
+  await expect(page.getByRole('heading', { name: '用户权限' })).toBeVisible();
+  const operatorRow = page.getByRole('row', { name: /operator .*普通用户/ });
+  await expect(operatorRow).toBeVisible();
+  await operatorRow.getByRole('button', { name: '编辑' }).click();
+  await expect(page.getByRole('dialog', { name: '编辑用户' })).toBeVisible();
+  await expect(page.getByLabel('用户名')).toBeDisabled();
+  await page.getByLabel('角色').fill('1');
+  await page.getByLabel('执行器权限').fill('2,3');
+
+  const userRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/users') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  const payload = (await userRequest).postDataJSON();
+  expect(payload).toMatchObject({
+    id: 2,
+    username: 'operator',
+    role: 1,
+    permission: '2,3'
+  });
+});
+
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
