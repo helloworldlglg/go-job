@@ -24,7 +24,7 @@
 | 调度日志 | GET | `/api/logs` | `jobId`, `triggerCode`, `handleCode` | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计 | In Progress |
-| 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
+| 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
 
 ## Executor / Registry / Callback API
 
@@ -53,7 +53,7 @@
 - GLUE 源码：`/api/jobs/{id}/glue` 会保存 `xxl_job_log_glue` 历史版本并读取最新版本，`/api/jobs/{id}/glue/history` 返回最近版本；触发任务时会把最新 `glueSource` 和 `glueUpdatetime` 下发给执行器。前端任务页已提供 GLUE 源码保存和历史回填入口；示例执行器已按 GLUE 类型执行脚本源码并采集输出。生产级脚本运行沙箱、依赖探测、全语言环境验证和上游 golden 行为对照仍待补。
 - Rolling Log：如果日志存在 `executor_address`，优先调用执行器 `/log` 拉取远程日志并传递 `logDateTim`、`logId`、`fromLineNum`；示例执行器会按 `fromLineNum` 返回稳定行号窗口和 `end`，执行器不可用时回退本地 trigger/handle 日志。
 - 运行报表：创建触发日志时增加当日 `running_count`，执行器返回或 callback 更新 `handleCode` 后会把该日志从 running 移入成功或失败计数，重复回调会按旧状态修正统计。
-- 告警通知：任务配置了 `alarmEmail` 且服务端配置 `GO_JOB_ALERT_WEBHOOK_URL` 时，手动或调度触发失败会向 webhook 投递 JSON 告警；配置 `GO_JOB_ALERT_SMTP_HOST` 和 `GO_JOB_ALERT_SMTP_FROM` 时会按告警邮箱发送失败邮件，正文包含任务、日志、执行器地址和失败原因。`GO_JOB_ALERT_RETRY_COUNT` 可配置 webhook 非 2xx / 发送错误和 SMTP 发送错误后的重试次数；HTML 模板和上游邮件 golden 行为对照仍待补。
+- 告警通知：任务配置了 `alarmEmail` 且服务端配置 `GO_JOB_ALERT_WEBHOOK_URL` 时，手动或调度触发失败会向 webhook 投递 JSON 告警；配置 `GO_JOB_ALERT_SMTP_HOST` 和 `GO_JOB_ALERT_SMTP_FROM` 时会按告警邮箱发送 HTML 失败邮件，正文包含任务、日志、执行器地址和失败原因。`GO_JOB_ALERT_RETRY_COUNT` 可配置 webhook 非 2xx / 发送错误和 SMTP 发送错误后的重试次数；上游邮件 golden 行为对照仍待补。
 
 ## 兼容性差异
 

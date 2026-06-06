@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"html"
 	"math/rand"
 	"net/http"
 	"net/smtp"
@@ -197,24 +198,45 @@ func (r Runner) sendSMTPAlert(payload AlertPayload) error {
 
 func alertMailMessage(from string, payload AlertPayload) string {
 	subject := fmt.Sprintf("Go Job alert: %s failed", payload.JobDesc)
-	body := fmt.Sprintf("任务执行失败\n\nJobID: %d\n任务描述: %s\nLogID: %d\n执行器地址: %s\nHandleCode: %d\nHandleMsg: %s\nTriggerTime: %s\n",
-		payload.JobID,
-		payload.JobDesc,
-		payload.LogID,
-		payload.ExecutorAddress,
-		payload.HandleCode,
-		payload.HandleMsg,
-		payload.TriggerTime,
-	)
+	body := alertMailHTML(payload)
 	return strings.Join([]string{
 		"From: " + from,
 		"To: " + strings.Join(payload.AlarmEmails, ", "),
 		"Subject: " + subject,
 		"MIME-Version: 1.0",
-		"Content-Type: text/plain; charset=UTF-8",
+		"Content-Type: text/html; charset=UTF-8",
 		"",
 		body,
 	}, "\r\n")
+}
+
+func alertMailHTML(payload AlertPayload) string {
+	rows := []struct {
+		label string
+		value string
+	}{
+		{"JobID", strconv.FormatInt(payload.JobID, 10)},
+		{"任务描述", payload.JobDesc},
+		{"LogID", strconv.FormatInt(payload.LogID, 10)},
+		{"执行器地址", payload.ExecutorAddress},
+		{"HandleCode", strconv.Itoa(payload.HandleCode)},
+		{"HandleMsg", payload.HandleMsg},
+		{"TriggerTime", payload.TriggerTime},
+	}
+	var b strings.Builder
+	b.WriteString("<!doctype html><html><body>")
+	b.WriteString("<h2>任务执行失败</h2>")
+	b.WriteString(`<table border="1" cellpadding="6" cellspacing="0">`)
+	for _, row := range rows {
+		b.WriteString("<tr><th align=\"left\">")
+		b.WriteString(html.EscapeString(row.label))
+		b.WriteString("</th><td>")
+		b.WriteString(html.EscapeString(row.value))
+		b.WriteString("</td></tr>")
+	}
+	b.WriteString("</table>")
+	b.WriteString("</body></html>")
+	return b.String()
 }
 
 func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string {

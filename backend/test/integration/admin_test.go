@@ -569,7 +569,7 @@ func TestManualTriggerFailureSendsAlertEmail(t *testing.T) {
 		if !strings.Contains(msg, "RCPT TO:<ops@example.com>") || !strings.Contains(msg, "RCPT TO:<dev@example.com>") {
 			t.Fatalf("unexpected smtp recipients/message: %s", msg)
 		}
-		if !strings.Contains(msg, "Subject: Go Job alert: mail alert job failed") || !strings.Contains(msg, "mail executor failed") {
+		if !strings.Contains(msg, "Subject: Go Job alert: mail alert job failed") || !strings.Contains(msg, "Content-Type: text/html; charset=UTF-8") || !strings.Contains(msg, "<table") || !strings.Contains(msg, "mail executor failed") {
 			t.Fatalf("unexpected smtp body: %s", msg)
 		}
 	case <-time.After(time.Second):
