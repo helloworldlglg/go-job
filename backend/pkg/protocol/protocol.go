@@ -28,8 +28,17 @@ type TriggerParam struct {
 }
 
 type LogParam struct {
+	LogDateTim  int64 `json:"logDateTim,omitempty"`
 	LogID       int64 `json:"logId"`
 	FromLineNum int   `json:"fromLineNum"`
+}
+
+type HandleCallbackParam struct {
+	LogID       int64  `json:"logId"`
+	LogDateTim  int64  `json:"logDateTim,omitempty"`
+	LogDateTime int64  `json:"logDateTime,omitempty"`
+	HandleCode  int    `json:"handleCode"`
+	HandleMsg   string `json:"handleMsg"`
 }
 
 type IdleBeatParam struct {

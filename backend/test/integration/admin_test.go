@@ -659,6 +659,44 @@ func TestExecutorRegistryRequiresToken(t *testing.T) {
 	}
 }
 
+func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"callback-executor","title":"Callback Executor","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"callback job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"callbackHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	logID := latestLogID(t, app, token)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(fmt.Sprintf(`[{"logId":%d,"logDateTim":1710000000000,"handleCode":200,"handleMsg":"callback success"}]`, logID)))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("callback without executor token: want 401 got %d", resp.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(fmt.Sprintf(`[{"logId":%d,"logDateTim":1710000000000,"handleCode":200,"handleMsg":"callback success"}]`, logID)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "test-token")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("callback: want 200 got %d", resp.StatusCode)
+	}
+	logs := listLogs(t, app, token)
+	logRow := logByJobID(t, logs, 1)
+	if logRow.HandleCode != 200 || logRow.HandleMsg != "callback success" {
+		t.Fatalf("callback did not update log handle: %+v", logRow)
+	}
+}
+
 func TestExecutorRegistryUpdatesGroupOnlineAddress(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

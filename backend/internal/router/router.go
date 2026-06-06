@@ -332,11 +332,15 @@ func (h Handler) rollingLog(c *fiber.Ctx) error {
 }
 
 func (h Handler) executorLog(logRow *model.JobLog, fromLineNum int) (*protocol.LogResult, error) {
+	logDateTim := int64(0)
+	if logRow.TriggerTime != nil {
+		logDateTim = logRow.TriggerTime.UnixMilli()
+	}
 	return executorclient.ExecutorClient{
 		BaseURL: logRow.ExecutorAddress,
 		Token:   h.cfg.Executor.Token,
 		Client:  &http.Client{Timeout: 5 * time.Second},
-	}.Log(protocol.LogParam{LogID: logRow.ID, FromLineNum: fromLineNum})
+	}.Log(protocol.LogParam{LogDateTim: logDateTim, LogID: logRow.ID, FromLineNum: fromLineNum})
 }
 
 func (h Handler) reports(c *fiber.Ctx) error {
@@ -367,6 +371,21 @@ func (h Handler) registry(c *fiber.Ctx) error {
 func (h Handler) callback(c *fiber.Ctx) error {
 	if !h.validExecutorToken(c) {
 		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "执行器鉴权失败"})
+	}
+	var req []protocol.HandleCallbackParam
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if len(req) == 0 {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "回调列表不能为空"})
+	}
+	for _, item := range req {
+		if item.LogID <= 0 {
+			return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "logId 必须大于 0"})
+		}
+		if err := h.repo.UpdateLogHandle(item.LogID, item.HandleCode, item.HandleMsg); err != nil {
+			return err
+		}
 	}
 	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
 }
