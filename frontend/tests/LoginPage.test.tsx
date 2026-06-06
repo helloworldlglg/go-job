@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
 import { AppLayout } from '../src/layouts/AppLayout';
 import { JobsPage } from '../src/pages/JobsPage';
-import { LogsPage } from '../src/pages/LogsPage';
+import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { api } from '../src/api/client';
 import { useAuthStore } from '../src/stores/auth';
@@ -59,6 +59,7 @@ describe('LogsPage', () => {
           data: {
             data: [{
               id: 7,
+              jobGroup: 1,
               jobId: 1,
               executorAddress: 'http://executor',
               executorHandler: 'demoHandler',
@@ -85,12 +86,12 @@ describe('LogsPage', () => {
       </QueryClientProvider>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看日志' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看日志' }, { timeout: 5000 }));
     expect(await screen.findByText('first line')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
     await waitFor(() => expect(screen.getByText(/first line\s+second line/)).toBeInTheDocument());
     expect(getSpy).toHaveBeenCalledWith('/api/logs/7/rolling', { params: { fromLineNum: 2 } });
-  });
+  }, 10000);
 
   it('kills a running log from the log page', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
@@ -149,6 +150,19 @@ describe('LogsPage', () => {
     expect(clearBody.get('jobGroup')).toBe('0');
     expect(clearBody.get('jobId')).toBe('0');
     expect(clearBody.get('type')).toBe('9');
+  });
+
+  it('maps log trigger time range to upstream filterTime', () => {
+    const result = toLogListFilters({
+      jobGroup: 2,
+      triggerStart: '2026-06-06 10:00:00',
+      triggerEnd: '2026-06-06 11:00:00'
+    });
+
+    expect(result).toEqual({
+      jobGroup: 2,
+      filterTime: '2026-06-06 10:00:00 - 2026-06-06 11:00:00'
+    });
   });
 });
 

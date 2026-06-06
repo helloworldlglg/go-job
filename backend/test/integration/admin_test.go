@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -310,6 +311,15 @@ func TestLogListFilters(t *testing.T) {
 	assertListCount(t, app, token, "/api/logs?executorHandler=success", 1)
 	assertListCount(t, app, token, "/joblog/pageList?jobGroup=2&jobId=2&logStatus=2&executorHandler=failed", 1)
 	assertListCount(t, app, token, "/joblog/pageList?jobGroup=1&logStatus=2", 0)
+
+	allLogsRange := fmt.Sprintf("%s - %s",
+		time.Now().Add(-time.Hour).Format("2006-01-02 15:04:05"),
+		time.Now().Add(time.Hour).Format("2006-01-02 15:04:05"))
+	futureRange := fmt.Sprintf("%s - %s",
+		time.Now().Add(24*time.Hour).Format("2006-01-02 15:04:05"),
+		time.Now().Add(25*time.Hour).Format("2006-01-02 15:04:05"))
+	assertListCount(t, app, token, "/api/logs?filterTime="+url.QueryEscape(allLogsRange), 2)
+	assertListCount(t, app, token, "/joblog/pageList?filterTime="+url.QueryEscape(futureRange), 0)
 }
 
 func TestManualTriggerCallsExecutorRun(t *testing.T) {

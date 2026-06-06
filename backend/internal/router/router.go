@@ -599,6 +599,8 @@ type logListFilter struct {
 	TriggerCode   *int
 	HandleCode    *int
 	HandlerSearch string
+	TriggerStart  *time.Time
+	TriggerEnd    *time.Time
 }
 
 func parseLogListFilter(c *fiber.Ctx) logListFilter {
@@ -626,7 +628,27 @@ func parseLogListFilter(c *fiber.Ctx) logListFilter {
 	if code, err := strconv.Atoi(value("handleCode")); err == nil && code >= 0 {
 		filter.HandleCode = &code
 	}
+	if start, end := parseLogFilterTime(value("filterTime")); start != nil && end != nil {
+		filter.TriggerStart = start
+		filter.TriggerEnd = end
+	}
 	return filter
+}
+
+func parseLogFilterTime(value string) (*time.Time, *time.Time) {
+	parts := strings.Split(value, " - ")
+	if len(parts) != 2 {
+		return nil, nil
+	}
+	start, err := time.ParseInLocation("2006-01-02 15:04:05", strings.TrimSpace(parts[0]), time.Local)
+	if err != nil {
+		return nil, nil
+	}
+	end, err := time.ParseInLocation("2006-01-02 15:04:05", strings.TrimSpace(parts[1]), time.Local)
+	if err != nil {
+		return nil, nil
+	}
+	return &start, &end
 }
 
 func filterLogs(rows []model.JobLog, filter logListFilter) []model.JobLog {
@@ -648,6 +670,12 @@ func filterLogs(rows []model.JobLog, filter logListFilter) []model.JobLog {
 			continue
 		}
 		if filter.HandlerSearch != "" && !strings.Contains(strings.ToLower(row.ExecutorHandler), strings.ToLower(filter.HandlerSearch)) {
+			continue
+		}
+		if filter.TriggerStart != nil && (row.TriggerTime == nil || row.TriggerTime.Before(*filter.TriggerStart)) {
+			continue
+		}
+		if filter.TriggerEnd != nil && (row.TriggerTime == nil || row.TriggerTime.After(*filter.TriggerEnd)) {
 			continue
 		}
 		filtered = append(filtered, row)

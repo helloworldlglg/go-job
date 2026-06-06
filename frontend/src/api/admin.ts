@@ -71,6 +71,7 @@ export interface LogListFilters {
   jobId?: number;
   logStatus?: number;
   executorHandler?: string;
+  filterTime?: string;
 }
 
 export interface RollingLog {

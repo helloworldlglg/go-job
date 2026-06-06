@@ -684,11 +684,15 @@ test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
     const jobId = url.searchParams.get('jobId');
     const logStatus = url.searchParams.get('logStatus');
     const executorHandler = url.searchParams.get('executorHandler')?.toLowerCase() ?? '';
+    const filterTime = url.searchParams.get('filterTime');
+    const [triggerStart, triggerEnd] = filterTime?.split(' - ') ?? [];
     const filtered = logRows.filter((log) =>
       (!jobGroup || String(log.jobGroup) === jobGroup) &&
       (!jobId || String(log.jobId) === jobId) &&
       (!executorHandler || log.executorHandler.toLowerCase().includes(executorHandler)) &&
-      (!logStatus || (logStatus === '1' ? log.handleCode === 200 : logStatus === '2' ? log.handleCode !== 0 && log.handleCode !== 200 : log.handleCode === 0))
+      (!logStatus || (logStatus === '1' ? log.handleCode === 200 : logStatus === '2' ? log.handleCode !== 0 && log.handleCode !== 200 : log.handleCode === 0)) &&
+      (!triggerStart || log.triggerTime >= triggerStart) &&
+      (!triggerEnd || log.triggerTime <= triggerEnd)
     );
     await route.fulfill({ json: { code: 200, msg: null, data: filtered } });
   });
@@ -723,13 +727,16 @@ test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
       url.searchParams.get('jobGroup') === '2' &&
       url.searchParams.get('jobId') === '8' &&
       url.searchParams.get('logStatus') === '2' &&
-      url.searchParams.get('executorHandler') === 'failed';
+      url.searchParams.get('executorHandler') === 'failed' &&
+      url.searchParams.get('filterTime') === '2026-06-06 10:00:30 - 2026-06-06 10:01:30';
   });
   await page.getByLabel('筛选执行器').fill('2');
   await page.getByLabel('筛选任务').fill('8');
   await page.getByLabel('日志状态').click();
   await page.getByTitle('失败').click();
   await page.getByLabel('搜索 Handler').fill('failed');
+  await page.getByLabel('开始时间').fill('2026-06-06 10:00:30');
+  await page.getByLabel('结束时间').fill('2026-06-06 10:01:30');
   await page.getByRole('button', { name: /搜\s*索/ }).click();
   await searchRequest;
   await expect(page.getByText('failedHandler')).toBeVisible();

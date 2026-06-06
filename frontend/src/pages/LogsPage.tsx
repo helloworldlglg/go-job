@@ -4,9 +4,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { clearLogs, getRollingLog, killLog, listLogs, type LogListFilters, type RollingLog } from '../api/admin';
 
+type LogSearchForm = Omit<LogListFilters, 'filterTime'> & {
+  triggerStart?: string;
+  triggerEnd?: string;
+};
+
+export function toLogListFilters(values: LogSearchForm): LogListFilters {
+  const { triggerStart, triggerEnd, ...filters } = values;
+  if (triggerStart && triggerEnd) {
+    return {
+      ...filters,
+      filterTime: `${triggerStart} - ${triggerEnd}`
+    };
+  }
+  return filters;
+}
+
 export function LogsPage() {
   const [clearForm] = Form.useForm();
-  const [searchForm] = Form.useForm<LogListFilters>();
+  const [searchForm] = Form.useForm<LogSearchForm>();
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<LogListFilters>({});
   const [selectedLogId, setSelectedLogId] = useState<number>();
@@ -68,7 +84,7 @@ export function LogsPage() {
           form={searchForm}
           layout="inline"
           className="table-toolbar"
-          onFinish={(values) => setFilters(values)}
+          onFinish={(values) => setFilters(toLogListFilters(values))}
         >
           <Form.Item label="筛选执行器" name="jobGroup">
             <InputNumber min={1} placeholder="执行器 ID" />
@@ -90,6 +106,12 @@ export function LogsPage() {
           </Form.Item>
           <Form.Item label="搜索 Handler" name="executorHandler">
             <Input allowClear placeholder="JobHandler" />
+          </Form.Item>
+          <Form.Item label="开始时间" name="triggerStart">
+            <Input allowClear placeholder="YYYY-MM-DD HH:mm:ss" />
+          </Form.Item>
+          <Form.Item label="结束时间" name="triggerEnd">
+            <Input allowClear placeholder="YYYY-MM-DD HH:mm:ss" />
           </Form.Item>
           <Form.Item>
             <Space>
