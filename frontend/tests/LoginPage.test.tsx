@@ -751,6 +751,42 @@ describe('LogsPage', () => {
     await waitFor(() => expect(screen.getByText(/legacy first line\s+legacy second line/)).toBeInTheDocument());
   }, 10000);
 
+  it('disables load more after rolling log reaches the end', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: { fromLineNum?: number } }) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 12,
+              jobGroup: 1,
+              jobId: 2,
+              executorAddress: 'http://executor',
+              executorHandler: 'endHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      if (url === '/api/logs/12/rolling' && config?.params?.fromLineNum === 1) {
+        return { data: { data: { fromLineNum: 1, toLineNum: 1, content: 'only line', end: true } } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: '查看日志' }, { timeout: 5000 }));
+    expect(await screen.findByText('only line')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: '加载更多' })).toBeDisabled());
+  }, 10000);
+
   it('shows loading state before the first rolling log chunk arrives', async () => {
     vi.spyOn(api, 'get').mockImplementation((url: string, config?: { params?: { fromLineNum?: number } }) => {
       if (url === '/api/logs') {
