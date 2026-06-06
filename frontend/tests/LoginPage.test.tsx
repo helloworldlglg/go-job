@@ -662,6 +662,42 @@ describe('JobsPage', () => {
     });
   });
 
+  it('shows backend validation message when previewing next trigger times fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      if (url === '/jobinfo/nextTriggerTime') {
+        throw {
+          response: {
+            data: {
+              msg: 'Cron 表达式无效'
+            }
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增任务/ }));
+    fireEvent.change(screen.getByLabelText('任务描述'), { target: { value: 'preview error job' } });
+    fireEvent.change(screen.getByLabelText('执行器 ID'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('负责人'), { target: { value: 'tester' } });
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: 'invalid cron' } });
+    fireEvent.change(screen.getByLabelText('JobHandler'), { target: { value: 'previewHandler' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '预览未来 5 次触发时间' }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('Cron 表达式无效'));
+  });
+
   it('starts a stopped job from the list', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
@@ -698,6 +734,51 @@ describe('JobsPage', () => {
     fireEvent.click(confirm!);
 
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/8/start'));
+  });
+
+  it('shows backend validation message when starting a job fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 18,
+              jobGroup: 1,
+              jobDesc: 'blocked start',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 1 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'blockedStartHandler',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '任务配置不完整'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /blocked start ops CRON 0 0 1 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 blockedStartHandler 已停止/ });
+    fireEvent.click(within(row).getByRole('button', { name: '启动' }));
+    const confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('任务配置不完整'));
   });
 
   it('stops a running job from the list', async () => {
@@ -738,6 +819,51 @@ describe('JobsPage', () => {
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/9/stop'));
   });
 
+  it('shows backend validation message when stopping a job fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 19,
+              jobGroup: 1,
+              jobDesc: 'blocked stop',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 2 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'blockedStopHandler',
+              triggerStatus: 1
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '任务当前不可停止'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /blocked stop ops CRON 0 0 2 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 blockedStopHandler 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '停止' }));
+    const confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('任务当前不可停止'));
+  });
+
   it('triggers a job from the list', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
@@ -771,6 +897,48 @@ describe('JobsPage', () => {
     fireEvent.click(within(row).getByRole('button', { name: '触发' }));
 
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/10/trigger'));
+  });
+
+  it('shows backend validation message when triggering a job fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 20,
+              jobGroup: 1,
+              jobDesc: 'blocked trigger',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 3 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'blockedTriggerHandler',
+              triggerStatus: 1
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '执行器离线'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /blocked trigger ops CRON 0 0 3 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 blockedTriggerHandler 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '触发' }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('执行器离线'));
   });
 
   it('deletes a job from the list', async () => {
@@ -869,6 +1037,58 @@ describe('JobsPage', () => {
       glueRemark: 'rollback save'
     }));
     expect(getSpy).toHaveBeenCalledWith('/api/jobs/1/glue/history');
+  }, 10000);
+
+  it('shows backend validation message when saving GLUE fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 21,
+              jobGroup: 1,
+              jobDesc: 'broken glue job',
+              author: 'tester',
+              scheduleType: 'CRON',
+              scheduleConf: '0/5 * * * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'glueHandler',
+              glueType: 'GLUE_SHELL',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      if (url === '/api/jobs/21/glue') {
+        return { data: { data: { id: 3, jobId: 21, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' } } };
+      }
+      if (url === '/api/jobs/21/glue/history') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: 'GLUE 备注不能为空'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /broken glue job.*glueHandler.*已停止/ });
+    fireEvent.click(within(row).getByRole('button', { name: /GLUE/ }));
+    expect(await screen.findByDisplayValue('echo latest')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('备注'), { target: { value: 'new remark' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存版本' }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('GLUE 备注不能为空'));
   }, 10000);
 
   it('opens GLUE editor from legacy content envelopes', async () => {
