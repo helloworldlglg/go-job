@@ -337,6 +337,71 @@ func TestManualTriggerRetriesAndTriggersChildJob(t *testing.T) {
 	}
 }
 
+func TestManualTriggerFailureSendsAlertWebhook(t *testing.T) {
+	alerts := make(chan struct {
+		JobID       int64    `json:"jobId"`
+		JobDesc     string   `json:"jobDesc"`
+		LogID       int64    `json:"logId"`
+		AlarmEmails []string `json:"alarmEmails"`
+		HandleCode  int      `json:"handleCode"`
+		HandleMsg   string   `json:"handleMsg"`
+	}, 1)
+	alertServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Fatalf("unexpected alert method: %s", r.Method)
+		}
+		if r.Header.Get("Content-Type") != "application/json" {
+			t.Fatalf("unexpected alert content type: %s", r.Header.Get("Content-Type"))
+		}
+		var payload struct {
+			JobID       int64    `json:"jobId"`
+			JobDesc     string   `json:"jobDesc"`
+			LogID       int64    `json:"logId"`
+			AlarmEmails []string `json:"alarmEmails"`
+			HandleCode  int      `json:"handleCode"`
+			HandleMsg   string   `json:"handleMsg"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		alerts <- payload
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer alertServer.Close()
+
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":500,"msg":"executor failed"}`))
+	}))
+	defer executor.Close()
+
+	cfg := testConfig()
+	cfg.Alert.WebhookURL = alertServer.URL
+	app, err := admin.NewApp(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"alert-executor","title":"Alert Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"alert job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"alertHandler","alarmEmail":"ops@example.com, dev@example.com"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	select {
+	case payload := <-alerts:
+		if payload.JobID != 1 || payload.JobDesc != "alert job" || payload.LogID == 0 || payload.HandleCode != 500 || !strings.Contains(payload.HandleMsg, "executor failed") {
+			t.Fatalf("unexpected alert payload: %+v", payload)
+		}
+		if len(payload.AlarmEmails) != 2 || payload.AlarmEmails[0] != "ops@example.com" || payload.AlarmEmails[1] != "dev@example.com" {
+			t.Fatalf("unexpected alert recipients: %+v", payload.AlarmEmails)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("alert webhook was not called")
+	}
+}
+
 func TestManualTriggerShardingBroadcastsAllExecutorAddresses(t *testing.T) {
 	var firstCalled atomic.Int64
 	var secondCalled atomic.Int64

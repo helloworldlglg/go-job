@@ -21,6 +21,7 @@
 | 调度日志 | GET | `/api/logs` | `jobId`, `triggerCode`, `handleCode` | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计 | In Progress |
+| 告警通知 | POST | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg` | In Progress |
 
 ## Executor / Registry / Callback API
 
@@ -48,6 +49,7 @@
 - 手动触发和初版周期触发：Go 版会选择执行器地址，写入 `xxl_job_log`，调用执行器 `/run`，并将返回码和消息写回 handle 结果；`/run` 请求会传递 `executorBlockStrategy`、`executorTimeout`、`glueType` 等任务配置；`executorFailRetryCount` 会驱动失败重试，父任务最终成功后会按 `childJobId` 创建并触发子任务日志；执行器地址支持手动地址列表和在线注册地址列表，路由策略已覆盖 `FIRST`、`LAST`、`ROUND`、`RANDOM`、`CONSISTENT_HASH`、`FAILOVER`、`BUSYOVER` 和 `SHARDING_BROADCAST`，其中 `FAILOVER` 会调用 `/beat` 选择健康节点，`BUSYOVER` 会调用 `/idleBeat` 选择空闲节点，广播会生成多条日志并传递 `broadcastIndex` / `broadcastTotal`；示例执行器已按 `SERIAL_EXECUTION`、`DISCARD_LATER`、`COVER_EARLY` 处理同一 Job 的并发 `/run`，并让 `/idleBeat` 反映运行中状态；当前 scheduler 覆盖 `FIX_RATE`、`FIX_DELAY` 秒级间隔，以及 6/7 字段 CRON 中的 `*`、`?`、列表、范围和步长表达式；Quartz 特殊符号 `L`、`W`、`#`、`C`、别名月份/星期、生产级执行线程治理和告警通知仍待补齐。
 - Rolling Log：如果日志存在 `executor_address`，优先调用执行器 `/log` 拉取远程日志并传递 `logDateTim`、`logId`、`fromLineNum`；示例执行器会按 `fromLineNum` 返回稳定行号窗口和 `end`，执行器不可用时回退本地 trigger/handle 日志。
 - 运行报表：创建触发日志时增加当日 `running_count`，执行器返回或 callback 更新 `handleCode` 后会把该日志从 running 移入成功或失败计数，重复回调会按旧状态修正统计。
+- 告警通知：任务配置了 `alarmEmail` 且服务端配置 `GO_JOB_ALERT_WEBHOOK_URL` 时，手动或调度触发失败会向 webhook 投递 JSON 告警；完整 SMTP、告警模板、重试投递和上游邮件行为对照仍待补。
 
 ## 兼容性差异
 

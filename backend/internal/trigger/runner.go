@@ -1,6 +1,8 @@
 package trigger
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"hash/fnv"
 	"math/rand"
@@ -30,6 +32,17 @@ type Result struct {
 	ChildLogIDs []int64
 }
 
+type AlertPayload struct {
+	JobID           int64    `json:"jobId"`
+	JobDesc         string   `json:"jobDesc"`
+	LogID           int64    `json:"logId"`
+	ExecutorAddress string   `json:"executorAddress"`
+	AlarmEmails     []string `json:"alarmEmails"`
+	HandleCode      int      `json:"handleCode"`
+	HandleMsg       string   `json:"handleMsg"`
+	TriggerTime     string   `json:"triggerTime,omitempty"`
+}
+
 func NewRunner(cfg config.Config, repo *service.Repository) Runner {
 	return Runner{cfg: cfg, repo: repo}
 }
@@ -57,6 +70,7 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 		if err := r.repo.UpdateLogHandle(logRow.ID, 500, "未找到可用执行器地址"); err != nil {
 			return result, err
 		}
+		r.sendFailureAlert(*job, logRow, 500, "未找到可用执行器地址")
 		return result, nil
 	}
 
@@ -84,6 +98,9 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 		if err := r.repo.UpdateLogHandle(logRow.ID, code, msg); err != nil {
 			return result, err
 		}
+		if code != 200 {
+			r.sendFailureAlert(*job, logRow, code, msg)
+		}
 	}
 	if !allSucceeded {
 		result.Status = "failed"
@@ -104,6 +121,39 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 		result.Status = "broadcast_handled"
 	}
 	return result, nil
+}
+
+func (r Runner) sendFailureAlert(job model.JobInfo, logRow *model.JobLog, code int, msg string) {
+	if r.cfg.Alert.WebhookURL == "" || strings.TrimSpace(job.AlarmEmail) == "" {
+		return
+	}
+	payload := AlertPayload{
+		JobID:           job.ID,
+		JobDesc:         job.JobDesc,
+		LogID:           logRow.ID,
+		ExecutorAddress: logRow.ExecutorAddress,
+		AlarmEmails:     splitAlarmEmails(job.AlarmEmail),
+		HandleCode:      code,
+		HandleMsg:       msg,
+	}
+	if logRow.TriggerTime != nil {
+		payload.TriggerTime = logRow.TriggerTime.Format(time.RFC3339)
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	req, err := http.NewRequest(http.MethodPost, r.cfg.Alert.WebhookURL, bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
 }
 
 func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string {
@@ -240,4 +290,21 @@ func parseChildJobIDs(value string) []int64 {
 		ids = append(ids, id)
 	}
 	return ids
+}
+
+func splitAlarmEmails(value string) []string {
+	parts := strings.FieldsFunc(value, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r'
+	})
+	emails := make([]string, 0, len(parts))
+	seen := map[string]bool{}
+	for _, part := range parts {
+		email := strings.TrimSpace(part)
+		if email == "" || seen[email] {
+			continue
+		}
+		seen[email] = true
+		emails = append(emails, email)
+	}
+	return emails
 }

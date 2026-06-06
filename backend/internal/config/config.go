@@ -13,6 +13,7 @@ type Config struct {
 	Security  SecurityConfig
 	Executor  ExecutorConfig
 	Scheduler SchedulerConfig
+	Alert     AlertConfig
 }
 
 type HTTPConfig struct {
@@ -37,6 +38,10 @@ type SchedulerConfig struct {
 	Enabled bool
 }
 
+type AlertConfig struct {
+	WebhookURL string
+}
+
 func Load() Config {
 	return Config{
 		Env: env("GO_JOB_ENV", "dev"),
@@ -56,6 +61,9 @@ func Load() Config {
 		},
 		Scheduler: SchedulerConfig{
 			Enabled: env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
+		},
+		Alert: AlertConfig{
+			WebhookURL: env("GO_JOB_ALERT_WEBHOOK_URL", ""),
 		},
 	}
 }
