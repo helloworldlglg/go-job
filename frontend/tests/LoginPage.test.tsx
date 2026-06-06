@@ -222,6 +222,50 @@ describe('ReportsPage', () => {
 });
 
 describe('DashboardPage', () => {
+  it('renders running recent logs as running when trigger succeeds but callback is pending', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/reports') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 19,
+              jobId: 6,
+              jobGroup: 2,
+              executorAddress: 'http://executor',
+              executorHandler: 'runningHandler',
+              triggerCode: 200,
+              triggerMsg: 'triggered',
+              handleCode: 0,
+              handleMsg: '',
+              triggerTime: '2026-06-06 10:00:00'
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /6 runningHandler 运行中 2026-06-06 10:00:00/ });
+    expect(row).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /6 runningHandler 待触发 2026-06-06 10:00:00/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /6 runningHandler 失败 2026-06-06 10:00:00/ })).not.toBeInTheDocument();
+  });
+
   it('renders recent logs with non-200 triggerCode as pending instead of running', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
