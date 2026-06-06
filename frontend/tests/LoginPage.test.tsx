@@ -2452,6 +2452,36 @@ describe('JobGroupsPage', () => {
       }
     }));
   });
+
+  it('clears executor list filters back to an empty request after reset', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith('/api/job-groups', { params: {} }));
+    fireEvent.change(screen.getByLabelText('搜索 AppName'), { target: { value: '  demo-executor  ' } });
+    fireEvent.change(screen.getByLabelText('搜索执行器名称'), { target: { value: '  Demo Title  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /搜索/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/job-groups', {
+      params: {
+        appName: 'demo-executor',
+        title: 'Demo Title'
+      }
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s*置/ }));
+
+    await waitFor(() => expect(getSpy).toHaveBeenLastCalledWith('/api/job-groups', { params: {} }));
+  });
 });
 
 describe('ProfilePage', () => {
