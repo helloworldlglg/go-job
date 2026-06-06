@@ -111,6 +111,46 @@ test('admin can change profile password through UI', async ({ page }) => {
   expect(payload).toMatchObject({ password: 'new-pass-123' });
 });
 
+test('admin can create a user through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/users', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        json: {
+          code: 200,
+          msg: null,
+          data: [{ id: 1, username: 'admin', role: 1, permission: '' }]
+        }
+      });
+      return;
+    }
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+
+  await page.getByRole('link', { name: '用户权限' }).click();
+  await expect(page.getByRole('heading', { name: '用户权限' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /admin .*管理员/ })).toBeVisible();
+  await page.getByRole('button', { name: /新增用户/ }).click();
+  await page.getByLabel('用户名').fill('ops-user');
+  await page.getByLabel('初始密码').fill('ops-pass-123');
+  await page.getByLabel('角色').fill('0');
+  await page.getByLabel('执行器权限').fill('1,2');
+
+  const userRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/users') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  const payload = (await userRequest).postDataJSON();
+  expect(payload).toMatchObject({
+    username: 'ops-user',
+    password: 'ops-pass-123',
+    role: 0,
+    permission: '1,2'
+  });
+});
+
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
