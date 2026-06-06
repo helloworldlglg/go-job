@@ -4,12 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
 import { AppLayout } from '../src/layouts/AppLayout';
+import { RequireAuth } from '../src/components/RequireAuth';
 import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
 import { api } from '../src/api/client';
-import { getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, previewNextTriggerTimes } from '../src/api/admin';
+import { currentUser, getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 
@@ -323,6 +324,22 @@ describe('JobsPage', () => {
 });
 
 describe('admin api compatibility helpers', () => {
+  it('reads current user from legacy content field', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: { username: 'admin', role: 1, permission: '1,2', csrfToken: 'legacy-csrf' }
+      }
+    });
+
+    await expect(currentUser()).resolves.toEqual({
+      username: 'admin',
+      role: 1,
+      permission: '1,2',
+      csrfToken: 'legacy-csrf'
+    });
+  });
+
   it('reads legacy DataTables group list envelope', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: {
@@ -533,5 +550,28 @@ describe('AppLayout permissions', () => {
     expect(useAuthStore.getState().token).toBe('');
     expect(useAuthStore.getState().csrfToken).toBe('');
     expect(useAuthStore.getState().user).toBeUndefined();
+  });
+});
+
+describe('RequireAuth', () => {
+  it('hydrates user session from legacy me content envelope', async () => {
+    useAuthStore.setState({ token: 'token', csrfToken: 'stale', user: undefined });
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: { username: 'operator', role: 0, permission: '1', csrfToken: 'fresh-csrf' }
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <RequireAuth />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(useAuthStore.getState().user).toEqual({ username: 'operator', role: 0, permission: '1', csrfToken: 'fresh-csrf' }));
+    expect(useAuthStore.getState().csrfToken).toBe('fresh-csrf');
   });
 });

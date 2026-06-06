@@ -146,7 +146,7 @@ export async function logout() {
 
 export async function currentUser(): Promise<CurrentUser> {
   const { data } = await api.get('/api/me');
-  return data.data;
+  return unwrapItemData<CurrentUser>(data);
 }
 
 export async function listGroups(filters?: JobGroupListFilters): Promise<JobGroup[]> {
