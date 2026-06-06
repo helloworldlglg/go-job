@@ -1407,6 +1407,68 @@ describe('JobsPage', () => {
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('Cron 表达式无效'));
   });
 
+  it('clears previous preview results after a later preview request fails', async () => {
+    let previewCalls = 0;
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: Record<string, string> }) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      if (url === '/jobinfo/nextTriggerTime') {
+        previewCalls += 1;
+        if (previewCalls === 1) {
+          expect(config?.params).toEqual({
+            scheduleType: 'CRON',
+            scheduleConf: '0/5 * * * * ?'
+          });
+          return {
+            data: {
+              content: ['2026-06-07 10:00:00', '2026-06-07 10:05:00']
+            }
+          };
+        }
+        expect(config?.params).toEqual({
+          scheduleType: 'CRON',
+          scheduleConf: 'bad cron'
+        });
+        throw {
+          response: {
+            data: {
+              msg: 'Cron 表达式无效'
+            }
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增任务/ }));
+    fireEvent.change(screen.getByLabelText('任务描述'), { target: { value: 'preview retry job' } });
+    fireEvent.change(screen.getByLabelText('执行器 ID'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('负责人'), { target: { value: 'tester' } });
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: '0/5 * * * * ?' } });
+    fireEvent.change(screen.getByLabelText('JobHandler'), { target: { value: 'previewRetryHandler' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '预览未来 5 次触发时间' }));
+
+    expect(await screen.findByText('2026-06-07 10:00:00')).toBeInTheDocument();
+    expect(screen.getByText('2026-06-07 10:05:00')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: 'bad cron' } });
+    fireEvent.click(screen.getByRole('button', { name: '预览未来 5 次触发时间' }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('Cron 表达式无效'));
+    await waitFor(() => expect(screen.queryByText('2026-06-07 10:00:00')).not.toBeInTheDocument());
+    expect(screen.queryByText('2026-06-07 10:05:00')).not.toBeInTheDocument();
+    expect(screen.getByText('填写调度类型和配置后可预览未来 5 次触发时间')).toBeInTheDocument();
+  });
+
   it('resets stale job editor fields and preview results after canceling and reopening a new dialog', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: Record<string, string> }) => {
       if (url === '/api/jobs') {
