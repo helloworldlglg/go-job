@@ -22,6 +22,7 @@ type SampleServer struct {
 	app     *fiber.App
 	mu      sync.Mutex
 	running map[int64]*runningJob
+	logs    map[int64][]string
 }
 
 type runningJob struct {
@@ -31,16 +32,14 @@ type runningJob struct {
 
 func NewSampleServer(cfg SampleConfig) *SampleServer {
 	app := fiber.New(fiber.Config{AppName: "go-job-executor-sample"})
-	s := &SampleServer{cfg: cfg, app: app, running: map[int64]*runningJob{}}
+	s := &SampleServer{cfg: cfg, app: app, running: map[int64]*runningJob{}, logs: map[int64][]string{}}
 	app.Post("/beat", s.auth, func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 200, "msg": "success"})
 	})
 	app.Post("/idleBeat", s.auth, s.idleBeat)
 	app.Post("/run", s.auth, s.run)
 	app.Post("/kill", s.auth, s.kill)
-	app.Post("/log", s.auth, func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{"code": 200, "content": "sample log", "fromLineNum": 1, "toLineNum": 1})
-	})
+	app.Post("/log", s.auth, s.log)
 	return s
 }
 
@@ -110,6 +109,7 @@ func (s *SampleServer) kill(c *fiber.Ctx) error {
 }
 
 func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state *runningJob, ctx context.Context) error {
+	s.appendLog(param.LogID, "sample handler start")
 	defer func() {
 		s.mu.Lock()
 		if s.running[param.JobID] == state {
@@ -123,10 +123,51 @@ func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state 
 		select {
 		case <-time.After(duration):
 		case <-ctx.Done():
+			s.appendLog(param.LogID, "sample handler killed")
 			return c.JSON(fiber.Map{"code": 500, "msg": "job killed"})
 		}
 	}
+	s.appendLog(param.LogID, "sample handler executed")
 	return c.JSON(fiber.Map{"code": 200, "msg": "sample handler executed"})
+}
+
+func (s *SampleServer) log(c *fiber.Ctx) error {
+	var param protocol.LogParam
+	if err := c.BodyParser(&param); err != nil {
+		return c.JSON(fiber.Map{"code": 500, "msg": "invalid log param"})
+	}
+	fromLineNum := param.FromLineNum
+	if fromLineNum < 1 {
+		fromLineNum = 1
+	}
+	s.mu.Lock()
+	lines := append([]string(nil), s.logs[param.LogID]...)
+	s.mu.Unlock()
+	if len(lines) == 0 {
+		lines = []string{"sample log"}
+	}
+	content := ""
+	toLineNum := fromLineNum - 1
+	if fromLineNum <= len(lines) {
+		content = strings.Join(lines[fromLineNum-1:], "\n")
+		toLineNum = len(lines)
+	}
+	return c.JSON(fiber.Map{
+		"code":        200,
+		"content":     content,
+		"fromLineNum": fromLineNum,
+		"toLineNum":   toLineNum,
+		"end":         true,
+	})
+}
+
+func (s *SampleServer) appendLog(logID int64, line string) {
+	if logID <= 0 {
+		return
+	}
+	s.mu.Lock()
+	s.logs[logID] = append(s.logs[logID], line)
+	s.mu.Unlock()
 }
 
 func sampleRunDuration(params string) time.Duration {

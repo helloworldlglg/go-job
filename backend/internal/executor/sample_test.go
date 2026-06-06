@@ -92,9 +92,36 @@ func TestSampleExecutorKillIdleJobFails(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorLogRespectsFromLineNum(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	run := postExecutor(t, server, "/run", `{"jobId":6,"logId":66,"executorBlockStrategy":"SERIAL_EXECUTION"}`)
+	if run.Code != 200 {
+		t.Fatalf("unexpected run response: %+v", run)
+	}
+	logResult := postExecutorLog(t, server, `{"logDateTim":1710000000000,"logId":66,"fromLineNum":2}`)
+	if logResult.Code != 200 || logResult.FromLineNum != 2 || logResult.ToLineNum != 2 || !logResult.End {
+		t.Fatalf("unexpected log range: %+v", logResult)
+	}
+	if logResult.Content != "sample handler executed" {
+		t.Fatalf("unexpected log content: %q", logResult.Content)
+	}
+	empty := postExecutorLog(t, server, `{"logId":66,"fromLineNum":3}`)
+	if empty.Code != 200 || empty.Content != "" || empty.FromLineNum != 3 || empty.ToLineNum != 2 || !empty.End {
+		t.Fatalf("unexpected empty tail log: %+v", empty)
+	}
+}
+
 type executorReturn struct {
 	Code int    `json:"code"`
 	Msg  string `json:"msg"`
+}
+
+type executorLogReturn struct {
+	Code        int    `json:"code"`
+	Content     string `json:"content"`
+	FromLineNum int    `json:"fromLineNum"`
+	ToLineNum   int    `json:"toLineNum"`
+	End         bool   `json:"end"`
 }
 
 func postExecutor(t *testing.T, server *SampleServer, path string, body string) executorReturn {
@@ -111,6 +138,26 @@ func postExecutor(t *testing.T, server *SampleServer, path string, body string) 
 	}
 	defer resp.Body.Close()
 	var ret executorReturn
+	if err := json.NewDecoder(resp.Body).Decode(&ret); err != nil {
+		t.Fatal(err)
+	}
+	return ret
+}
+
+func postExecutorLog(t *testing.T, server *SampleServer, body string) executorLogReturn {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, "/log", bytes.NewBufferString(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "token")
+	resp, err := server.app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var ret executorLogReturn
 	if err := json.NewDecoder(resp.Body).Decode(&ret); err != nil {
 		t.Fatal(err)
 	}
