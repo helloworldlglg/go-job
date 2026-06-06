@@ -10,6 +10,16 @@ async function loginAsAdmin(page: Page) {
   await expect(page.getByRole('heading', { name: '运行概览' })).toBeVisible();
 }
 
+async function login(page: Page, username: string, password: string) {
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
+
+  await page.getByLabel('用户名').fill(username);
+  await page.getByLabel('密码').fill(password);
+  await page.getByRole('button', { name: /登\s*录/ }).click();
+  await expect(page.getByRole('heading', { name: '运行概览' })).toBeVisible();
+}
+
 test('admin can login and create executor and job through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
@@ -104,6 +114,126 @@ test('expired admin session is cleared and redirected to login', async ({ page }
   await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('go_job_token'))).toBeNull();
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('go_job_csrf_token'))).toBeNull();
+});
+
+test('normal user only sees permitted groups, jobs and logs through UI', async ({ page }) => {
+  await page.route('**/api/auth/login', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { token: 'operator-token', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/me', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { username: 'operator', role: 0, permission: '1', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/job-groups**', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          { id: 1, appName: 'allowed-group', title: 'Allowed Group', addressType: 0, registryList: 'http://127.0.0.1:9999', addressList: '' }
+        ]
+      }
+    });
+  });
+  await page.route('**/api/jobs**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      await route.fulfill({
+        json: {
+          code: 200,
+          msg: null,
+          data: [
+            {
+              id: 8,
+              jobGroup: 1,
+              jobDesc: 'allowed job',
+              author: 'operator',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 1 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorBlockStrategy: 'SERIAL_EXECUTION',
+              executorFailRetryCount: 0,
+              executorHandler: 'allowedHandler',
+              triggerStatus: 1
+            }
+          ]
+        }
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await page.route('**/api/logs**', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          {
+            id: 31,
+            jobGroup: 1,
+            jobId: 8,
+            executorAddress: 'http://127.0.0.1:9999',
+            executorHandler: 'allowedHandler',
+            triggerCode: 200,
+            triggerMsg: '',
+            handleCode: 200,
+            handleMsg: 'ok',
+            triggerTime: '2026-06-06 12:00:00'
+          }
+        ]
+      }
+    });
+  });
+  await page.route('**/api/reports', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [{ id: 1, triggerDay: '2026-06-06', runningCount: 1, sucCount: 1, failCount: 0 }]
+      }
+    });
+  });
+  await page.route('**/api/users**', async (route) => {
+    await route.fulfill({ status: 403, json: { code: 403, msg: '无权限' } });
+  });
+
+  await login(page, 'operator', 'operator123');
+
+  await expect(page.getByRole('link', { name: '用户权限' })).not.toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '运行中任务' }).getByText('1')).toBeVisible();
+  await expect(page.locator('.ant-statistic').filter({ hasText: '在线执行器' }).getByText('1')).toBeVisible();
+  await expect(page.getByRole('row', { name: /8 allowedHandler 成功 2026-06-06 12:00:00/ })).toBeVisible();
+
+  await page.goto('/users');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: '运行概览' })).toBeVisible();
+
+  await page.getByRole('link', { name: '执行器管理' }).click();
+  await expect(page.getByRole('heading', { name: '执行器管理' })).toBeVisible();
+  await expect(page.getByText('allowed-group')).toBeVisible();
+  await expect(page.getByText('Allowed Group')).toBeVisible();
+  await expect(page.getByText('2 节点在线')).not.toBeVisible();
+
+  await page.getByRole('link', { name: '任务管理' }).click();
+  await expect(page.getByRole('heading', { name: '任务管理' })).toBeVisible();
+  await expect(page.getByText('allowed job')).toBeVisible();
+  await expect(page.getByText('allowedHandler')).toBeVisible();
+
+  await page.getByRole('link', { name: '调度日志' }).click();
+  await expect(page.getByRole('heading', { name: '调度日志' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /31 8 http:\/\/127.0.0.1:9999 allowedHandler 成功 成功 2026-06-06 12:00:00/ })).toBeVisible();
 });
 
 test('admin can view live dashboard summaries and recent logs', async ({ page }) => {
