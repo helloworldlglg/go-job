@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -50,7 +51,7 @@ func (s *Scheduler) tick(now time.Time) {
 		if !s.acquireTriggerSlot(job.ID) {
 			break
 		}
-		next := nextScheduleTime(job, now).UnixMilli()
+		next := NextScheduleTime(job, now).UnixMilli()
 		if err := s.repo.UpdateJobTriggerTime(job.ID, now.UnixMilli(), next); err != nil {
 			s.logger.Warn("scheduler update trigger time failed", "jobId", job.ID, "err", err)
 			s.releaseTriggerSlot()
@@ -83,11 +84,15 @@ func (s *Scheduler) releaseTriggerSlot() {
 }
 
 func scheduleInterval(job model.JobInfo) time.Duration {
-	next := nextScheduleTime(job, time.Unix(0, 0))
+	next := NextScheduleTime(job, time.Unix(0, 0))
 	return next.Sub(time.Unix(0, 0))
 }
 
 func nextScheduleTime(job model.JobInfo, now time.Time) time.Time {
+	return NextScheduleTime(job, now)
+}
+
+func NextScheduleTime(job model.JobInfo, now time.Time) time.Time {
 	conf := strings.TrimSpace(job.ScheduleConf)
 	switch strings.ToUpper(strings.TrimSpace(job.ScheduleType)) {
 	case "FIX_RATE", "FIX_DELAY":
@@ -103,4 +108,44 @@ func nextScheduleTime(job model.JobInfo, now time.Time) time.Time {
 		}
 	}
 	return now.Add(time.Minute)
+}
+
+func NextTriggerTimes(scheduleType string, scheduleConf string, from time.Time, count int) ([]time.Time, error) {
+	if count <= 0 {
+		return nil, nil
+	}
+	switch strings.ToUpper(strings.TrimSpace(scheduleType)) {
+	case "", "NONE":
+		return nil, nil
+	case "FIX_RATE", "FIX_DELAY":
+		seconds, err := strconv.Atoi(strings.TrimSpace(scheduleConf))
+		if err != nil || seconds <= 0 {
+			return nil, fmt.Errorf("invalid fixed interval: %s", scheduleConf)
+		}
+		result := make([]time.Time, 0, count)
+		next := from
+		for i := 0; i < count; i++ {
+			next = next.Add(time.Duration(seconds) * time.Second)
+			result = append(result, next)
+		}
+		return result, nil
+	case "CRON":
+		cron, err := parseCronExpression(strings.TrimSpace(scheduleConf))
+		if err != nil {
+			return nil, err
+		}
+		result := make([]time.Time, 0, count)
+		next := from
+		for i := 0; i < count; i++ {
+			calculated, ok := cron.next(next)
+			if !ok {
+				break
+			}
+			result = append(result, calculated)
+			next = calculated
+		}
+		return result, nil
+	default:
+		return nil, fmt.Errorf("unsupported schedule type: %s", scheduleType)
+	}
 }

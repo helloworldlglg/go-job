@@ -140,6 +140,9 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 
 	assertListCount(t, app, token, "/jobgroup/pageList", 1)
 	assertListCount(t, app, token, "/jobinfo/pageList", 1)
+	assertNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=CRON&scheduleConf=0/5%20*%20*%20*%20*%20%3F", 5)
+	assertFixedRateNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=FIX_RATE&scheduleConf=10")
+	assertNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=NONE&scheduleConf=", 0)
 	postForm(t, app, token, csrfToken, "/jobinfo/start", "id=1")
 	postForm(t, app, token, csrfToken, "/jobinfo/trigger", "id=1")
 	postForm(t, app, token, csrfToken, "/jobinfo/stop", "id=1")
@@ -1243,6 +1246,57 @@ func assertListCount(t *testing.T, app interface {
 	}
 	if len(body.Data) != want {
 		t.Fatalf("%s: want %d row(s), got %d", path, want, len(body.Data))
+	}
+}
+
+func assertNextTriggerTimes(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, path string, want int) []string {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, path, nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
+	}
+	var body struct {
+		Data    []string `json:"data"`
+		Content []string `json:"content"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data) != want {
+		t.Fatalf("%s: want %d next trigger times, got %d (%+v)", path, want, len(body.Data), body.Data)
+	}
+	if len(body.Content) != len(body.Data) {
+		t.Fatalf("%s: content/data length mismatch: %+v / %+v", path, body.Content, body.Data)
+	}
+	for i, value := range body.Data {
+		if body.Content[i] != value {
+			t.Fatalf("%s: content/data mismatch at %d: %q != %q", path, i, body.Content[i], value)
+		}
+		if _, err := time.ParseInLocation("2006-01-02 15:04:05", value, time.Local); err != nil {
+			t.Fatalf("%s: invalid time %q: %v", path, value, err)
+		}
+	}
+	return body.Data
+}
+
+func assertFixedRateNextTriggerTimes(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, path string) {
+	t.Helper()
+	values := assertNextTriggerTimes(t, app, token, path, 5)
+	for i := 1; i < len(values); i++ {
+		prev, _ := time.ParseInLocation("2006-01-02 15:04:05", values[i-1], time.Local)
+		next, _ := time.ParseInLocation("2006-01-02 15:04:05", values[i], time.Local)
+		if got := next.Sub(prev); got != 10*time.Second {
+			t.Fatalf("%s: want 10s interval at %d, got %s from %+v", path, i, got, values)
+		}
 	}
 }
 

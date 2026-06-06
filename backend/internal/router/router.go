@@ -13,6 +13,7 @@ import (
 	"github.com/qingfang/go-job/backend/internal/auth"
 	"github.com/qingfang/go-job/backend/internal/config"
 	"github.com/qingfang/go-job/backend/internal/model"
+	"github.com/qingfang/go-job/backend/internal/scheduler"
 	"github.com/qingfang/go-job/backend/internal/service"
 	"github.com/qingfang/go-job/backend/internal/trigger"
 	executorclient "github.com/qingfang/go-job/backend/pkg/client"
@@ -72,6 +73,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	legacy.Post("/jobinfo/start", h.startJobByRequestID)
 	legacy.Post("/jobinfo/stop", h.stopJobByRequestID)
 	legacy.Post("/jobinfo/trigger", h.triggerJobByRequestID)
+	legacy.All("/jobinfo/nextTriggerTime", h.nextTriggerTime)
 	legacy.All("/joblog/pageList", h.logs)
 	legacy.All("/joblog/logDetailCat", h.rollingLogByRequestID)
 	legacy.All("/user/pageList", h.requireAdmin, h.users)
@@ -457,6 +459,20 @@ func (h Handler) triggerJobID(c *fiber.Ctx, id int64) error {
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status}})
 }
 
+func (h Handler) nextTriggerTime(c *fiber.Ctx) error {
+	scheduleType := strings.TrimSpace(firstRequestValue(c, "scheduleType"))
+	scheduleConf := strings.TrimSpace(firstRequestValue(c, "scheduleConf"))
+	times, err := scheduler.NextTriggerTimes(scheduleType, scheduleConf, time.Now(), 5)
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "调度配置无效: " + err.Error()})
+	}
+	result := make([]string, 0, len(times))
+	for _, item := range times {
+		result = append(result, item.Format("2006-01-02 15:04:05"))
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": result, "content": result})
+}
+
 func (h Handler) logs(c *fiber.Ctx) error {
 	rows, err := h.repo.ListLogs()
 	if err != nil {
@@ -525,6 +541,33 @@ func (h Handler) reports(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func firstRequestValue(c *fiber.Ctx, name string) string {
+	if value := strings.TrimSpace(c.Query(name)); value != "" {
+		return value
+	}
+	if value := strings.TrimSpace(c.FormValue(name)); value != "" {
+		return value
+	}
+	var body map[string]interface{}
+	if err := c.BodyParser(&body); err == nil {
+		if value, ok := body[name]; ok {
+			return strings.TrimSpace(formatRequestScalar(value))
+		}
+	}
+	return ""
+}
+
+func formatRequestScalar(value interface{}) string {
+	switch typed := value.(type) {
+	case string:
+		return typed
+	case float64:
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	default:
+		return ""
+	}
 }
 
 func requestInt64(c *fiber.Ctx, names ...string) (int64, error) {
