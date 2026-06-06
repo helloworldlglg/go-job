@@ -478,6 +478,63 @@ func TestManualTriggerFailureSendsAlertWebhook(t *testing.T) {
 	}
 }
 
+func TestManualTriggerFailureRetriesAlertWebhook(t *testing.T) {
+	var attempts atomic.Int64
+	alerts := make(chan struct {
+		JobID      int64  `json:"jobId"`
+		HandleMsg  string `json:"handleMsg"`
+		HandleCode int    `json:"handleCode"`
+	}, 1)
+	alertServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempt := attempts.Add(1)
+		if attempt == 1 {
+			http.Error(w, "temporary failure", http.StatusBadGateway)
+			return
+		}
+		var payload struct {
+			JobID      int64  `json:"jobId"`
+			HandleMsg  string `json:"handleMsg"`
+			HandleCode int    `json:"handleCode"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		alerts <- payload
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer alertServer.Close()
+
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":500,"msg":"retry alert executor failed"}`))
+	}))
+	defer executor.Close()
+
+	cfg := testConfig()
+	cfg.Alert.WebhookURL = alertServer.URL
+	cfg.Alert.RetryCount = 1
+	app, err := admin.NewApp(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"retry-alert-executor","title":"Retry Alert Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"retry alert job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"retryAlertHandler","alarmEmail":"ops@example.com"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	select {
+	case payload := <-alerts:
+		if attempts.Load() != 2 || payload.JobID != 1 || payload.HandleCode != 500 || !strings.Contains(payload.HandleMsg, "retry alert executor failed") {
+			t.Fatalf("unexpected retry alert attempts=%d payload=%+v", attempts.Load(), payload)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("alert webhook was not retried")
+	}
+}
+
 func TestManualTriggerFailureSendsAlertEmail(t *testing.T) {
 	smtpMessage, smtpAddr := startFakeSMTP(t)
 	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

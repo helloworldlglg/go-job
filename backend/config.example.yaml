@@ -18,3 +18,4 @@ alert:
   smtpUsername: ""
   smtpPassword: ""
   smtpFrom: ""
+  retryCount: 0

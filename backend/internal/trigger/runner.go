@@ -141,41 +141,58 @@ func (r Runner) sendFailureAlert(job model.JobInfo, logRow *model.JobLog, code i
 	if logRow.TriggerTime != nil {
 		payload.TriggerTime = logRow.TriggerTime.Format(time.RFC3339)
 	}
-	r.sendWebhookAlert(payload)
-	r.sendSMTPAlert(payload)
+	r.retryAlertDelivery(func() error {
+		return r.sendWebhookAlert(payload)
+	})
+	r.retryAlertDelivery(func() error {
+		return r.sendSMTPAlert(payload)
+	})
 }
 
-func (r Runner) sendWebhookAlert(payload AlertPayload) {
+func (r Runner) retryAlertDelivery(send func() error) {
+	var err error
+	for attempt := 0; attempt < r.cfg.Alert.DeliveryAttempts(); attempt++ {
+		if err = send(); err == nil {
+			return
+		}
+	}
+}
+
+func (r Runner) sendWebhookAlert(payload AlertPayload) error {
 	if r.cfg.Alert.WebhookURL == "" {
-		return
+		return nil
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return
+		return err
 	}
 	req, err := http.NewRequest(http.MethodPost, r.cfg.Alert.WebhookURL, bytes.NewReader(body))
 	if err != nil {
-		return
+		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	client := http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return
+		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("alert webhook returned status %d", resp.StatusCode)
+	}
+	return nil
 }
 
-func (r Runner) sendSMTPAlert(payload AlertPayload) {
+func (r Runner) sendSMTPAlert(payload AlertPayload) error {
 	if r.cfg.Alert.SMTPHost == "" || r.cfg.Alert.SMTPFrom == "" || len(payload.AlarmEmails) == 0 {
-		return
+		return nil
 	}
 	addr := fmt.Sprintf("%s:%d", r.cfg.Alert.SMTPHost, r.cfg.Alert.SMTPPort)
 	var auth smtp.Auth
 	if r.cfg.Alert.SMTPUsername != "" {
 		auth = smtp.PlainAuth("", r.cfg.Alert.SMTPUsername, r.cfg.Alert.SMTPPassword, r.cfg.Alert.SMTPHost)
 	}
-	_ = smtp.SendMail(addr, auth, r.cfg.Alert.SMTPFrom, payload.AlarmEmails, []byte(alertMailMessage(r.cfg.Alert.SMTPFrom, payload)))
+	return smtp.SendMail(addr, auth, r.cfg.Alert.SMTPFrom, payload.AlarmEmails, []byte(alertMailMessage(r.cfg.Alert.SMTPFrom, payload)))
 }
 
 func alertMailMessage(from string, payload AlertPayload) string {

@@ -46,6 +46,7 @@ type AlertConfig struct {
 	SMTPUsername string
 	SMTPPassword string
 	SMTPFrom     string
+	RetryCount   int
 }
 
 func Load() Config {
@@ -76,6 +77,7 @@ func Load() Config {
 			SMTPUsername: env("GO_JOB_ALERT_SMTP_USERNAME", ""),
 			SMTPPassword: env("GO_JOB_ALERT_SMTP_PASSWORD", ""),
 			SMTPFrom:     env("GO_JOB_ALERT_SMTP_FROM", ""),
+			RetryCount:   envInt("GO_JOB_ALERT_RETRY_COUNT", 0),
 		},
 	}
 }
@@ -92,6 +94,13 @@ func (c SchedulerConfig) TriggerConcurrency() int {
 		return 8
 	}
 	return c.MaxConcurrentTriggers
+}
+
+func (c AlertConfig) DeliveryAttempts() int {
+	if c.RetryCount <= 0 {
+		return 1
+	}
+	return 1 + c.RetryCount
 }
 
 func env(key, fallback string) string {
