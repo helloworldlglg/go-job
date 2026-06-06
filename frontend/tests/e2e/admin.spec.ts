@@ -1023,3 +1023,31 @@ test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   expect(clearPayload.get('jobId')).toBe('0');
   expect(clearPayload.get('type')).toBe('9');
 });
+
+test('admin can clear logs with scoped retention strategy through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route(/\/api\/logs(?:\?.*)?$/, async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/joblog/clearLog', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+
+  await page.getByRole('link', { name: '调度日志' }).click();
+  await expect(page.getByRole('heading', { name: '调度日志' })).toBeVisible();
+  await page.getByRole('spinbutton', { name: '执行器 ID' }).fill('2');
+  await page.getByRole('spinbutton', { name: '任务 ID' }).fill('8');
+  await page.getByLabel('清理类型').click();
+  await page.locator('.ant-select-dropdown').getByText('保留最近 1000 条', { exact: true }).click();
+
+  const clearRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/joblog/clearLog') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /清理日志/ }).click();
+  const clearPayload = new URLSearchParams((await clearRequest).postData() ?? '');
+  expect(clearPayload.get('jobGroup')).toBe('2');
+  expect(clearPayload.get('jobId')).toBe('8');
+  expect(clearPayload.get('type')).toBe('5');
+});
