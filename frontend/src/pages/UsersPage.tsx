@@ -23,6 +23,16 @@ export function normalizePermission(permissionIds?: string[]) {
   return Array.from(new Set(permissionIds.map((value) => value.trim()).filter(Boolean))).join(',');
 }
 
+export function toUserPayload(values: UserFormValues): User {
+  return {
+    id: values.id,
+    username: values.username,
+    password: values.password,
+    role: values.role,
+    permission: normalizePermission(values.permissionIds)
+  };
+}
+
 export function UsersPage() {
   const [open, setOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User>();
@@ -127,13 +137,7 @@ export function UsersPage() {
         <Form
           form={form}
           layout="vertical"
-          onFinish={(values) => mutation.mutate({
-            id: values.id,
-            username: values.username,
-            password: values.password,
-            role: values.role,
-            permission: normalizePermission(values.permissionIds)
-          }, { onSuccess: closeEditor })}
+          onFinish={(values) => mutation.mutate(toUserPayload(values), { onSuccess: closeEditor })}
           initialValues={{ role: 0, permissionIds: [] }}
         >
           <Form.Item name="id" hidden><Input /></Form.Item>

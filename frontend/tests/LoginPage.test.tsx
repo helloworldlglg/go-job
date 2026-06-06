@@ -11,11 +11,12 @@ import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
 import { JobGroupsPage } from '../src/pages/JobGroupsPage';
 import { ProfilePage } from '../src/pages/ProfilePage';
-import { UsersPage } from '../src/pages/UsersPage';
+import { toUserPayload, UsersPage } from '../src/pages/UsersPage';
 import { api } from '../src/api/client';
 import { currentUser, getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, login, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
+import { toJobGroupPayload } from '../src/pages/JobGroupsPage';
 
 afterEach(() => {
   cleanup();
@@ -943,6 +944,22 @@ describe('UsersPage', () => {
     expect(normalizePermission(undefined)).toBe('');
   });
 
+  it('maps user form selections to backend payload fields', () => {
+    expect(toUserPayload({
+      id: 9,
+      username: 'payload-user',
+      password: 'new-pass-123',
+      role: 0,
+      permissionIds: ['2', '5', '2']
+    })).toEqual({
+      id: 9,
+      username: 'payload-user',
+      password: 'new-pass-123',
+      role: 0,
+      permission: '2,5'
+    });
+  });
+
   it('renders executor permission labels from legacy list envelopes', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
@@ -1076,6 +1093,23 @@ describe('JobGroupsPage', () => {
     expect(screen.getByText('手动录入')).toBeInTheDocument();
     expect(screen.getByText('http://10.0.0.1:9999')).toBeInTheDocument();
     expect(screen.getByText('离线')).toBeInTheDocument();
+  });
+
+  it('maps executor editor fields to backend payload fields', () => {
+    expect(toJobGroupPayload({
+      id: 3,
+      appName: 'demo-executor',
+      title: 'Demo Executor',
+      addressType: 1,
+      addressList: 'http://10.0.0.1:9999',
+      registryList: 'http://127.0.0.1:9999'
+    })).toEqual({
+      id: 3,
+      appName: 'demo-executor',
+      title: 'Demo Executor',
+      addressType: 1,
+      addressList: 'http://10.0.0.1:9999'
+    });
   });
 
   it('deletes a listed executor after confirm', async () => {

@@ -16,6 +16,16 @@ function renderAddressType(value?: number) {
   return value === 1 ? <Tag color="blue">手动录入</Tag> : <Tag color="green">自动注册</Tag>;
 }
 
+export function toJobGroupPayload(values: JobGroup): JobGroup {
+  return {
+    id: values.id,
+    appName: values.appName,
+    title: values.title,
+    addressType: values.addressType,
+    addressList: values.addressList
+  };
+}
+
 export function JobGroupsPage() {
   const [open, setOpen] = useState(false);
   const [filters, setFilters] = useState<JobGroupListFilters>({});
@@ -112,7 +122,7 @@ export function JobGroupsPage() {
         onCancel={() => setOpen(false)}
         onOk={() => form.submit()}
       >
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(values, { onSuccess: () => setOpen(false) })}>
+        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: () => setOpen(false) })}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="appName" label="AppName" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="title" label="执行器名称" rules={[{ required: true }]}><Input /></Form.Item>
