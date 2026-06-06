@@ -2483,6 +2483,41 @@ describe('UsersPage', () => {
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/users/11'));
   });
 
+  it('shows success message after deleting a listed user', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: [
+              { id: 12, username: 'delete-success-user', role: 0, permission: '' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /delete-success-user/ });
+    fireEvent.click(within(row).getByRole('button', { name: '删除' }));
+    const confirm = document.body.querySelector('.ant-popconfirm-buttons .ant-btn-primary');
+    expect(confirm).not.toBeNull();
+    fireEvent.click(confirm!);
+
+    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/users/12'));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
+  });
+
   it('submits a new user with selected executor permissions', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
