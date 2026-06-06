@@ -377,6 +377,83 @@ test('admin can edit, start, stop, trigger, and delete a job through UI', async 
   await expect(page.getByText('nightly import edited')).not.toBeVisible();
 });
 
+test('admin can backfill and save GLUE source through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+
+  const jobs = [{
+    id: 8,
+    jobGroup: 1,
+    jobDesc: 'glue import',
+    author: 'ops',
+    scheduleType: 'CRON',
+    scheduleConf: '0 0 1 * * ?',
+    misfireStrategy: 'DO_NOTHING',
+    executorRouteStrategy: 'FIRST',
+    executorBlockStrategy: 'SERIAL_EXECUTION',
+    executorTimeout: 0,
+    executorFailRetryCount: 0,
+    glueType: 'GLUE_SHELL',
+    executorHandler: 'glueHandler',
+    executorParam: '',
+    childJobId: '',
+    alarmEmail: '',
+    triggerStatus: 0
+  }];
+
+  await page.route('**/api/jobs', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: jobs } });
+  });
+  await page.route('**/api/jobs/8/glue', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        json: {
+          code: 200,
+          msg: null,
+          data: { id: 3, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest save' }
+        }
+      });
+      return;
+    }
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+  await page.route('**/api/jobs/8/glue/history', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          { id: 3, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest save', updateTime: '2026-06-06 11:00:00' },
+          { id: 2, jobId: 8, glueType: 'GLUE_SHELL', glueSource: 'echo rollback', glueRemark: 'rollback save', updateTime: '2026-06-06 10:00:00' }
+        ]
+      }
+    });
+  });
+
+  await page.getByRole('link', { name: '任务管理' }).click();
+  await expect(page.getByRole('heading', { name: '任务管理' })).toBeVisible();
+  await page.getByRole('row', { name: /glue import.*glueHandler/ }).getByRole('button', { name: /GLUE/ }).click();
+  const glueDialog = page.getByRole('dialog', { name: /GLUE 源码 - glue import/ });
+  await expect(glueDialog).toBeVisible();
+  await expect(glueDialog.getByRole('textbox', { name: '源码' })).toHaveValue('echo latest');
+
+  await page.getByRole('row', { name: /rollback save/ }).getByRole('button', { name: '回填' }).click();
+  await expect(glueDialog.getByRole('textbox', { name: '源码' })).toHaveValue('echo rollback');
+  await glueDialog.getByRole('textbox', { name: '备注' }).fill('rollback replay');
+
+  const saveRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/jobs/8/glue') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: '保存版本' }).click();
+  const savePayload = (await saveRequest).postDataJSON();
+  expect(savePayload).toMatchObject({
+    glueType: 'GLUE_SHELL',
+    glueSource: 'echo rollback',
+    glueRemark: 'rollback replay'
+  });
+});
+
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
