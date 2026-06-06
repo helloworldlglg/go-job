@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -30,6 +31,12 @@ type SampleServer struct {
 type runningJob struct {
 	done   chan struct{}
 	cancel context.CancelFunc
+}
+
+type glueRuntime struct {
+	glueType string
+	command  string
+	args     []string
 }
 
 func NewSampleServer(cfg SampleConfig) *SampleServer {
@@ -112,6 +119,11 @@ func (s *SampleServer) kill(c *fiber.Ctx) error {
 
 func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state *runningJob, ctx context.Context) error {
 	s.appendLog(param.LogID, "sample handler start")
+	if param.ExecutorTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(param.ExecutorTimeout)*time.Second)
+		defer cancel()
+	}
 	defer func() {
 		s.mu.Lock()
 		if s.running[param.JobID] == state {
@@ -148,6 +160,10 @@ func (s *SampleServer) executeGlue(ctx context.Context, param protocol.TriggerPa
 		s.appendLog(param.LogID, msg)
 		return 500, msg
 	}
+	if cmd == nil {
+		s.appendLog(param.LogID, display)
+		return 500, display
+	}
 	cmd.Stdin = strings.NewReader(param.GlueSource)
 	output, err := cmd.CombinedOutput()
 	text := strings.TrimSpace(string(output))
@@ -176,20 +192,49 @@ func isGlueScript(glueType string) bool {
 }
 
 func glueCommand(ctx context.Context, glueType string) (*exec.Cmd, string, bool) {
-	switch strings.ToUpper(strings.TrimSpace(glueType)) {
-	case "GLUE_SHELL":
-		return exec.CommandContext(ctx, "/bin/sh"), "GLUE_SHELL", true
-	case "GLUE_PYTHON":
-		return exec.CommandContext(ctx, "python3"), "GLUE_PYTHON", true
-	case "GLUE_NODEJS":
-		return exec.CommandContext(ctx, "node"), "GLUE_NODEJS", true
-	case "GLUE_PHP":
-		return exec.CommandContext(ctx, "php"), "GLUE_PHP", true
-	case "GLUE_POWERSHELL":
-		return exec.CommandContext(ctx, "pwsh", "-NoProfile", "-Command", "-"), "GLUE_POWERSHELL", true
-	default:
+	runtime, ok := glueRuntimeSpec(glueType)
+	if !ok {
 		return nil, "", false
 	}
+	cmd, err := commandForGlueRuntime(ctx, runtime, exec.LookPath)
+	if err != nil {
+		return nil, fmt.Sprintf("%s runtime unavailable: %s", runtime.glueType, err.Error()), true
+	}
+	return cmd, runtime.glueType, true
+}
+
+func glueRuntimeSpec(glueType string) (glueRuntime, bool) {
+	switch strings.ToUpper(strings.TrimSpace(glueType)) {
+	case "GLUE_SHELL":
+		return glueRuntime{glueType: "GLUE_SHELL", command: "/bin/sh"}, true
+	case "GLUE_PYTHON":
+		return glueRuntime{glueType: "GLUE_PYTHON", command: "python3"}, true
+	case "GLUE_NODEJS":
+		return glueRuntime{glueType: "GLUE_NODEJS", command: "node"}, true
+	case "GLUE_PHP":
+		return glueRuntime{glueType: "GLUE_PHP", command: "php"}, true
+	case "GLUE_POWERSHELL":
+		return glueRuntime{glueType: "GLUE_POWERSHELL", command: "pwsh", args: []string{"-NoProfile", "-Command", "-"}}, true
+	default:
+		return glueRuntime{}, false
+	}
+}
+
+func commandForGlueRuntime(ctx context.Context, runtime glueRuntime, lookPath func(string) (string, error)) (*exec.Cmd, error) {
+	commandPath, err := lookPath(runtime.command)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, commandPath, runtime.args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	cmd.WaitDelay = 100 * time.Millisecond
+	return cmd, nil
 }
 
 func (s *SampleServer) log(c *fiber.Ctx) error {

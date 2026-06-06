@@ -3,6 +3,7 @@ package executor
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -143,6 +144,27 @@ func TestSampleExecutorRejectsEmptyGlueSource(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorValidatesGlueRuntime(t *testing.T) {
+	_, err := commandForGlueRuntime(t.Context(), glueRuntime{glueType: "GLUE_PYTHON", command: "python3"}, func(string) (string, error) {
+		return "", errors.New("python3 not found")
+	})
+	if err == nil || !strings.Contains(err.Error(), "python3 not found") {
+		t.Fatalf("expected missing runtime error, got %v", err)
+	}
+}
+
+func TestSampleExecutorGlueRespectsExecutorTimeout(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	started := time.Now()
+	run := postExecutorWithTimeout(t, server, "/run", `{"jobId":10,"logId":100,"executorBlockStrategy":"SERIAL_EXECUTION","executorTimeout":1,"glueType":"GLUE_SHELL","glueSource":"sleep 2\necho should-not-run"}`, 3000)
+	if run.Code != 500 || !strings.Contains(run.Msg, "job killed") {
+		t.Fatalf("unexpected timeout response: %+v", run)
+	}
+	if time.Since(started) > 1500*time.Millisecond {
+		t.Fatalf("GLUE timeout took too long: %s", time.Since(started))
+	}
+}
+
 type executorReturn struct {
 	Code int    `json:"code"`
 	Msg  string `json:"msg"`
@@ -157,6 +179,10 @@ type executorLogReturn struct {
 }
 
 func postExecutor(t *testing.T, server *SampleServer, path string, body string) executorReturn {
+	return postExecutorWithTimeout(t, server, path, body, 1000)
+}
+
+func postExecutorWithTimeout(t *testing.T, server *SampleServer, path string, body string, timeout int) executorReturn {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
 	if err != nil {
@@ -164,7 +190,7 @@ func postExecutor(t *testing.T, server *SampleServer, path string, body string) 
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "token")
-	resp, err := server.app.Test(req)
+	resp, err := server.app.Test(req, timeout)
 	if err != nil {
 		t.Fatal(err)
 	}
