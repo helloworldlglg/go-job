@@ -485,11 +485,15 @@ test('admin can search jobs through UI', async ({ page }) => {
   ];
   await page.route('**/api/jobs**', async (route) => {
     const url = new URL(route.request().url());
+    const jobGroup = url.searchParams.get('jobGroup');
     const jobDesc = url.searchParams.get('jobDesc')?.toLowerCase() ?? '';
+    const executorHandler = url.searchParams.get('executorHandler')?.toLowerCase() ?? '';
     const author = url.searchParams.get('author')?.toLowerCase() ?? '';
     const triggerStatus = url.searchParams.get('triggerStatus');
     const filtered = jobs.filter((job) =>
+      (!jobGroup || String(job.jobGroup) === jobGroup) &&
       (!jobDesc || job.jobDesc.toLowerCase().includes(jobDesc)) &&
+      (!executorHandler || job.executorHandler.toLowerCase().includes(executorHandler)) &&
       (!author || job.author.toLowerCase().includes(author)) &&
       (!triggerStatus || String(job.triggerStatus) === triggerStatus)
     );
@@ -504,13 +508,17 @@ test('admin can search jobs through UI', async ({ page }) => {
     const url = new URL(request.url());
     return request.method() === 'GET' &&
       url.pathname === '/api/jobs' &&
+      url.searchParams.get('jobGroup') === '2' &&
       url.searchParams.get('jobDesc') === 'billing' &&
+      url.searchParams.get('executorHandler') === 'billingHandler' &&
       url.searchParams.get('author') === 'finance' &&
       url.searchParams.get('triggerStatus') === '1';
   });
+  await page.getByLabel('执行器').fill('2');
   await page.getByLabel('筛选状态').click();
   await page.getByTitle('运行中').click();
   await page.getByLabel('搜索任务').fill('billing');
+  await page.getByLabel('搜索 Handler').fill('billingHandler');
   await page.getByLabel('搜索负责人').fill('finance');
   await page.getByRole('button', { name: /搜\s*索/ }).click();
   await searchRequest;
