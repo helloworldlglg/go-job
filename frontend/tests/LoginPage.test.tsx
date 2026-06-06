@@ -1908,6 +1908,59 @@ describe('UsersPage', () => {
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('用户名已存在'));
   });
 
+  it('resets stale user editor fields after canceling edit mode and reopening a new dialog', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: [
+              { id: 7, username: 'legacy-user', role: 1, permission: '2' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: [
+              { id: 2, appName: 'executor-a', title: '执行器 A' },
+              { id: 5, appName: 'executor-b', title: '执行器 B' }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /legacy-user/ });
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }));
+
+    const editDialog = await screen.findByRole('dialog', { name: '编辑用户' });
+    expect(within(editDialog).getByDisplayValue('legacy-user')).toBeInTheDocument();
+    expect(within(editDialog).getByText('管理员')).toBeInTheDocument();
+    expect(within(editDialog).getByText('执行器 A (#2)')).toBeInTheDocument();
+
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByDisplayValue('legacy-user')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: /新增用户/ }));
+
+    const createDialog = await screen.findByRole('dialog', { name: '新增用户' });
+    const usernameInput = screen.getByTestId('user-editor-username');
+    expect(usernameInput).toHaveValue('');
+    expect(usernameInput).not.toBeDisabled();
+    expect(screen.getByLabelText('初始密码')).toHaveValue('');
+    expect(within(createDialog).getByText('普通用户')).toBeInTheDocument();
+    expect(within(createDialog).queryByText('执行器 A (#2)')).not.toBeInTheDocument();
+  });
+
   it('submits trimmed username and role filters from the user list toolbar', async () => {
     const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
