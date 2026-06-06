@@ -362,6 +362,58 @@ describe('DashboardPage', () => {
       expect(screen.getByText('在线执行器').closest('.ant-statistic')?.textContent).toContain('2');
     });
   });
+
+  it('prefers the report row matching today before falling back to the first overview row', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [{ id: 1, triggerStatus: 1 }] } };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/reports') {
+        return {
+          data: {
+            data: [
+              { id: 1, triggerDay: '2026-06-05', runningCount: 5, sucCount: 40, failCount: 9 },
+              { id: 2, triggerDay: '2026-06-06', runningCount: 1, sucCount: 7, failCount: 2 }
+            ]
+          }
+        };
+      }
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const RealDate = Date;
+    vi.stubGlobal('Date', class extends RealDate {
+      constructor(value?: string | number | Date) {
+        super(value ?? '2026-06-06T08:00:00.000Z');
+      }
+
+      static now() {
+        return new RealDate('2026-06-06T08:00:00.000Z').valueOf();
+      }
+    } as DateConstructor);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('最近调度日志')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('今日成功').closest('.ant-statistic')?.textContent).toContain('7');
+      expect(screen.getByText('今日失败').closest('.ant-statistic')?.textContent).toContain('2');
+      expect(screen.getByText('今日成功').closest('.ant-statistic')?.textContent).not.toContain('40');
+      expect(screen.getByText('今日失败').closest('.ant-statistic')?.textContent).not.toContain('9');
+    });
+
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('LogsPage', () => {

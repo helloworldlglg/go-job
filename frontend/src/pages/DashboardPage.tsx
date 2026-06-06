@@ -2,6 +2,13 @@ import { Card, Col, Row, Statistic, Table, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { listGroups, listJobs, listLogs, listReports } from '../api/admin';
 
+function formatLocalDay(value: Date) {
+  const year = value.getFullYear();
+  const month = `${value.getMonth() + 1}`.padStart(2, '0');
+  const day = `${value.getDate()}`.padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function renderRecentLogStatus(triggerCode: number, handleCode: number) {
   if (triggerCode !== 200) {
     return <Tag>待触发</Tag>;
@@ -24,7 +31,7 @@ export function DashboardPage() {
   const groups = groupsData ?? [];
   const reports = reportsData ?? [];
   const logs = logsData ?? [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = formatLocalDay(new Date());
   const todayReport = reports.find((item) => String(item.triggerDay).slice(0, 10) === today) ?? reports[0];
   const runningJobs = jobs.filter((job) => job.triggerStatus === 1).length;
   const onlineExecutors = groups.filter((group) => {
