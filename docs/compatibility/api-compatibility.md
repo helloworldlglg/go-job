@@ -9,7 +9,7 @@
 | 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`；前端认证守卫遇到 401 会清理本地 session 并返回登录页 | Tested |
 | 用户列表 | GET | `/api/users` | `username`, `role`, `permission` | In Progress |
 | 保存用户 | POST | `/api/users` | `username`, `password`, `role`, `permission` | In Progress |
-| 修改密码 | POST | `/api/profile/password` | `password` | In Progress |
+| 修改密码 | POST | `/api/profile/password` | `password`；个人信息页提供修改入口，写请求携带 CSRF | Tested |
 | 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList` | In Progress |
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
 | 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler` | In Progress |

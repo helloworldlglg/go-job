@@ -91,6 +91,26 @@ test('expired admin session is cleared and redirected to login', async ({ page }
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('go_job_csrf_token'))).toBeNull();
 });
 
+test('admin can change profile password through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/profile/password', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+
+  await page.getByRole('link', { name: '个人信息' }).click();
+  await expect(page.getByRole('heading', { name: '个人信息' })).toBeVisible();
+  await page.getByLabel('新密码').fill('new-pass-123');
+
+  const passwordRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/profile/password') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /保\s*存/ }).click();
+  const payload = (await passwordRequest).postDataJSON();
+  expect(payload).toMatchObject({ password: 'new-pass-123' });
+});
+
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
