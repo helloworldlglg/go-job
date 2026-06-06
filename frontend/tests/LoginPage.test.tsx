@@ -1106,6 +1106,28 @@ describe('LogsPage', () => {
     expect(clearBody.get('type')).toBe('9');
   });
 
+  it('shows success message after clearing logs', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /清理日志/ }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/clearLog', expect.any(URLSearchParams)));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已清理'));
+  });
+
   it('clears logs with the currently selected executor and job scope', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
