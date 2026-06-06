@@ -9,6 +9,7 @@ import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { DashboardPage } from '../src/pages/DashboardPage';
+import { JobGroupsPage } from '../src/pages/JobGroupsPage';
 import { UsersPage } from '../src/pages/UsersPage';
 import { api } from '../src/api/client';
 import { currentUser, getJobGlue, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, listReports, listUsers, login, previewNextTriggerTimes } from '../src/api/admin';
@@ -795,6 +796,58 @@ describe('UsersPage', () => {
     expect(await screen.findByText('legacy-user')).toBeInTheDocument();
     expect(await screen.findByText('Legacy Executor (#2)')).toBeInTheDocument();
     expect(screen.queryByText('执行器 #2')).not.toBeInTheDocument();
+  });
+});
+
+describe('JobGroupsPage', () => {
+  it('renders legacy executor rows with address type and registry details', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            code: 200,
+            recordsTotal: 2,
+            recordsFiltered: 2,
+            data: [
+              {
+                id: 1,
+                appName: 'legacy-auto',
+                title: 'Legacy Auto',
+                addressType: 0,
+                registryList: 'http://127.0.0.1:9999,http://127.0.0.1:9998',
+                addressList: ''
+              },
+              {
+                id: 2,
+                appName: 'legacy-manual',
+                title: 'Legacy Manual',
+                addressType: 1,
+                registryList: '',
+                addressList: 'http://10.0.0.1:9999'
+              }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('Legacy Auto')).toBeInTheDocument();
+    expect(screen.getByText('自动注册')).toBeInTheDocument();
+    expect(screen.getByText('2 节点在线')).toBeInTheDocument();
+    expect(screen.getByText('http://127.0.0.1:9999')).toBeInTheDocument();
+    expect(screen.getByText('http://127.0.0.1:9998')).toBeInTheDocument();
+    expect(screen.getByText('Legacy Manual')).toBeInTheDocument();
+    expect(screen.getByText('手动录入')).toBeInTheDocument();
+    expect(screen.getByText('http://10.0.0.1:9999')).toBeInTheDocument();
+    expect(screen.getByText('离线')).toBeInTheDocument();
   });
 });
 
