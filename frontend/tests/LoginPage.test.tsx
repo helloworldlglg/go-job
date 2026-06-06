@@ -164,6 +164,34 @@ describe('ReportsPage', () => {
     await screen.findByRole('row', { name: /2026-06-06 1 2 3/ });
     expect(screen.getAllByText('2026-06-06').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('scales trend bars against the largest report count', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          { id: 1, triggerDay: '2026-06-05', runningCount: 2, sucCount: 8, failCount: 4 }
+        ]
+      }
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ReportsPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('row', { name: /2026-06-05 2 8 4/ });
+    const chart = screen.getByLabelText('调度趋势图');
+    const chartRow = chart.querySelector('.report-chart-row');
+    expect(chartRow).not.toBeNull();
+    expect(chartRow).toHaveTextContent('2026-06-05');
+    const bars = chartRow!.querySelectorAll('.report-chart-bar');
+    expect(bars).toHaveLength(3);
+    expect((bars[0] as HTMLElement).style.width).toBe('25%');
+    expect((bars[1] as HTMLElement).style.width).toBe('100%');
+    expect((bars[2] as HTMLElement).style.width).toBe('50%');
+  });
 });
 
 describe('DashboardPage', () => {
