@@ -91,6 +91,72 @@ test('expired admin session is cleared and redirected to login', async ({ page }
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('go_job_csrf_token'))).toBeNull();
 });
 
+test('admin can edit and delete an executor through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+
+  let groups = [{
+    id: 5,
+    appName: 'billing-worker',
+    title: 'Billing Worker',
+    addressType: 0,
+    registryList: 'http://127.0.0.1:9999',
+    addressList: ''
+  }];
+
+  await page.route('**/api/job-groups', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: { code: 200, msg: null, data: groups } });
+      return;
+    }
+    const payload = request.postDataJSON();
+    groups = [{ ...groups[0], ...payload }];
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+  await page.route('**/api/job-groups/5', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      groups = [];
+      await route.fulfill({ json: { code: 200, msg: null, data: true } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByRole('link', { name: '执行器管理' }).click();
+  await expect(page.getByRole('heading', { name: '执行器管理' })).toBeVisible();
+  const groupRow = page.getByRole('row', { name: /billing-worker.*Billing Worker/ });
+  await expect(groupRow).toBeVisible();
+
+  await groupRow.getByRole('button', { name: '编辑' }).click();
+  await page.getByLabel('执行器名称').fill('Billing Worker Edited');
+  await page.getByLabel('手动地址').fill('http://127.0.0.1:9998');
+
+  const editRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/job-groups') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /确\s*定|OK/ }).click();
+  const editPayload = (await editRequest).postDataJSON();
+  expect(editPayload).toMatchObject({
+    id: 5,
+    appName: 'billing-worker',
+    title: 'Billing Worker Edited',
+    addressList: 'http://127.0.0.1:9998'
+  });
+  await expect(page.getByText('Billing Worker Edited')).toBeVisible();
+
+  const deleteRequest = page.waitForRequest((request) =>
+    request.method() === 'DELETE' &&
+    request.url().includes('/api/job-groups/5') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('row', { name: /billing-worker.*Billing Worker Edited/ }).getByRole('button', { name: '删除' }).click();
+  await page.locator('.ant-popover').filter({ hasText: '删除执行器' }).getByRole('button', { name: /确\s*定/ }).click();
+  await deleteRequest;
+  await expect(page.getByText('billing-worker')).not.toBeVisible();
+});
+
 test('admin can change profile password through UI', async ({ page }) => {
   await loginAsAdmin(page);
   await page.route('**/api/profile/password', async (route) => {
