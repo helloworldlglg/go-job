@@ -134,7 +134,10 @@ export function JobGroupsPage() {
         onOk={() => form.submit()}
         okButtonProps={{ 'data-testid': 'group-editor-submit' }}
       >
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: closeEditor })}>
+        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: () => {
+          message.success('已保存');
+          closeEditor();
+        } })}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="appName" label="AppName" rules={[{ required: true }]}><Input data-testid="group-editor-appname" /></Form.Item>
           <Form.Item name="title" label="执行器名称" rules={[{ required: true }]}><Input data-testid="group-editor-title" /></Form.Item>

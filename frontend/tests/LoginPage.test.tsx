@@ -3008,6 +3008,7 @@ describe('JobGroupsPage', () => {
       }
     });
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -3033,6 +3034,7 @@ describe('JobGroupsPage', () => {
       addressType: 1,
       addressList: 'http://10.0.0.1:9999'
     });
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已保存'));
   });
 
   it('shows backend validation message when saving an executor fails', async () => {
