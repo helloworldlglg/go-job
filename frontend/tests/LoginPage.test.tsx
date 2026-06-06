@@ -2795,6 +2795,7 @@ describe('JobGroupsPage', () => {
 describe('ProfilePage', () => {
   it('submits password change and resets the form on success', async () => {
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -2807,6 +2808,7 @@ describe('ProfilePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
 
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/profile/password', { password: 'new-pass-123' }));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('密码已更新'));
     await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue(''));
   });
 
