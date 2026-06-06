@@ -133,7 +133,13 @@ export function UsersPage() {
           }
         ]} />
       </Card>
-      <Modal title={editingUser ? '编辑用户' : '新增用户'} open={open} onCancel={closeEditor} onOk={() => form.submit()}>
+      <Modal
+        title={editingUser ? '编辑用户' : '新增用户'}
+        open={open}
+        onCancel={closeEditor}
+        onOk={() => form.submit()}
+        okButtonProps={{ 'data-testid': 'user-editor-submit' }}
+      >
         <Form
           form={form}
           layout="vertical"
@@ -141,7 +147,7 @@ export function UsersPage() {
           initialValues={{ role: 0, permissionIds: [] }}
         >
           <Form.Item name="id" hidden><Input /></Form.Item>
-          <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input disabled={Boolean(editingUser)} /></Form.Item>
+          <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input data-testid="user-editor-username" disabled={Boolean(editingUser)} /></Form.Item>
           <Form.Item
             name="password"
             label={editingUser ? '重置密码' : '初始密码'}

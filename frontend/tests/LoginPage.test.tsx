@@ -1042,6 +1042,59 @@ describe('UsersPage', () => {
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/users/11'));
   });
+
+  it('submits a new user with selected executor permissions', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: [{ id: 1, username: 'admin', role: 1, permission: '' }]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: [
+              { id: 2, appName: 'executor-a', title: '执行器 A' },
+              { id: 5, appName: 'executor-b', title: '执行器 B' }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByText('admin');
+    fireEvent.click(screen.getByRole('button', { name: /新增用户/ }));
+
+    fireEvent.change(screen.getByTestId('user-editor-username'), { target: { value: 'new-user' } });
+    fireEvent.change(screen.getByLabelText('初始密码'), { target: { value: 'new-pass-123' } });
+
+    const permissionCombobox = screen.getByRole('combobox', { name: '执行器权限' });
+    fireEvent.mouseDown(permissionCombobox);
+    fireEvent.click(await screen.findByText('执行器 A (#2)'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '执行器权限' }));
+    fireEvent.click(await screen.findByText('执行器 B (#5)'));
+
+    fireEvent.click(screen.getByTestId('user-editor-submit'));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalled());
+    expect(postSpy).toHaveBeenLastCalledWith('/api/users', {
+      id: undefined,
+      username: 'new-user',
+      password: 'new-pass-123',
+      role: 0,
+      permission: '2,5'
+    });
+  });
 });
 
 describe('JobGroupsPage', () => {
@@ -1135,6 +1188,40 @@ describe('JobGroupsPage', () => {
     fireEvent.click(confirm!);
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/job-groups/21'));
+  });
+
+  it('submits a new manual executor with manual address type', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增执行器/ }));
+
+    fireEvent.change(screen.getByTestId('group-editor-appname'), { target: { value: 'demo-executor' } });
+    fireEvent.change(screen.getByTestId('group-editor-title'), { target: { value: 'Demo Executor' } });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '地址类型' }));
+    fireEvent.click(await screen.findByText('手动录入'));
+    fireEvent.change(screen.getByTestId('group-editor-address-list'), { target: { value: 'http://10.0.0.1:9999' } });
+
+    fireEvent.click(screen.getByTestId('group-editor-submit'));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalled());
+    expect(postSpy).toHaveBeenLastCalledWith('/api/job-groups', {
+      id: undefined,
+      appName: 'demo-executor',
+      title: 'Demo Executor',
+      addressType: 1,
+      addressList: 'http://10.0.0.1:9999'
+    });
   });
 });
 
