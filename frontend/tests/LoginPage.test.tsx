@@ -46,6 +46,32 @@ describe('LoginPage', () => {
       user: { username: 'admin', role: 1, permission: '' }
     });
   });
+
+  it('submits login form from legacy content envelope and stores session', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({
+      data: {
+        code: 200,
+        content: {
+          token: 'legacy-token',
+          csrfToken: 'legacy-csrf',
+          user: { username: 'admin', role: 1, permission: '1,2' }
+        }
+      }
+    });
+
+    render(<MemoryRouter><LoginPage /></MemoryRouter>);
+
+    fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'admin' } });
+    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'admin123' } });
+    fireEvent.click(screen.getByRole('button', { name: /登\s*录/ }));
+
+    await waitFor(() => {
+      const state = useAuthStore.getState();
+      expect(state.token).toBe('legacy-token');
+      expect(state.csrfToken).toBe('legacy-csrf');
+      expect(state.user).toEqual({ username: 'admin', role: 1, permission: '1,2' });
+    });
+  });
 });
 
 describe('ReportsPage', () => {
