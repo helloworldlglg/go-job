@@ -1848,6 +1848,7 @@ describe('JobsPage', () => {
       throw new Error(`unexpected GET ${url}`);
     });
     const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -1862,6 +1863,7 @@ describe('JobsPage', () => {
     fireEvent.click(confirm!);
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/jobs/11'));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
   });
 
   it('backfills advanced job fields when opening the editor for an existing job', async () => {
