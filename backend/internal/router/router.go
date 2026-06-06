@@ -27,8 +27,8 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 
 	api := app.Group("/api", h.requireAuth)
 	api.Get("/me", h.me)
-	api.Get("/users", h.users)
-	api.Post("/users", h.saveUser)
+	api.Get("/users", h.requireAdmin, h.users)
+	api.Post("/users", h.requireAdmin, h.saveUser)
 	api.Post("/profile/password", h.changePassword)
 	api.Get("/job-groups", h.groups)
 	api.Post("/job-groups", h.saveGroup)
@@ -136,6 +136,17 @@ func (h Handler) groups(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	claims := c.Locals("claims").(*auth.Claims)
+	if claims.Role != 1 {
+		allowed := permissionSet(claims.Permission)
+		filtered := rows[:0]
+		for _, row := range rows {
+			if allowed[row.ID] {
+				filtered = append(filtered, row)
+			}
+		}
+		rows = filtered
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
 }
 
@@ -162,6 +173,17 @@ func (h Handler) jobs(c *fiber.Ctx) error {
 	rows, err := h.repo.ListJobs()
 	if err != nil {
 		return err
+	}
+	claims := c.Locals("claims").(*auth.Claims)
+	if claims.Role != 1 {
+		allowed := permissionSet(claims.Permission)
+		filtered := rows[:0]
+		for _, row := range rows {
+			if allowed[row.JobGroup] {
+				filtered = append(filtered, row)
+			}
+		}
+		rows = filtered
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
 }
@@ -293,10 +315,29 @@ func (h Handler) requireAuth(c *fiber.Ctx) error {
 	return c.Next()
 }
 
+func (h Handler) requireAdmin(c *fiber.Ctx) error {
+	claims := c.Locals("claims").(*auth.Claims)
+	if claims.Role != 1 {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "需要管理员权限"})
+	}
+	return c.Next()
+}
+
 func (h Handler) validExecutorToken(c *fiber.Ctx) bool {
 	token := c.Get("XXL-JOB-ACCESS-TOKEN")
 	if token == "" {
 		token = c.Get("X-Executor-Token")
 	}
 	return h.cfg.Executor.Token == "" || token == h.cfg.Executor.Token
+}
+
+func permissionSet(permission string) map[int64]bool {
+	allowed := map[int64]bool{}
+	for _, part := range strings.Split(permission, ",") {
+		id, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
+		if err == nil && id > 0 {
+			allowed[id] = true
+		}
+	}
+	return allowed
 }

@@ -10,8 +10,9 @@ import (
 )
 
 type Claims struct {
-	Username string `json:"username"`
-	Role     int    `json:"role"`
+	Username   string `json:"username"`
+	Role       int    `json:"role"`
+	Permission string `json:"permission"`
 	jwt.RegisteredClaims
 }
 
@@ -21,8 +22,9 @@ func VerifyPassword(hash, password string) bool {
 
 func IssueToken(user model.User, secret string) (string, error) {
 	claims := Claims{
-		Username: user.Username,
-		Role:     user.Role,
+		Username:   user.Username,
+		Role:       user.Role,
+		Permission: user.Permission,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(8 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

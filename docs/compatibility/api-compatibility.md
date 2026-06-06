@@ -40,6 +40,7 @@
 - 未认证：HTTP 401，业务 `code=401`。
 - 请求错误：HTTP 400，业务 `code=400`。
 - Admin 鉴权：JWT Bearer 或 `go_job_token` HttpOnly Cookie。
+- Admin 授权：`role=1` 为管理员；普通用户访问 `/api/users` 返回 403；普通用户的执行器和任务列表按 JWT `permission` 中的执行器 ID 过滤。
 - Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
 
 ## 兼容性差异

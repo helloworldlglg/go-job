@@ -104,6 +104,32 @@ func TestJobLifecycleActions(t *testing.T) {
 	}
 }
 
+func TestNormalUserPermissions(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminToken := loginToken(t, app)
+	postJSON(t, app, adminToken, "/api/job-groups", `{"appName":"allowed","title":"Allowed","addressType":0}`)
+	postJSON(t, app, adminToken, "/api/job-groups", `{"appName":"blocked","title":"Blocked","addressType":0}`)
+	postJSON(t, app, adminToken, "/api/jobs", `{"jobGroup":1,"jobDesc":"allowed job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"allowedHandler"}`)
+	postJSON(t, app, adminToken, "/api/jobs", `{"jobGroup":2,"jobDesc":"blocked job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"blockedHandler"}`)
+	postJSON(t, app, adminToken, "/api/users", `{"username":"operator","password":"operator123","role":0,"permission":"1"}`)
+
+	userToken := loginTokenWith(t, app, "operator", "operator123")
+	req, _ := http.NewRequest(http.MethodGet, "/api/users", nil)
+	req.Header.Set("Authorization", "Bearer "+userToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("normal user list users: want 403 got %d", resp.StatusCode)
+	}
+	assertListCount(t, app, userToken, "/api/job-groups", 1)
+	assertListCount(t, app, userToken, "/api/jobs", 1)
+}
+
 func TestExecutorRegistryRequiresToken(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -133,7 +159,14 @@ func loginToken(t *testing.T, app interface {
 	Test(*http.Request, ...int) (*http.Response, error)
 }) string {
 	t.Helper()
-	req, _ := http.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"username":"admin","password":"admin123"}`))
+	return loginTokenWith(t, app, "admin", "admin123")
+}
+
+func loginTokenWith(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, username string, password string) string {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(fmt.Sprintf(`{"username":%q,"password":%q}`, username, password)))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := app.Test(req)
 	if err != nil {
@@ -151,6 +184,27 @@ func loginToken(t *testing.T, app interface {
 		t.Fatal("empty token")
 	}
 	return body.Data.Token
+}
+
+func assertListCount(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, path string, want int) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data) != want {
+		t.Fatalf("%s: want %d row(s), got %d", path, want, len(body.Data))
+	}
 }
 
 func postJSON(t *testing.T, app interface {
