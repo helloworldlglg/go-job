@@ -2417,6 +2417,53 @@ describe('UsersPage', () => {
     expect(within(dialog).getByLabelText('重置密码')).toHaveValue('');
   });
 
+  it('submits password reset for an existing user while preserving role and executor permissions', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: [
+              { id: 10, username: 'ops-admin', role: 1, permission: '2,5' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: [
+              { id: 2, appName: 'executor-a', title: '执行器 A' },
+              { id: 5, appName: 'executor-b', title: '执行器 B' }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /ops-admin/ });
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '编辑用户' });
+    fireEvent.change(within(dialog).getByLabelText('重置密码'), { target: { value: 'reset-pass-123' } });
+    fireEvent.click(within(dialog).getByTestId('user-editor-submit'));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/users', {
+      id: 10,
+      username: 'ops-admin',
+      password: 'reset-pass-123',
+      role: 1,
+      permission: '2,5'
+    }));
+  });
+
   it('submits trimmed username and role filters from the user list toolbar', async () => {
     const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
