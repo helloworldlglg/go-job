@@ -35,17 +35,17 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 | --- | --- |
 | `POST /auth/doLogin` | 登录，兼容表单字段 `userName` / `password` |
 | `POST /auth/logout` | 登出 |
-| `GET/POST /jobgroup/pageList` | 执行器列表 |
+| `GET/POST /jobgroup/pageList` | 执行器列表；支持 `start`, `length`, `appname` / `appName`, `title`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data` |
 | `GET/POST /jobgroup/loadById` | 按 `id` 读取执行器；响应同时包含 `data` 和上游风格 `content` |
 | `POST /jobgroup/save`、`POST /jobgroup/update`、`POST /jobgroup/remove` | 执行器保存、更新、删除 |
-| `GET/POST /jobinfo/pageList` | 任务列表；支持 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 筛选 |
+| `GET/POST /jobinfo/pageList` | 任务列表；支持 `start`, `length`, `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 筛选，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data` |
 | `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除 |
 | `POST /jobinfo/start`、`POST /jobinfo/stop`、`POST /jobinfo/trigger` | 任务启停和手动触发；`id` 可来自 JSON、form 或 query |
 | `GET/POST /jobinfo/nextTriggerTime` | 按 `scheduleType` / `scheduleConf` 返回后续 5 个调度时间；响应同时包含 `data` 和上游风格 `content` |
 | `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`pageList` 支持 `start`, `length`, `jobGroup`, `jobId`, `logStatus`, `executorHandler`, `filterTime`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data`；`logId` 可来自 JSON、form 或 query |
 | `POST /joblog/logKill`、`POST /joblog/clearLog` | 终止执行器任务并清理日志；`clearLog` 支持上游 `type=1..9` 清理类型，无效类型和按任务清理边界已集成测试 |
 | `GET/POST /chartInfo` | 运行报表 |
-| `GET/POST /user/pageList`、`POST /user/add`、`POST /user/update`、`POST /user/remove` | 用户列表、新增、更新、删除 |
+| `GET/POST /user/pageList`、`POST /user/add`、`POST /user/update`、`POST /user/remove` | 用户列表、新增、更新、删除；`pageList` 支持 `start`, `length`, `username`, `role`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data` |
 | `POST /jobcode/save` | GLUE 源码保存；`id` / `jobId` 可来自 JSON、form 或 query |
 
 ## Executor / Registry / Callback API

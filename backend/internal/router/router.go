@@ -146,7 +146,41 @@ func (h Handler) users(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	rows = filterUsers(rows, parseUserListFilter(c))
+	if c.Path() == "/user/pageList" {
+		total := len(rows)
+		return c.JSON(dataTablesPage(rows, parsePageBounds(c, total), total))
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+type userListFilter struct {
+	Username string
+	Role     *int
+}
+
+func parseUserListFilter(c *fiber.Ctx) userListFilter {
+	filter := userListFilter{
+		Username: requestString(c, "username"),
+	}
+	if role, err := strconv.Atoi(firstRequestValue(c, "role")); err == nil && role >= 0 {
+		filter.Role = &role
+	}
+	return filter
+}
+
+func filterUsers(rows []model.User, filter userListFilter) []model.User {
+	filtered := rows[:0]
+	for _, row := range rows {
+		if filter.Role != nil && row.Role != *filter.Role {
+			continue
+		}
+		if !containsFold(row.Username, filter.Username) {
+			continue
+		}
+		filtered = append(filtered, row)
+	}
+	return filtered
 }
 
 func (h Handler) saveUser(c *fiber.Ctx) error {
@@ -226,7 +260,35 @@ func (h Handler) groups(c *fiber.Ctx) error {
 		}
 		rows = filtered
 	}
+	rows = filterGroups(rows, parseGroupListFilter(c))
+	if c.Path() == "/jobgroup/pageList" {
+		total := len(rows)
+		return c.JSON(dataTablesPage(rows, parsePageBounds(c, total), total))
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+type groupListFilter struct {
+	AppName string
+	Title   string
+}
+
+func parseGroupListFilter(c *fiber.Ctx) groupListFilter {
+	return groupListFilter{
+		AppName: requestString(c, "appname", "appName"),
+		Title:   requestString(c, "title"),
+	}
+}
+
+func filterGroups(rows []model.JobGroup, filter groupListFilter) []model.JobGroup {
+	filtered := rows[:0]
+	for _, row := range rows {
+		if !containsFold(row.AppName, filter.AppName) || !containsFold(row.Title, filter.Title) {
+			continue
+		}
+		filtered = append(filtered, row)
+	}
+	return filtered
 }
 
 func (h Handler) saveGroup(c *fiber.Ctx) error {
@@ -292,6 +354,10 @@ func (h Handler) jobs(c *fiber.Ctx) error {
 		rows = filtered
 	}
 	rows = filterJobs(rows, parseJobListFilter(c))
+	if c.Path() == "/jobinfo/pageList" {
+		total := len(rows)
+		return c.JSON(dataTablesPage(rows, parsePageBounds(c, total), total))
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
 }
 
@@ -325,9 +391,6 @@ func parseJobListFilter(c *fiber.Ctx) jobListFilter {
 }
 
 func filterJobs(rows []model.JobInfo, filter jobListFilter) []model.JobInfo {
-	matchesText := func(value string, needle string) bool {
-		return needle == "" || strings.Contains(strings.ToLower(value), strings.ToLower(needle))
-	}
 	filtered := rows[:0]
 	for _, row := range rows {
 		if filter.JobGroup > 0 && row.JobGroup != filter.JobGroup {
@@ -336,9 +399,9 @@ func filterJobs(rows []model.JobInfo, filter jobListFilter) []model.JobInfo {
 		if filter.TriggerStatus != nil && row.TriggerStatus != *filter.TriggerStatus {
 			continue
 		}
-		if !matchesText(row.JobDesc, filter.JobDesc) ||
-			!matchesText(row.ExecutorHandler, filter.ExecutorHandler) ||
-			!matchesText(row.Author, filter.Author) {
+		if !containsFold(row.JobDesc, filter.JobDesc) ||
+			!containsFold(row.ExecutorHandler, filter.ExecutorHandler) ||
+			!containsFold(row.Author, filter.Author) {
 			continue
 		}
 		filtered = append(filtered, row)
@@ -591,11 +654,7 @@ func (h Handler) logs(c *fiber.Ctx) error {
 	rows = filterLogs(rows, parseLogListFilter(c))
 	if c.Path() == "/joblog/pageList" {
 		total := len(rows)
-		return c.JSON(fiber.Map{
-			"recordsTotal":    total,
-			"recordsFiltered": total,
-			"data":            paginateLogs(rows, parsePageBounds(c, total)),
-		})
+		return c.JSON(dataTablesPage(rows, parsePageBounds(c, total), total))
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
 }
@@ -663,15 +722,36 @@ func parsePageBounds(c *fiber.Ctx, total int) pageBounds {
 	return pageBounds{Start: start, Length: length}
 }
 
-func paginateLogs(rows []model.JobLog, bounds pageBounds) []model.JobLog {
+func dataTablesPage[T any](rows []T, bounds pageBounds, total int) fiber.Map {
+	return fiber.Map{
+		"recordsTotal":    total,
+		"recordsFiltered": total,
+		"data":            paginateRows(rows, bounds),
+	}
+}
+
+func paginateRows[T any](rows []T, bounds pageBounds) []T {
 	if bounds.Start >= len(rows) {
-		return []model.JobLog{}
+		return []T{}
 	}
 	end := len(rows)
 	if bounds.Length >= 0 && bounds.Start+bounds.Length < end {
 		end = bounds.Start + bounds.Length
 	}
 	return rows[bounds.Start:end]
+}
+
+func requestString(c *fiber.Ctx, names ...string) string {
+	for _, name := range names {
+		if value := strings.TrimSpace(firstRequestValue(c, name)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func containsFold(value string, needle string) bool {
+	return needle == "" || strings.Contains(strings.ToLower(value), strings.ToLower(needle))
 }
 
 func parseLogFilterTime(value string) (*time.Time, *time.Time) {

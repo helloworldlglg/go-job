@@ -272,6 +272,29 @@ func TestJobListFilters(t *testing.T) {
 	assertListCount(t, app, token, "/api/jobs?author=alice", 1)
 	assertListCount(t, app, token, "/jobinfo/pageList?jobGroup=2&triggerStatus=0&jobDesc=billing&executorHandler=cleanup&author=bob", 1)
 	assertListCount(t, app, token, "/jobinfo/pageList?jobGroup=1&triggerStatus=0", 0)
+	assertLegacyPage(t, app, token, "/jobinfo/pageList?start=0&length=1", 2, 1)
+	assertLegacyPage(t, app, token, "/jobinfo/pageList?jobGroup=2&start=0&length=10", 1, 1)
+}
+
+func TestLegacyPageListEnvelopes(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"legacy-page-a","title":"Legacy Page A","addressType":0}`)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"legacy-page-b","title":"Legacy Page B","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"legacy page job a","author":"alice","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"legacyPageA"}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":2,"jobDesc":"legacy page job b","author":"bob","scheduleType":"CRON","scheduleConf":"0/10 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"legacyPageB"}`)
+	postJSON(t, app, token, "/api/users", `{"username":"legacy-operator","password":"operator123","role":0,"permission":"1"}`)
+	postJSON(t, app, token, "/api/users", `{"username":"legacy-auditor","password":"auditor123","role":0,"permission":"2"}`)
+
+	assertLegacyPage(t, app, token, "/jobgroup/pageList?start=0&length=1", 2, 1)
+	assertLegacyPage(t, app, token, "/jobgroup/pageList?appname=page-b&title=Legacy%20Page%20B&start=0&length=10", 1, 1)
+	assertLegacyPage(t, app, token, "/jobinfo/pageList?start=1&length=1", 2, 1)
+	assertLegacyPage(t, app, token, "/jobinfo/pageList?jobGroup=2&executorHandler=PageB&start=0&length=10", 1, 1)
+	assertLegacyPage(t, app, token, "/user/pageList?start=0&length=1", 3, 1)
+	assertLegacyPage(t, app, token, "/user/pageList?username=auditor&role=0&start=0&length=10", 1, 1)
 }
 
 func TestLogListFilters(t *testing.T) {
@@ -311,9 +334,9 @@ func TestLogListFilters(t *testing.T) {
 	assertListCount(t, app, token, "/api/logs?executorHandler=success", 1)
 	assertListCount(t, app, token, "/joblog/pageList?jobGroup=2&jobId=2&logStatus=2&executorHandler=failed", 1)
 	assertListCount(t, app, token, "/joblog/pageList?jobGroup=1&logStatus=2", 0)
-	assertLegacyLogPage(t, app, token, "/joblog/pageList?start=0&length=1", 2, 1)
-	assertLegacyLogPage(t, app, token, "/joblog/pageList?start=1&length=1", 2, 1)
-	assertLegacyLogPage(t, app, token, "/joblog/pageList?jobGroup=2&start=0&length=10", 1, 1)
+	assertLegacyPage(t, app, token, "/joblog/pageList?start=0&length=1", 2, 1)
+	assertLegacyPage(t, app, token, "/joblog/pageList?start=1&length=1", 2, 1)
+	assertLegacyPage(t, app, token, "/joblog/pageList?jobGroup=2&start=0&length=10", 1, 1)
 
 	allLogsRange := fmt.Sprintf("%s - %s",
 		time.Now().Add(-time.Hour).Format("2006-01-02 15:04:05"),
@@ -1403,7 +1426,7 @@ func assertListCount(t *testing.T, app interface {
 	}
 }
 
-func assertLegacyLogPage(t *testing.T, app interface {
+func assertLegacyPage(t *testing.T, app interface {
 	Test(*http.Request, ...int) (*http.Response, error)
 }, token string, path string, wantTotal int, wantData int) {
 	t.Helper()
