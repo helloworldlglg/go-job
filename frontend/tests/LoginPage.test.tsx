@@ -3127,6 +3127,48 @@ describe('JobGroupsPage', () => {
     expect(within(dialog).getByTestId('group-editor-address-list')).toHaveValue('http://10.0.0.1:9999,http://10.0.0.2:9999');
   });
 
+  it('submits an edited executor and shows a success message', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 24,
+            appName: 'edited-app',
+            title: 'Edited Executor',
+            addressType: 1,
+            registryList: '',
+            addressList: 'http://10.0.0.1:9999'
+          }
+        ]
+      }
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /edited-app Edited Executor/ });
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '新增 / 编辑执行器' });
+    fireEvent.change(within(dialog).getByTestId('group-editor-title'), { target: { value: 'Edited Executor v2' } });
+    fireEvent.change(within(dialog).getByTestId('group-editor-address-list'), { target: { value: 'http://10.0.0.2:9999' } });
+    fireEvent.click(screen.getByTestId('group-editor-submit'));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/job-groups', {
+      id: 24,
+      appName: 'edited-app',
+      title: 'Edited Executor v2',
+      addressType: 1,
+      addressList: 'http://10.0.0.2:9999'
+    }));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已保存'));
+  });
+
   it('backfills auto registration mode without stale manual addresses when editing an automatic executor', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: {
