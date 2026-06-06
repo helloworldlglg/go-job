@@ -7,6 +7,7 @@ import { AppLayout } from '../src/layouts/AppLayout';
 import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
+import { DashboardPage } from '../src/pages/DashboardPage';
 import { api } from '../src/api/client';
 import { getRollingLog, listGroups, listJobs, listLogs, listUsers, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
@@ -40,6 +41,51 @@ describe('ReportsPage', () => {
     expect(screen.getAllByText('运行中').length).toBeGreaterThan(0);
     expect(screen.getAllByText('成功').length).toBeGreaterThan(0);
     expect(screen.getAllByText('失败').length).toBeGreaterThan(0);
+  });
+});
+
+describe('DashboardPage', () => {
+  it('renders failed recent logs as failed instead of running', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/reports') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 21,
+              jobId: 8,
+              jobGroup: 2,
+              executorAddress: 'http://executor',
+              executorHandler: 'failedHandler',
+              triggerCode: 200,
+              triggerMsg: 'triggered',
+              handleCode: 500,
+              handleMsg: 'boom',
+              triggerTime: '2026-06-06 12:00:00'
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DashboardPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /8 failedHandler 失败 2026-06-06 12:00:00/ });
+    expect(row).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /8 failedHandler 运行中 2026-06-06 12:00:00/ })).not.toBeInTheDocument();
   });
 });
 

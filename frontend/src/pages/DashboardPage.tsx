@@ -2,6 +2,19 @@ import { Card, Col, Row, Statistic, Table, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { listGroups, listJobs, listLogs, listReports } from '../api/admin';
 
+function renderRecentLogStatus(triggerCode: number, handleCode: number) {
+  if (triggerCode !== 200) {
+    return <Tag>待触发</Tag>;
+  }
+  if (handleCode === 200) {
+    return <Tag color="green">成功</Tag>;
+  }
+  if (handleCode > 0) {
+    return <Tag color="red">失败</Tag>;
+  }
+  return <Tag color="processing">运行中</Tag>;
+}
+
 export function DashboardPage() {
   const { data: jobsData } = useQuery({ queryKey: ['jobs'], queryFn: () => listJobs() });
   const { data: groupsData } = useQuery({ queryKey: ['groups'], queryFn: () => listGroups() });
@@ -30,11 +43,7 @@ export function DashboardPage() {
           { title: '执行器', dataIndex: 'executorHandler' },
           {
             title: '状态',
-            render: (_, record) => record.handleCode === 200
-              ? <Tag color="green">成功</Tag>
-              : record.handleCode > 0
-                ? <Tag color="red">失败</Tag>
-                : <Tag>运行中</Tag>
+            render: (_, record) => renderRecentLogStatus(record.triggerCode, record.handleCode)
           },
           { title: '触发时间', dataIndex: 'triggerTime' }
         ]} />

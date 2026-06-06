@@ -492,6 +492,45 @@ test('admin can view live dashboard summaries and recent logs', async ({ page })
   await expect(page.getByRole('row', { name: /1 runningHandler 成功 2026-06-06 12:00:00/ })).toBeVisible();
 });
 
+test('dashboard recent logs show failed status for failed executions', async ({ page }) => {
+  await page.route('**/api/jobs', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/api/job-groups', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/api/reports', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [{ id: 1, triggerDay: '2026-06-06', runningCount: 0, sucCount: 0, failCount: 1 }] } });
+  });
+  await page.route('**/api/logs', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [{
+          id: 32,
+          jobGroup: 1,
+          jobId: 8,
+          executorAddress: 'http://127.0.0.1:9999',
+          executorHandler: 'failedHandler',
+          triggerCode: 200,
+          triggerMsg: '',
+          handleCode: 500,
+          handleMsg: 'failed',
+          triggerTime: '2026-06-06 12:30:00'
+        }]
+      }
+    });
+  });
+
+  await loginAsAdmin(page);
+
+  const row = page.getByRole('row', { name: /8 failedHandler 失败 2026-06-06 12:30:00/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByText('失败')).toBeVisible();
+  await expect(row.getByText('运行中')).toHaveCount(0);
+});
+
 test('admin can edit and delete an executor through UI', async ({ page }) => {
   await loginAsAdmin(page);
 
