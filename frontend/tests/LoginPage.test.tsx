@@ -649,6 +649,70 @@ describe('LogsPage', () => {
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('日志文件不存在'));
   });
 
+  it('clears stale rolling log content after closing and reopening another log', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: { fromLineNum?: number } }) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [
+              {
+                id: 21,
+                jobGroup: 1,
+                jobId: 21,
+                executorAddress: 'http://executor-a',
+                executorHandler: 'firstHandler',
+                triggerCode: 200,
+                triggerMsg: '',
+                handleCode: 0,
+                handleMsg: ''
+              },
+              {
+                id: 22,
+                jobGroup: 1,
+                jobId: 22,
+                executorAddress: 'http://executor-b',
+                executorHandler: 'secondHandler',
+                triggerCode: 200,
+                triggerMsg: '',
+                handleCode: 0,
+                handleMsg: ''
+              }
+            ]
+          }
+        };
+      }
+      if (url === '/api/logs/21/rolling' && config?.params?.fromLineNum === 1) {
+        return { data: { data: { fromLineNum: 1, toLineNum: 2, content: 'first log lines', end: true } } };
+      }
+      if (url === '/api/logs/22/rolling' && config?.params?.fromLineNum === 1) {
+        return { data: { data: { fromLineNum: 1, toLineNum: 1, content: 'second log line', end: true } } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const firstRow = await screen.findByRole('row', { name: /21 21 http:\/\/executor-a firstHandler 成功 运行中/ });
+    fireEvent.click(within(firstRow).getByRole('button', { name: '查看日志' }));
+    const firstDrawer = await screen.findByRole('dialog', { name: 'Rolling Log #21' });
+    expect(within(firstDrawer).getByText('first log lines')).toBeInTheDocument();
+    expect(within(firstDrawer).getByText('1-2')).toBeInTheDocument();
+
+    fireEvent.click(within(firstDrawer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rolling Log #21' })).not.toBeInTheDocument());
+
+    const secondRow = await screen.findByRole('row', { name: /22 22 http:\/\/executor-b secondHandler 成功 运行中/ });
+    fireEvent.click(within(secondRow).getByRole('button', { name: '查看日志' }));
+    const secondDrawer = await screen.findByRole('dialog', { name: 'Rolling Log #22' });
+    expect(within(secondDrawer).getByText('second log line')).toBeInTheDocument();
+    expect(within(secondDrawer).getByText('1-1')).toBeInTheDocument();
+    expect(within(secondDrawer).queryByText('first log lines')).not.toBeInTheDocument();
+  });
+
   it('kills a running log from the log page', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
