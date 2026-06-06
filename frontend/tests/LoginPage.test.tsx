@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
 import { AppLayout } from '../src/layouts/AppLayout';
+import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { api } from '../src/api/client';
@@ -87,6 +88,67 @@ describe('LogsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
     await waitFor(() => expect(screen.getByText(/first line\s+second line/)).toBeInTheDocument());
     expect(getSpy).toHaveBeenCalledWith('/api/logs/7/rolling', { params: { fromLineNum: 2 } });
+  });
+});
+
+describe('JobsPage', () => {
+  it('opens GLUE editor, backfills history, and saves a new version', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 1,
+              jobGroup: 1,
+              jobDesc: 'script job',
+              author: 'tester',
+              scheduleType: 'CRON',
+              scheduleConf: '0/5 * * * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'demoHandler',
+              glueType: 'GLUE_SHELL',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      if (url === '/api/jobs/1/glue') {
+        return { data: { data: { id: 2, jobId: 1, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' } } };
+      }
+      if (url === '/api/jobs/1/glue/history') {
+        return {
+          data: {
+            data: [
+              { id: 2, jobId: 1, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest', updateTime: '2026-06-06T10:00:00Z' },
+              { id: 1, jobId: 1, glueType: 'GLUE_SHELL', glueSource: 'echo old', glueRemark: 'old', updateTime: '2026-06-06T09:00:00Z' }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /GLUE/ }));
+    expect(await screen.findByDisplayValue('echo latest')).toBeInTheDocument();
+    const backfillButtons = await screen.findAllByRole('button', { name: '回填' });
+    fireEvent.click(backfillButtons[1]);
+    expect(screen.getByDisplayValue('echo old')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('备注'), { target: { value: 'rollback save' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存版本' }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/1/glue', {
+      glueType: 'GLUE_SHELL',
+      glueSource: 'echo old',
+      glueRemark: 'rollback save'
+    }));
+    expect(getSpy).toHaveBeenCalledWith('/api/jobs/1/glue/history');
   });
 });
 

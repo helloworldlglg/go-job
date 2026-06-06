@@ -136,6 +136,11 @@ export async function getJobGlue(id: number): Promise<JobGlue> {
   return data.data;
 }
 
+export async function listJobGlueHistory(id: number): Promise<JobGlue[]> {
+  const { data } = await api.get(`/api/jobs/${id}/glue/history`);
+  return data.data;
+}
+
 export async function saveJobGlue(id: number, glue: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) {
   await api.post(`/api/jobs/${id}/glue`, glue);
 }

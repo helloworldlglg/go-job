@@ -16,6 +16,7 @@
 | 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段；缺省时补齐 `CRON`、`DO_NOTHING`、`FIRST`、`SERIAL_EXECUTION`、`BEAN` | In Progress |
 | 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
 | 保存 GLUE 源码 | POST | `/api/jobs/{id}/glue` | `glueType`, `glueSource`, `glueRemark`；按任务保留历史版本 | In Progress |
+| GLUE 历史版本 | GET | `/api/jobs/{id}/glue/history` | 最近 20 个 `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
 | 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
@@ -49,7 +50,7 @@
 - 执行器注册：`/api/executor/registry` 会写入 `xxl_job_registry`，执行器列表按 `GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS` 返回在线地址，默认 90 秒；scheduler tick 会按同一 TTL 清理过期注册项。
 - 执行器回调：`/api/executor/callback` 接收 XXL-JOB 执行器回调数组，按 `logId` 更新日志 `handleCode` / `handleMsg`，空数组和无效 `logId` 返回 400，缺少执行器 token 返回 401。
 - 手动触发和初版周期触发：Go 版会选择执行器地址，写入 `xxl_job_log`，调用执行器 `/run`，并将返回码和消息写回 handle 结果；`/run` 请求会传递 `executorBlockStrategy`、`executorTimeout`、`glueType` 等任务配置；`executorFailRetryCount` 会驱动失败重试，父任务最终成功后会按 `childJobId` 创建并触发子任务日志；执行器地址支持手动地址列表和在线注册地址列表，路由策略已覆盖 `FIRST`、`LAST`、`ROUND`、`RANDOM`、`CONSISTENT_HASH`、`FAILOVER`、`BUSYOVER` 和 `SHARDING_BROADCAST`，其中 `FAILOVER` 会调用 `/beat` 选择健康节点，`BUSYOVER` 会调用 `/idleBeat` 选择空闲节点，广播会生成多条日志并传递 `broadcastIndex` / `broadcastTotal`；示例执行器已按 `SERIAL_EXECUTION`、`DISCARD_LATER`、`COVER_EARLY` 处理同一 Job 的并发 `/run`，并让 `/idleBeat` 反映运行中状态；当前 scheduler 覆盖 `FIX_RATE`、`FIX_DELAY` 秒级间隔，以及 6/7 字段 CRON 中的 `*`、`?`、列表、范围、步长、月/星期英文别名、日字段月末 `L`、最近工作日 `W`、第 N 个星期几 `#`、月末工作日 `LW` 和星期字段最后一个星期几 `xL`；Quartz 特殊符号 `C`、生产级执行线程治理和更完整告警通知仍待补齐。
-- GLUE 源码：`/api/jobs/{id}/glue` 会保存 `xxl_job_log_glue` 历史版本并读取最新版本；触发任务时会把最新 `glueSource` 和 `glueUpdatetime` 下发给执行器。完整 GLUE IDE、版本回溯 UI、脚本实际执行器和上游 golden 行为对照仍待补。
+- GLUE 源码：`/api/jobs/{id}/glue` 会保存 `xxl_job_log_glue` 历史版本并读取最新版本，`/api/jobs/{id}/glue/history` 返回最近版本；触发任务时会把最新 `glueSource` 和 `glueUpdatetime` 下发给执行器。前端任务页已提供 GLUE 源码保存和历史回填入口；完整脚本实际执行器和上游 golden 行为对照仍待补。
 - Rolling Log：如果日志存在 `executor_address`，优先调用执行器 `/log` 拉取远程日志并传递 `logDateTim`、`logId`、`fromLineNum`；示例执行器会按 `fromLineNum` 返回稳定行号窗口和 `end`，执行器不可用时回退本地 trigger/handle 日志。
 - 运行报表：创建触发日志时增加当日 `running_count`，执行器返回或 callback 更新 `handleCode` 后会把该日志从 running 移入成功或失败计数，重复回调会按旧状态修正统计。
 - 告警通知：任务配置了 `alarmEmail` 且服务端配置 `GO_JOB_ALERT_WEBHOOK_URL` 时，手动或调度触发失败会向 webhook 投递 JSON 告警；完整 SMTP、告警模板、重试投递和上游邮件行为对照仍待补。

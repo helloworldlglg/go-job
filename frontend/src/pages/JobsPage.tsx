@@ -1,8 +1,8 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { CodeOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobInfo, deleteJob, listJobs, saveJob, startJob, stopJob, triggerJob } from '../api/admin';
+import { JobGlue, JobInfo, deleteJob, getJobGlue, listJobGlueHistory, listJobs, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -24,10 +24,22 @@ const jobDefaults: Partial<JobInfo> = {
 
 export function JobsPage() {
   const [open, setOpen] = useState(false);
+  const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
   const [form] = Form.useForm<JobInfo>();
+  const [glueForm] = Form.useForm<Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>>();
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['jobs'], queryFn: listJobs });
+  const glueJobID = glueJob?.id ?? 0;
+  const { data: glue } = useQuery({ queryKey: ['jobGlue', glueJobID], queryFn: () => getJobGlue(glueJobID), enabled: glueJobID > 0 });
+  const { data: glueHistory = [] } = useQuery({ queryKey: ['jobGlueHistory', glueJobID], queryFn: () => listJobGlueHistory(glueJobID), enabled: glueJobID > 0 });
   const mutation = useMutation({ mutationFn: saveJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
+  const glueMutation = useMutation({
+    mutationFn: (values: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) => saveJobGlue(glueJobID, values),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['jobGlue', glueJobID] });
+      queryClient.invalidateQueries({ queryKey: ['jobGlueHistory', glueJobID] });
+    }
+  });
   const deleteMutation = useMutation({ mutationFn: deleteJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
   const startMutation = useMutation({ mutationFn: startJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
   const stopMutation = useMutation({ mutationFn: stopJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
@@ -36,6 +48,20 @@ export function JobsPage() {
     form.setFieldsValue({ ...jobDefaults, ...job });
     setOpen(true);
   };
+  const openGlueEditor = (job: JobInfo) => {
+    setGlueJob(job);
+    glueForm.setFieldsValue({ glueType: job.glueType ?? 'BEAN', glueSource: '', glueRemark: 'manual save' });
+  };
+  useEffect(() => {
+    if (!glue) {
+      return;
+    }
+    glueForm.setFieldsValue({
+      glueType: glue.glueType,
+      glueSource: glue.glueSource,
+      glueRemark: glue.glueRemark || 'manual save'
+    });
+  }, [glue, glueForm]);
   return (
     <>
       <div className="page-title">
@@ -65,6 +91,7 @@ export function JobsPage() {
                 </Popconfirm>
               )}
               <Button type="link" onClick={() => record.id && triggerMutation.mutate(record.id, { onSuccess: () => message.success('已触发') })}>触发</Button>
+              <Button type="link" icon={<CodeOutlined />} onClick={() => openGlueEditor(record)}>GLUE</Button>
               <Popconfirm title="删除任务" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
                 <Button type="link" danger>删除</Button>
               </Popconfirm>
@@ -95,6 +122,54 @@ export function JobsPage() {
             </>
           ) }]} />
         </Form>
+      </Modal>
+      <Modal
+        title={glueJob ? `GLUE 源码 - ${glueJob.jobDesc}` : 'GLUE 源码'}
+        open={Boolean(glueJob)}
+        width={860}
+        onCancel={() => setGlueJob(null)}
+        onOk={() => glueForm.submit()}
+        okText="保存版本"
+        confirmLoading={glueMutation.isPending}
+      >
+        <Form
+          form={glueForm}
+          layout="vertical"
+          onFinish={(values) => glueMutation.mutate(values, { onSuccess: () => message.success('GLUE 源码已保存') })}
+        >
+          <Form.Item name="glueType" label="运行模式">
+            <Select options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]} />
+          </Form.Item>
+          <Form.Item name="glueSource" label="源码">
+            <Input.TextArea rows={12} placeholder="输入脚本源码，保存后会作为新的 GLUE 版本下发给执行器" />
+          </Form.Item>
+          <Form.Item name="glueRemark" label="备注" rules={[{ required: true }]}>
+            <Input maxLength={128} />
+          </Form.Item>
+        </Form>
+        <Typography.Title level={5}>版本历史</Typography.Title>
+        <Table
+          size="small"
+          rowKey="id"
+          dataSource={glueHistory}
+          pagination={false}
+          columns={[
+            { title: '保存时间', dataIndex: 'updateTime' },
+            { title: '运行模式', dataIndex: 'glueType' },
+            { title: '备注', dataIndex: 'glueRemark' },
+            {
+              title: '操作',
+              render: (_, record) => (
+                <Button
+                  type="link"
+                  onClick={() => glueForm.setFieldsValue({ glueType: record.glueType, glueSource: record.glueSource, glueRemark: record.glueRemark })}
+                >
+                  回填
+                </Button>
+              )
+            }
+          ]}
+        />
       </Modal>
     </>
   );

@@ -91,6 +91,16 @@ paths:
                 glueRemark: { type: string }
       responses:
         "200": { description: GLUE source saved as a new version }
+  /api/jobs/{id}/glue/history:
+    get:
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200": { description: recent GLUE source versions for the job }
   /api/logs/{id}/rolling:
     get:
       security: [{ bearerAuth: [] }]

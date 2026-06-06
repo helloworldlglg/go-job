@@ -204,6 +204,13 @@ func (r *Repository) LatestGlue(jobID int64) (*model.JobGlue, error) {
 	return &row, nil
 }
 
+func (r *Repository) ListGlue(jobID int64) ([]model.JobGlue, error) {
+	var rows []model.JobGlue
+	err := r.db.Select(&rows, `SELECT id, job_id, glue_type, COALESCE(glue_source, '') AS glue_source, glue_remark, add_time, update_time
+		FROM xxl_job_log_glue WHERE job_id = ? ORDER BY update_time DESC, id DESC LIMIT 20`, jobID)
+	return rows, err
+}
+
 func (r *Repository) DeleteJob(id int64) error {
 	_, err := r.db.Exec(`DELETE FROM xxl_job_info WHERE id = ?`, id)
 	return err

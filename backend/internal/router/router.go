@@ -48,6 +48,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Post("/jobs", h.saveJob)
 	api.Delete("/jobs/:id", h.deleteJob)
 	api.Get("/jobs/:id/glue", h.getGlue)
+	api.Get("/jobs/:id/glue/history", h.listGlue)
 	api.Post("/jobs/:id/glue", h.saveGlue)
 	api.Post("/jobs/:id/start", h.startJob)
 	api.Post("/jobs/:id/stop", h.stopJob)
@@ -274,6 +275,20 @@ func (h Handler) getGlue(c *fiber.Ctx) error {
 		glue = &model.JobGlue{JobID: id, GlueType: job.GlueType, GlueRemark: "init"}
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": glue})
+}
+
+func (h Handler) listGlue(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if ok, err := h.canAccessJob(c, id); err != nil {
+		return err
+	} else if !ok {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
+	}
+	rows, err := h.repo.ListGlue(id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": rows})
 }
 
 func (h Handler) saveGlue(c *fiber.Ctx) error {

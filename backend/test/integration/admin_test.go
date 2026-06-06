@@ -281,6 +281,7 @@ func TestGlueSourceIsSavedAndSentToExecutor(t *testing.T) {
 	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"glue-executor","title":"Glue Executor","addressType":1,"addressList":%q}`, executor.URL))
 	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"glue job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"glueHandler","glueType":"GLUE_SHELL"}`)
 	postJSON(t, app, token, "/api/jobs/1/glue", `{"glueType":"GLUE_SHELL","glueSource":"echo hello glue","glueRemark":"initial script"}`)
+	postJSON(t, app, token, "/api/jobs/1/glue", `{"glueType":"GLUE_SHELL","glueSource":"echo hello glue v2","glueRemark":"second script"}`)
 
 	req, _ := http.NewRequest(http.MethodGet, "/api/jobs/1/glue", nil)
 	setAuthHeaders(req, token)
@@ -299,12 +300,30 @@ func TestGlueSourceIsSavedAndSentToExecutor(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&glueBody); err != nil {
 		t.Fatal(err)
 	}
-	if glueBody.Data.JobID != 1 || glueBody.Data.GlueType != "GLUE_SHELL" || glueBody.Data.GlueSource != "echo hello glue" || glueBody.Data.GlueRemark != "initial script" {
+	if glueBody.Data.JobID != 1 || glueBody.Data.GlueType != "GLUE_SHELL" || glueBody.Data.GlueSource != "echo hello glue v2" || glueBody.Data.GlueRemark != "second script" {
 		t.Fatalf("unexpected glue response: %+v", glueBody.Data)
+	}
+	req, _ = http.NewRequest(http.MethodGet, "/api/jobs/1/glue/history", nil)
+	setAuthHeaders(req, token)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var historyBody struct {
+		Data []struct {
+			GlueSource string `json:"glueSource"`
+			GlueRemark string `json:"glueRemark"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&historyBody); err != nil {
+		t.Fatal(err)
+	}
+	if len(historyBody.Data) != 2 || historyBody.Data[0].GlueSource != "echo hello glue v2" || historyBody.Data[1].GlueSource != "echo hello glue" {
+		t.Fatalf("unexpected glue history: %+v", historyBody.Data)
 	}
 
 	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
-	if received.GlueType != "GLUE_SHELL" || received.GlueSource != "echo hello glue" || received.GlueUpdatetime <= 0 {
+	if received.GlueType != "GLUE_SHELL" || received.GlueSource != "echo hello glue v2" || received.GlueUpdatetime <= 0 {
 		t.Fatalf("unexpected glue trigger param: %+v", received)
 	}
 }
