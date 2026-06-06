@@ -1928,6 +1928,34 @@ describe('JobGroupsPage', () => {
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('AppName 已存在'));
   });
 
+  it('resets stale executor editor fields after canceling and reopening a new dialog', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增执行器/ }));
+    fireEvent.change(screen.getByTestId('group-editor-appname'), { target: { value: 'stale-app' } });
+    fireEvent.change(screen.getByTestId('group-editor-title'), { target: { value: 'Stale Title' } });
+    fireEvent.change(screen.getByTestId('group-editor-address-list'), { target: { value: 'http://10.0.0.1:9999' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /新增执行器/ }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('group-editor-appname')).toHaveValue('');
+      expect(screen.getByTestId('group-editor-title')).toHaveValue('');
+      expect(screen.getByTestId('group-editor-address-list')).toHaveValue('');
+    });
+  });
+
   it('submits trimmed appName and title filters from the executor list toolbar', async () => {
     const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       data: {

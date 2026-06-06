@@ -65,6 +65,10 @@ export function JobGroupsPage() {
     form.setFieldsValue(group ?? { appName: '', title: '', addressType: 0, addressList: '' });
     setOpen(true);
   };
+  const closeEditor = () => {
+    setOpen(false);
+    form.resetFields();
+  };
 
   return (
     <>
@@ -126,11 +130,11 @@ export function JobGroupsPage() {
       <Modal
         title="新增 / 编辑执行器"
         open={open}
-        onCancel={() => setOpen(false)}
+        onCancel={closeEditor}
         onOk={() => form.submit()}
         okButtonProps={{ 'data-testid': 'group-editor-submit' }}
       >
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: () => setOpen(false) })}>
+        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: closeEditor })}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="appName" label="AppName" rules={[{ required: true }]}><Input data-testid="group-editor-appname" /></Form.Item>
           <Form.Item name="title" label="执行器名称" rules={[{ required: true }]}><Input data-testid="group-editor-title" /></Form.Item>
