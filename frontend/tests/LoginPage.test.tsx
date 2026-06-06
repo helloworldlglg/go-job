@@ -1,12 +1,17 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
 import { AppLayout } from '../src/layouts/AppLayout';
 import { LogsPage } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
+import { api } from '../src/api/client';
 import { useAuthStore } from '../src/stores/auth';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('LoginPage', () => {
   it('renders login form', () => {
@@ -42,6 +47,46 @@ describe('LogsPage', () => {
       </QueryClientProvider>
     );
     expect(screen.getByText('调度日志')).toBeInTheDocument();
+  });
+
+  it('loads rolling log chunks by line cursor', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: { fromLineNum?: number } }) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 7,
+              jobId: 1,
+              executorAddress: 'http://executor',
+              executorHandler: 'demoHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      if (url === '/api/logs/7/rolling' && config?.params?.fromLineNum === 1) {
+        return { data: { data: { fromLineNum: 1, toLineNum: 1, content: 'first line', end: false } } };
+      }
+      if (url === '/api/logs/7/rolling' && config?.params?.fromLineNum === 2) {
+        return { data: { data: { fromLineNum: 2, toLineNum: 2, content: 'second line', end: true } } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: '查看日志' }));
+    expect(await screen.findByText('first line')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
+    await waitFor(() => expect(screen.getByText(/first line\s+second line/)).toBeInTheDocument());
+    expect(getSpy).toHaveBeenCalledWith('/api/logs/7/rolling', { params: { fromLineNum: 2 } });
   });
 });
 

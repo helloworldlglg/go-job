@@ -139,8 +139,8 @@ export async function listLogs(): Promise<JobLog[]> {
   return data.data;
 }
 
-export async function getRollingLog(id: number): Promise<RollingLog> {
-  const { data } = await api.get(`/api/logs/${id}/rolling`);
+export async function getRollingLog(id: number, fromLineNum = 1): Promise<RollingLog> {
+  const { data } = await api.get(`/api/logs/${id}/rolling`, { params: { fromLineNum } });
   return data.data;
 }
 
