@@ -67,3 +67,51 @@ body {
   padding: 16px;
   white-space: pre-wrap;
 }
+
+.report-chart {
+  display: grid;
+  gap: 10px;
+}
+
+.report-chart-row {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 96px repeat(3, minmax(80px, 1fr));
+}
+
+.report-chart-date {
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.report-chart-track {
+  background: #eef2f7;
+  border-radius: 4px;
+  height: 12px;
+  overflow: hidden;
+}
+
+.report-chart-bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+.report-chart-bar.running {
+  background: #1677ff;
+}
+
+.report-chart-bar.success {
+  background: #16a34a;
+}
+
+.report-chart-bar.fail {
+  background: #dc2626;
+}
+
+.report-chart-empty {
+  color: #6b7280;
+  padding: 20px 0;
+  text-align: center;
+}

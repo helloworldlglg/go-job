@@ -9,6 +9,7 @@ export function ReportsPage() {
     success: acc.success + item.sucCount,
     fail: acc.fail + item.failCount
   }), { running: 0, success: 0, fail: 0 });
+  const maxCount = Math.max(1, ...data.flatMap((item) => [item.runningCount, item.sucCount, item.failCount]));
   return (
     <>
       <Typography.Title level={3}>运行报表</Typography.Title>
@@ -17,7 +18,21 @@ export function ReportsPage() {
         <Col span={8}><Card><Statistic title="成功" value={totals.success} /></Card></Col>
         <Col span={8}><Card><Statistic title="失败" value={totals.fail} /></Card></Col>
       </Row>
-      <Card className="section-card">
+      <Card className="section-card" title="调度趋势">
+        <div className="report-chart" aria-label="调度趋势图">
+          {data.length === 0 ? (
+            <div className="report-chart-empty">暂无报表数据</div>
+          ) : data.map((item) => (
+            <div className="report-chart-row" key={item.id}>
+              <span className="report-chart-date">{String(item.triggerDay).slice(0, 10)}</span>
+              <span className="report-chart-track"><i className="report-chart-bar running" style={{ width: `${(item.runningCount / maxCount) * 100}%` }} /></span>
+              <span className="report-chart-track"><i className="report-chart-bar success" style={{ width: `${(item.sucCount / maxCount) * 100}%` }} /></span>
+              <span className="report-chart-track"><i className="report-chart-bar fail" style={{ width: `${(item.failCount / maxCount) * 100}%` }} /></span>
+            </div>
+          ))}
+        </div>
+      </Card>
+      <Card className="section-card" title="报表明细">
         <Table rowKey="id" dataSource={data} columns={[
           { title: '日期', dataIndex: 'triggerDay' },
           { title: '运行中', dataIndex: 'runningCount' },

@@ -23,6 +23,8 @@ describe('ReportsPage', () => {
       </QueryClientProvider>
     );
     expect(screen.getByText('运行报表')).toBeInTheDocument();
+    expect(screen.getByText('调度趋势')).toBeInTheDocument();
+    expect(screen.getByLabelText('调度趋势图')).toBeInTheDocument();
     expect(screen.getAllByText('运行中').length).toBeGreaterThan(0);
     expect(screen.getAllByText('成功').length).toBeGreaterThan(0);
     expect(screen.getAllByText('失败').length).toBeGreaterThan(0);
