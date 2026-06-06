@@ -2887,6 +2887,38 @@ describe('ProfilePage', () => {
 
     await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue('keep-me-123'));
   });
+
+  it('clears the retained password after a later successful password change', async () => {
+    const postSpy = vi.spyOn(api, 'post')
+      .mockRejectedValueOnce({
+        response: {
+          data: {
+            msg: '后端校验失败'
+          }
+        }
+      })
+      .mockResolvedValueOnce({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ProfilePage />
+      </QueryClientProvider>
+    );
+
+    const passwordInput = screen.getByLabelText('新密码');
+    fireEvent.change(passwordInput, { target: { value: 'keep-me-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue('keep-me-123'));
+
+    fireEvent.change(passwordInput, { target: { value: 'fixed-pass-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenLastCalledWith('/api/profile/password', { password: 'fixed-pass-123' }));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('密码已更新'));
+    await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue(''));
+  });
 });
 
 describe('AppLayout permissions', () => {
