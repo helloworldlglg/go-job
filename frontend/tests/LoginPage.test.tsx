@@ -63,6 +63,37 @@ describe('ReportsPage', () => {
     expect(screen.getAllByText('成功').length).toBeGreaterThan(0);
     expect(screen.getAllByText('失败').length).toBeGreaterThan(0);
   });
+
+  it('renders report totals and detail rows from legacy content envelope', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/reports') {
+        return {
+          data: {
+            code: 200,
+            content: [
+              { id: 1, triggerDay: '2026-06-05', runningCount: 2, sucCount: 5, failCount: 1 },
+              { id: 2, triggerDay: '2026-06-06', runningCount: 3, sucCount: 7, failCount: 2 }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ReportsPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('row', { name: /2026-06-06 3 7 2/ });
+    expect(screen.getAllByText('运行中')[0].closest('.ant-statistic')?.textContent).toContain('5');
+    expect(screen.getAllByText('成功')[0].closest('.ant-statistic')?.textContent).toContain('12');
+    expect(screen.getAllByText('失败')[0].closest('.ant-statistic')?.textContent).toContain('3');
+    expect(screen.getAllByText('2026-06-05').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('2026-06-06').length).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe('DashboardPage', () => {
