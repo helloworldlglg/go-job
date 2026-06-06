@@ -545,6 +545,41 @@ describe('JobsPage', () => {
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/9/stop'));
   });
 
+  it('triggers a job from the list', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 10,
+              jobGroup: 1,
+              jobDesc: 'adhoc import',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 3 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'adhocHandler',
+              triggerStatus: 1
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /adhoc import ops CRON 0 0 3 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 adhocHandler 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '触发' }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/10/trigger'));
+  });
+
   it('opens GLUE editor, backfills history, and saves a new version', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
