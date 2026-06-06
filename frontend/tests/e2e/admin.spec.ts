@@ -604,6 +604,19 @@ test('admin can change profile password through UI', async ({ page }) => {
   expect(payload).toMatchObject({ password: 'new-pass-123' });
 });
 
+test('admin sees password validation errors from profile UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/profile/password', async (route) => {
+    await route.fulfill({ status: 400, json: { code: 400, msg: '密码长度至少 8 位' } });
+  });
+
+  await page.getByRole('link', { name: '个人信息' }).click();
+  await expect(page.getByRole('heading', { name: '个人信息' })).toBeVisible();
+  await page.getByLabel('新密码').fill('new-pass-123');
+  await page.getByRole('button', { name: /保\s*存/ }).click();
+  await expect(page.getByText('密码长度至少 8 位')).toBeVisible();
+});
+
 test('admin can create a user through UI', async ({ page }) => {
   await loginAsAdmin(page);
   await page.route('**/api/job-groups', async (route) => {

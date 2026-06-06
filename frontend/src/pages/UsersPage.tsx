@@ -3,6 +3,7 @@ import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { User, UserListFilters, deleteUser, listGroups, listUsers, saveUser } from '../api/admin';
+import { getErrorMessage } from '../lib/api-error';
 
 type UserFormValues = Omit<User, 'permission'> & {
   permissionIds?: string[];
@@ -31,8 +32,16 @@ export function UsersPage() {
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['users', filters], queryFn: () => listUsers(filters) });
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'permission-options'], queryFn: () => listGroups() });
-  const mutation = useMutation({ mutationFn: saveUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
-  const deleteMutation = useMutation({ mutationFn: deleteUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
+  const mutation = useMutation({
+    mutationFn: saveUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onError: (error) => message.error(getErrorMessage(error, '保存用户失败'))
+  });
+  const deleteMutation = useMutation({
+    mutationFn: deleteUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onError: (error) => message.error(getErrorMessage(error, '删除用户失败'))
+  });
   const applyFilters = (values: UserListFilters) => {
     setFilters({
       username: values.username?.trim() || undefined,

@@ -1,6 +1,7 @@
 import { Button, Card, Form, Input, Typography, message } from 'antd';
 import { useMutation } from '@tanstack/react-query';
 import { changePassword } from '../api/admin';
+import { getErrorMessage } from '../lib/api-error';
 
 export function ProfilePage() {
   const [form] = Form.useForm<{ password: string }>();
@@ -9,6 +10,9 @@ export function ProfilePage() {
     onSuccess: () => {
       message.success('密码已更新');
       form.resetFields();
+    },
+    onError: (error) => {
+      message.error(getErrorMessage(error, '修改密码失败'));
     }
   });
   return (
