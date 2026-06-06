@@ -8,7 +8,7 @@ import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { api } from '../src/api/client';
-import { previewNextTriggerTimes } from '../src/api/admin';
+import { getRollingLog, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 
@@ -242,6 +242,25 @@ describe('admin api compatibility helpers', () => {
       '2026-06-06 10:00:00',
       '2026-06-06 10:05:00'
     ]);
+  });
+
+  it('reads rolling log from legacy root fields', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        fromLineNum: 1,
+        toLineNum: 2,
+        content: 'legacy remote log',
+        end: true
+      }
+    });
+
+    await expect(getRollingLog(7, 1)).resolves.toEqual({
+      fromLineNum: 1,
+      toLineNum: 2,
+      content: 'legacy remote log',
+      end: true
+    });
   });
 });
 
