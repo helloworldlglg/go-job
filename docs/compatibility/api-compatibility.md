@@ -14,6 +14,7 @@
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
 | 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `executorHandler` | In Progress |
 | 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段 | In Progress |
+| 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
 | 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`, 参数待扩展 | In Progress |

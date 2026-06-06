@@ -20,6 +20,7 @@ export interface JobInfo {
   executorRouteStrategy: string;
   executorHandler: string;
   executorParam?: string;
+  triggerStatus?: number;
 }
 
 export interface User {
@@ -66,6 +67,10 @@ export async function saveGroup(group: JobGroup) {
   await api.post('/api/job-groups', group);
 }
 
+export async function deleteGroup(id: number) {
+  await api.delete(`/api/job-groups/${id}`);
+}
+
 export async function listJobs(): Promise<JobInfo[]> {
   const { data } = await api.get('/api/jobs');
   return data.data;
@@ -73,6 +78,22 @@ export async function listJobs(): Promise<JobInfo[]> {
 
 export async function saveJob(job: JobInfo) {
   await api.post('/api/jobs', job);
+}
+
+export async function deleteJob(id: number) {
+  await api.delete(`/api/jobs/${id}`);
+}
+
+export async function startJob(id: number) {
+  await api.post(`/api/jobs/${id}/start`);
+}
+
+export async function stopJob(id: number) {
+  await api.post(`/api/jobs/${id}/stop`);
+}
+
+export async function triggerJob(id: number) {
+  await api.post(`/api/jobs/${id}/trigger`);
 }
 
 export async function listUsers(): Promise<User[]> {

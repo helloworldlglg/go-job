@@ -118,6 +118,26 @@ func (r *Repository) SaveJob(job model.JobInfo) error {
 	return err
 }
 
+func (r *Repository) DeleteJob(id int64) error {
+	_, err := r.db.Exec(`DELETE FROM xxl_job_info WHERE id = ?`, id)
+	return err
+}
+
+func (r *Repository) SetJobTriggerStatus(id int64, status int) error {
+	_, err := r.db.Exec(`UPDATE xxl_job_info SET trigger_status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, status, id)
+	return err
+}
+
+func (r *Repository) RecordManualTrigger(id int64) error {
+	var job model.JobInfo
+	if err := r.db.Get(&job, `SELECT * FROM xxl_job_info WHERE id = ?`, id); err != nil {
+		return err
+	}
+	_, err := r.db.Exec(`INSERT INTO xxl_job_log(job_group, job_id, executor_handler, executor_param, trigger_time, trigger_code, trigger_msg)
+		VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, 200, ?)`, job.JobGroup, job.ID, job.ExecutorHandler, job.ExecutorParam, "手动触发已创建")
+	return err
+}
+
 func (r *Repository) ListLogs() ([]model.JobLog, error) {
 	var rows []model.JobLog
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_log ORDER BY id DESC LIMIT 200`)

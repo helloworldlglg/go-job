@@ -35,6 +35,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Delete("/job-groups/:id", h.deleteGroup)
 	api.Get("/jobs", h.jobs)
 	api.Post("/jobs", h.saveJob)
+	api.Delete("/jobs/:id", h.deleteJob)
 	api.Post("/jobs/:id/start", h.startJob)
 	api.Post("/jobs/:id/stop", h.stopJob)
 	api.Post("/jobs/:id/trigger", h.triggerJob)
@@ -175,15 +176,35 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"code": 200, "data": true})
 }
 
+func (h Handler) deleteJob(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err := h.repo.DeleteJob(id); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
 func (h Handler) startJob(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err := h.repo.SetJobTriggerStatus(id, 1); err != nil {
+		return err
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "started"}})
 }
 
 func (h Handler) stopJob(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err := h.repo.SetJobTriggerStatus(id, 0); err != nil {
+		return err
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "stopped"}})
 }
 
 func (h Handler) triggerJob(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err := h.repo.RecordManualTrigger(id); err != nil {
+		return err
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "triggered"}})
 }
 
