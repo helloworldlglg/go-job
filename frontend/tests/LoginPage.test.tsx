@@ -2375,6 +2375,48 @@ describe('UsersPage', () => {
     expect(within(createDialog).queryByText('执行器 A (#2)')).not.toBeInTheDocument();
   });
 
+  it('backfills role and executor permission selections when editing an existing user', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return {
+          data: {
+            data: [
+              { id: 8, username: 'ops-admin', role: 1, permission: '2,5' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: [
+              { id: 2, appName: 'executor-a', title: '执行器 A' },
+              { id: 5, appName: 'executor-b', title: '执行器 B' }
+            ]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /ops-admin/ });
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '编辑用户' });
+    expect(within(dialog).getByDisplayValue('ops-admin')).toBeDisabled();
+    expect(within(dialog).getByText('管理员')).toBeInTheDocument();
+    expect(within(dialog).getByText('执行器 A (#2)')).toBeInTheDocument();
+    expect(within(dialog).getByText('执行器 B (#5)')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('重置密码')).toHaveValue('');
+  });
+
   it('submits trimmed username and role filters from the user list toolbar', async () => {
     const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
