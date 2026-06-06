@@ -192,6 +192,33 @@ describe('ReportsPage', () => {
     expect((bars[1] as HTMLElement).style.width).toBe('100%');
     expect((bars[2] as HTMLElement).style.width).toBe('50%');
   });
+
+  it('keeps zero-value trend bars mounted with explicit zero widths', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          { id: 1, triggerDay: '2026-06-05', runningCount: 0, sucCount: 4, failCount: 0 }
+        ]
+      }
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ReportsPage />
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole('row', { name: /2026-06-05 0 4 0/ });
+    const chart = screen.getByLabelText('调度趋势图');
+    const chartRow = chart.querySelector('.report-chart-row');
+    expect(chartRow).not.toBeNull();
+    const bars = chartRow!.querySelectorAll('.report-chart-bar');
+    expect(bars).toHaveLength(3);
+    expect((bars[0] as HTMLElement).style.width).toBe('0%');
+    expect((bars[1] as HTMLElement).style.width).toBe('100%');
+    expect((bars[2] as HTMLElement).style.width).toBe('0%');
+  });
 });
 
 describe('DashboardPage', () => {
