@@ -3,6 +3,7 @@ import { Button, Card, Collapse, Form, Input, InputNumber, Modal, Popconfirm, Se
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobGlue, JobInfo, JobListFilters, deleteJob, getJobGlue, listJobGlueHistory, listJobs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
+import { getErrorMessage } from '../lib/api-error';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -35,24 +36,45 @@ export function JobsPage() {
   const glueJobID = glueJob?.id ?? 0;
   const { data: glue } = useQuery({ queryKey: ['jobGlue', glueJobID], queryFn: () => getJobGlue(glueJobID), enabled: glueJobID > 0 });
   const { data: glueHistory = [] } = useQuery({ queryKey: ['jobGlueHistory', glueJobID], queryFn: () => listJobGlueHistory(glueJobID), enabled: glueJobID > 0 });
-  const mutation = useMutation({ mutationFn: saveJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
+  const mutation = useMutation({
+    mutationFn: saveJob,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onError: (error) => message.error(getErrorMessage(error, '保存任务失败'))
+  });
   const glueMutation = useMutation({
     mutationFn: (values: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) => saveJobGlue(glueJobID, values),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['jobGlue', glueJobID] });
       queryClient.invalidateQueries({ queryKey: ['jobGlueHistory', glueJobID] });
-    }
+    },
+    onError: (error) => message.error(getErrorMessage(error, '保存 GLUE 源码失败'))
   });
-  const deleteMutation = useMutation({ mutationFn: deleteJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
-  const startMutation = useMutation({ mutationFn: startJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
-  const stopMutation = useMutation({ mutationFn: stopJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
-  const triggerMutation = useMutation({ mutationFn: triggerJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['logs'] }) });
+  const deleteMutation = useMutation({
+    mutationFn: deleteJob,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onError: (error) => message.error(getErrorMessage(error, '删除任务失败'))
+  });
+  const startMutation = useMutation({
+    mutationFn: startJob,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onError: (error) => message.error(getErrorMessage(error, '启动任务失败'))
+  });
+  const stopMutation = useMutation({
+    mutationFn: stopJob,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onError: (error) => message.error(getErrorMessage(error, '停止任务失败'))
+  });
+  const triggerMutation = useMutation({
+    mutationFn: triggerJob,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['logs'] }),
+    onError: (error) => message.error(getErrorMessage(error, '触发任务失败'))
+  });
   const previewMutation = useMutation({
     mutationFn: ({ scheduleType, scheduleConf }: { scheduleType: string; scheduleConf: string }) => previewNextTriggerTimes(scheduleType, scheduleConf),
     onSuccess: (times) => setNextTriggerTimes(times),
-    onError: (error: { response?: { data?: { msg?: string } } }) => {
+    onError: (error) => {
       setNextTriggerTimes([]);
-      message.error(error.response?.data?.msg ?? '预览失败');
+      message.error(getErrorMessage(error, '预览失败'));
     }
   });
   const openEditor = (job?: JobInfo) => {

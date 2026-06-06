@@ -236,6 +236,73 @@ test('normal user only sees permitted groups, jobs and logs through UI', async (
   await expect(page.getByRole('row', { name: /31 8 http:\/\/127.0.0.1:9999 allowedHandler 成功 成功 2026-06-06 12:00:00/ })).toBeVisible();
 });
 
+test('normal user sees forbidden message when triggering unauthorized job', async ({ page }) => {
+  await page.route('**/api/auth/login', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { token: 'operator-token', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/me', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { username: 'operator', role: 0, permission: '1', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/job-groups**', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [{ id: 1, appName: 'allowed-group', title: 'Allowed Group', addressType: 0, registryList: '', addressList: '' }] } });
+  });
+  await page.route('**/api/jobs**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      await route.fulfill({
+        json: {
+          code: 200,
+          msg: null,
+          data: [
+            {
+              id: 9,
+              jobGroup: 2,
+              jobDesc: 'blocked job',
+              author: 'admin',
+              scheduleType: 'CRON',
+              scheduleConf: '0 0 2 * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorBlockStrategy: 'SERIAL_EXECUTION',
+              executorFailRetryCount: 0,
+              executorHandler: 'blockedHandler',
+              triggerStatus: 1
+            }
+          ]
+        }
+      });
+      return;
+    }
+    await route.fulfill({ status: 403, json: { code: 403, msg: '无任务权限' } });
+  });
+  await page.route('**/api/logs**', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/api/reports', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+
+  await login(page, 'operator', 'operator123');
+
+  await page.getByRole('link', { name: '任务管理' }).click();
+  await expect(page.getByRole('heading', { name: '任务管理' })).toBeVisible();
+  await expect(page.getByText('blocked job')).toBeVisible();
+
+  await page.getByRole('row', { name: /blocked job/ }).getByRole('button', { name: '触发' }).click();
+  await expect(page.getByText('无任务权限')).toBeVisible();
+});
+
 test('admin can view live dashboard summaries and recent logs', async ({ page }) => {
   await page.route('**/api/jobs', async (route) => {
     await route.fulfill({
