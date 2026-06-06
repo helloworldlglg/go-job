@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { message } from 'antd';
 import { LoginPage } from '../src/pages/LoginPage';
 import { AppLayout } from '../src/layouts/AppLayout';
 import { RequireAdmin, RequireAuth } from '../src/components/RequireAuth';
@@ -380,8 +381,8 @@ describe('LogsPage', () => {
       </QueryClientProvider>
     );
 
-    await screen.findByText('demoHandler', {}, { timeout: 5000 });
-    fireEvent.click(await screen.findByRole('button', { name: /终止/ }));
+    const row = await screen.findByRole('row', { name: /9 3 http:\/\/executor demoHandler 成功 运行中/ }, { timeout: 5000 });
+    fireEvent.click(within(row).getByRole('button', { name: /终止/ }));
     fireEvent.click(await screen.findByRole('button', { name: '确认终止 9' }));
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/logKill', expect.any(URLSearchParams)));
     expect((postSpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('9');
@@ -662,7 +663,8 @@ describe('JobsPage', () => {
       </QueryClientProvider>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /GLUE/ }));
+    const glueRow = await screen.findByRole('row', { name: /script job.*demoHandler.*已停止/ });
+    fireEvent.click(within(glueRow).getByRole('button', { name: /GLUE/ }));
     expect(await screen.findByDisplayValue('echo latest')).toBeInTheDocument();
     const backfillButtons = await screen.findAllByRole('button', { name: '回填' });
     fireEvent.click(backfillButtons[1]);
@@ -720,7 +722,8 @@ describe('JobsPage', () => {
       </QueryClientProvider>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /GLUE/ }));
+    const glueRow = await screen.findByRole('row', { name: /legacy script job.*demoHandler.*已停止/ });
+    fireEvent.click(within(glueRow).getByRole('button', { name: /GLUE/ }));
     expect(await screen.findByDisplayValue('echo legacy latest')).toBeInTheDocument();
     expect(screen.getByText('legacy old')).toBeInTheDocument();
   }, 10000);
@@ -1095,6 +1098,39 @@ describe('UsersPage', () => {
       permission: '2,5'
     });
   });
+
+  it('shows backend validation message when saving a user fails', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '用户名已存在'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增用户/ }));
+    fireEvent.change(screen.getByTestId('user-editor-username'), { target: { value: 'duplicated-user' } });
+    fireEvent.change(screen.getByLabelText('初始密码'), { target: { value: 'new-pass-123' } });
+    fireEvent.click(screen.getByTestId('user-editor-submit'));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('用户名已存在'));
+  });
 });
 
 describe('JobGroupsPage', () => {
@@ -1223,6 +1259,35 @@ describe('JobGroupsPage', () => {
       addressList: 'http://10.0.0.1:9999'
     });
   });
+
+  it('shows backend validation message when saving an executor fails', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: []
+      }
+    });
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: 'AppName 已存在'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增执行器/ }));
+    fireEvent.change(screen.getByTestId('group-editor-appname'), { target: { value: 'duplicated-app' } });
+    fireEvent.change(screen.getByTestId('group-editor-title'), { target: { value: 'Duplicated App' } });
+    fireEvent.click(screen.getByTestId('group-editor-submit'));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('AppName 已存在'));
+  });
 });
 
 describe('ProfilePage', () => {
@@ -1241,6 +1306,28 @@ describe('ProfilePage', () => {
 
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/profile/password', { password: 'new-pass-123' }));
     await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue(''));
+  });
+
+  it('shows backend validation message when password change fails', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue({
+      response: {
+        data: {
+          msg: '新密码不能与旧密码相同'
+        }
+      }
+    });
+    const messageErrorSpy = vi.spyOn(message, 'error').mockImplementation(() => undefined as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ProfilePage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.change(screen.getByLabelText('新密码'), { target: { value: 'same-pass-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('新密码不能与旧密码相同'));
   });
 });
 
