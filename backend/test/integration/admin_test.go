@@ -331,6 +331,44 @@ func TestExecutorRegistryRequiresToken(t *testing.T) {
 	}
 }
 
+func TestExecutorRegistryUpdatesGroupOnlineAddress(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"sample","title":"Sample Executor","addressType":0}`)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/executor/registry", strings.NewReader(`{"registryKey":"sample","registryValue":"http://127.0.0.1:9999"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Executor-Token", "test-token")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("registry: want 200 got %d", resp.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, "/api/job-groups", nil)
+	setAuthHeaders(req, token)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Data []struct {
+			RegistryList string `json:"registryList"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data) != 1 || body.Data[0].RegistryList != "http://127.0.0.1:9999" {
+		t.Fatalf("unexpected registry list: %+v", body.Data)
+	}
+}
+
 func testConfig() config.Config {
 	cfg := config.Load()
 	cfg.Database.Driver = "sqlite3"

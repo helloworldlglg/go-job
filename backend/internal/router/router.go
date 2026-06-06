@@ -30,6 +30,11 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	app.Post("/api/auth/login", h.login)
 	app.Post("/api/auth/logout", h.requireAuth, h.logout)
 
+	executor := app.Group("/api/executor")
+	executor.Post("/registry", h.registry)
+	executor.Post("/callback", h.callback)
+	executor.Post("/beat", h.beat)
+
 	api := app.Group("/api", h.requireAuth)
 	api.Get("/me", h.me)
 	api.Get("/users", h.requireAdmin, h.users)
@@ -47,11 +52,6 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Get("/logs", h.logs)
 	api.Get("/logs/:id/rolling", h.rollingLog)
 	api.Get("/reports", h.reports)
-
-	executor := app.Group("/api/executor")
-	executor.Post("/registry", h.registry)
-	executor.Post("/callback", h.callback)
-	executor.Post("/beat", h.beat)
 }
 
 func (h Handler) health(c *fiber.Ctx) error {

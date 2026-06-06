@@ -3,6 +3,7 @@ package service
 import (
 	"database/sql"
 	"strings"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 	"golang.org/x/crypto/bcrypt"
@@ -72,8 +73,19 @@ func (r *Repository) ChangePassword(username, password string) error {
 
 func (r *Repository) ListGroups() ([]model.JobGroup, error) {
 	var rows []model.JobGroup
-	err := r.db.Select(&rows, `SELECT * FROM xxl_job_group ORDER BY id DESC`)
-	return rows, err
+	if err := r.db.Select(&rows, `SELECT * FROM xxl_job_group ORDER BY id DESC`); err != nil {
+		return nil, err
+	}
+	registryByApp, err := r.activeRegistryByApp(time.Now().Add(-90 * time.Second))
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		if registryList := registryByApp[rows[i].AppName]; registryList != "" {
+			rows[i].RegistryList = registryList
+		}
+	}
+	return rows, nil
 }
 
 func (r *Repository) UpsertGroup(group model.JobGroup) error {
@@ -99,6 +111,30 @@ func (r *Repository) RegisterExecutor(appName, address string) error {
 	_, err := r.db.Exec(`INSERT INTO xxl_job_registry(registry_group, registry_key, registry_value, update_time) VALUES ('EXECUTOR', ?, ?, CURRENT_TIMESTAMP)
 		ON CONFLICT(registry_group, registry_key, registry_value) DO UPDATE SET update_time=CURRENT_TIMESTAMP`, appName, address)
 	return err
+}
+
+func (r *Repository) PruneExpiredRegistries(cutoff time.Time) error {
+	_, err := r.db.Exec(`DELETE FROM xxl_job_registry WHERE update_time < ?`, cutoff.Format("2006-01-02 15:04:05"))
+	return err
+}
+
+func (r *Repository) activeRegistryByApp(cutoff time.Time) (map[string]string, error) {
+	var rows []model.RegistryEntry
+	if err := r.db.Select(&rows, `SELECT * FROM xxl_job_registry WHERE registry_group='EXECUTOR' ORDER BY registry_key, registry_value`); err != nil {
+		return nil, err
+	}
+	grouped := map[string][]string{}
+	for _, row := range rows {
+		if row.UpdateTime.Before(cutoff) {
+			continue
+		}
+		grouped[row.RegistryKey] = append(grouped[row.RegistryKey], row.RegistryValue)
+	}
+	result := map[string]string{}
+	for appName, addresses := range grouped {
+		result[appName] = strings.Join(addresses, ",")
+	}
+	return result, nil
 }
 
 func (r *Repository) ListJobs() ([]model.JobInfo, error) {
