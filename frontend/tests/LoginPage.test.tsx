@@ -1667,6 +1667,60 @@ describe('JobsPage', () => {
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/jobs/11'));
   });
 
+  it('backfills advanced job fields when opening the editor for an existing job', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 12,
+              jobGroup: 3,
+              jobDesc: 'advanced import',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 15 4 * * ?',
+              misfireStrategy: 'FIRE_ONCE_NOW',
+              executorRouteStrategy: 'ROUND',
+              executorBlockStrategy: 'DISCARD_LATER',
+              executorTimeout: 120,
+              executorFailRetryCount: 3,
+              glueType: 'GLUE_SHELL',
+              executorHandler: 'advancedHandler',
+              executorParam: 'region=cn',
+              childJobId: '9,10',
+              alarmEmail: 'ops@example.com',
+              triggerStatus: 1
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /advanced import ops CRON 0 15 4 \* \* \? ROUND \/ DISCARD_LATER FIRE_ONCE_NOW \/ 重试 3 advancedHandler 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }));
+
+    expect(await screen.findByDisplayValue('advanced import')).toBeInTheDocument();
+    expect(screen.getByLabelText('执行器 ID')).toHaveValue('3');
+    expect(screen.getByDisplayValue('ops')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('0 15 4 * * ?')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('advancedHandler')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('高级配置'));
+
+    expect(await screen.findByDisplayValue('region=cn')).toBeInTheDocument();
+    expect(screen.getByLabelText('任务超时时间（秒）')).toHaveValue('120');
+    expect(screen.getByLabelText('失败重试次数')).toHaveValue('3');
+    expect(screen.getByDisplayValue('9,10')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('ops@example.com')).toBeInTheDocument();
+  });
+
   it('opens GLUE editor, backfills history, and saves a new version', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
