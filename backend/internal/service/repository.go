@@ -1,6 +1,7 @@
 package service
 
 import (
+	"database/sql"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
@@ -114,6 +115,14 @@ func (r *Repository) GetJob(id int64) (*model.JobInfo, error) {
 	return &row, nil
 }
 
+func (r *Repository) GetGroup(id int64) (*model.JobGroup, error) {
+	var row model.JobGroup
+	if err := r.db.Get(&row, `SELECT * FROM xxl_job_group WHERE id = ?`, id); err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
 func (r *Repository) SaveJob(job model.JobInfo) error {
 	if job.ID == 0 {
 		_, err := r.db.Exec(`INSERT INTO xxl_job_info(job_group, job_desc, author, alarm_email, schedule_type, schedule_conf, misfire_strategy, executor_route_strategy, executor_handler, executor_param, executor_block_strategy, executor_timeout, executor_fail_retry_count, glue_type, child_jobid)
@@ -136,14 +145,64 @@ func (r *Repository) SetJobTriggerStatus(id int64, status int) error {
 	return err
 }
 
-func (r *Repository) RecordManualTrigger(id int64) error {
+func (r *Repository) CreateTriggerLog(id int64) (*model.JobInfo, *model.JobLog, error) {
 	var job model.JobInfo
 	if err := r.db.Get(&job, `SELECT * FROM xxl_job_info WHERE id = ?`, id); err != nil {
-		return err
+		return nil, nil, err
 	}
-	_, err := r.db.Exec(`INSERT INTO xxl_job_log(job_group, job_id, executor_handler, executor_param, trigger_time, trigger_code, trigger_msg)
-		VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, 200, ?)`, job.JobGroup, job.ID, job.ExecutorHandler, job.ExecutorParam, "手动触发已创建")
+	address, err := r.executorAddress(job.JobGroup)
+	if err != nil {
+		return nil, nil, err
+	}
+	result, err := r.db.Exec(`INSERT INTO xxl_job_log(job_group, job_id, executor_address, executor_handler, executor_param, trigger_time, trigger_code, trigger_msg)
+		VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 200, ?)`, job.JobGroup, job.ID, address, job.ExecutorHandler, job.ExecutorParam, "手动触发已创建")
+	if err != nil {
+		return nil, nil, err
+	}
+	logID, err := result.LastInsertId()
+	if err != nil {
+		return nil, nil, err
+	}
+	logRow, err := r.GetLog(logID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &job, logRow, nil
+}
+
+func (r *Repository) UpdateLogHandle(logID int64, code int, msg string) error {
+	_, err := r.db.Exec(`UPDATE xxl_job_log SET handle_time=CURRENT_TIMESTAMP, handle_code=?, handle_msg=? WHERE id=?`, code, msg, logID)
 	return err
+}
+
+func (r *Repository) executorAddress(groupID int64) (string, error) {
+	group, err := r.GetGroup(groupID)
+	if err != nil {
+		return "", err
+	}
+	if address := firstAddress(group.AddressList); address != "" {
+		return address, nil
+	}
+	if address := firstAddress(group.RegistryList); address != "" {
+		return address, nil
+	}
+	var registryAddress string
+	err = r.db.Get(&registryAddress, `SELECT registry_value FROM xxl_job_registry WHERE registry_group='EXECUTOR' AND registry_key=? ORDER BY update_time DESC LIMIT 1`, group.AppName)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return strings.TrimSpace(registryAddress), err
+}
+
+func firstAddress(addresses string) string {
+	for _, part := range strings.FieldsFunc(addresses, func(r rune) bool {
+		return r == ',' || r == '\n' || r == '\r' || r == ';'
+	}) {
+		if address := strings.TrimSpace(part); address != "" {
+			return address
+		}
+	}
+	return ""
 }
 
 func (r *Repository) ListLogs() ([]model.JobLog, error) {

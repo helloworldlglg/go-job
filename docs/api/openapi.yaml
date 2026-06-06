@@ -52,6 +52,16 @@ paths:
       security: [{ bearerAuth: [], csrfToken: [] }]
       responses:
         "200": { description: saved }
+  /api/jobs/{id}/trigger:
+    post:
+      security: [{ bearerAuth: [], csrfToken: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200": { description: trigger accepted with logId and execution status }
   /api/executor/registry:
     post:
       parameters:

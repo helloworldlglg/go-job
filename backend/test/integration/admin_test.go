@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -106,6 +107,63 @@ func TestJobLifecycleActions(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("delete job: want 200 got %d", resp.StatusCode)
+	}
+}
+
+func TestManualTriggerCallsExecutorRun(t *testing.T) {
+	var runCalled atomic.Int64
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		if r.Header.Get("XXL-JOB-ACCESS-TOKEN") != "test-token" {
+			t.Fatalf("missing executor token")
+		}
+		var req struct {
+			JobID           int64  `json:"jobId"`
+			ExecutorHandler string `json:"executorHandler"`
+			LogID           int64  `json:"logId"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		if req.JobID != 1 || req.ExecutorHandler != "demoHandler" || req.LogID == 0 {
+			t.Fatalf("unexpected trigger param: %+v", req)
+		}
+		runCalled.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"executor run ok"}`))
+	}))
+	defer executor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"demo-executor","title":"Demo Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"demo job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"demoHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	if runCalled.Load() != 1 {
+		t.Fatalf("want executor /run called once, got %d", runCalled.Load())
+	}
+	logID := latestLogID(t, app, token)
+	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/rolling", logID), nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Data struct {
+			Content string `json:"content"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body.Data.Content, "executor run ok") {
+		t.Fatalf("rolling log missing executor result: %q", body.Data.Content)
 	}
 }
 
