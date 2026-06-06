@@ -57,8 +57,38 @@ func TestSampleExecutorCoverEarlyCancelsPreviousRun(t *testing.T) {
 		t.Fatalf("unexpected cover response: %+v", second)
 	}
 	first := <-firstDone
-	if first.Code != 500 || !strings.Contains(first.Msg, "COVER_EARLY") {
+	if first.Code != 500 || !strings.Contains(first.Msg, "killed") {
 		t.Fatalf("unexpected canceled first response: %+v", first)
+	}
+}
+
+func TestSampleExecutorKillCancelsRunningJob(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	done := make(chan executorReturn, 1)
+	go func() {
+		done <- postExecutor(t, server, "/run", `{"jobId":4,"executorBlockStrategy":"SERIAL_EXECUTION","executorParams":"sleepMillis=500"}`)
+	}()
+	waitForBusy(t, server, 4)
+
+	kill := postExecutor(t, server, "/kill", `{"jobId":4}`)
+	if kill.Code != 200 {
+		t.Fatalf("unexpected kill response: %+v", kill)
+	}
+	run := <-done
+	if run.Code != 500 || !strings.Contains(run.Msg, "killed") {
+		t.Fatalf("unexpected killed run response: %+v", run)
+	}
+	idle := postExecutor(t, server, "/idleBeat", `{"jobId":4}`)
+	if idle.Code != 200 {
+		t.Fatalf("job should be idle after kill: %+v", idle)
+	}
+}
+
+func TestSampleExecutorKillIdleJobFails(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	ret := postExecutor(t, server, "/kill", `{"jobId":5}`)
+	if ret.Code != 500 || !strings.Contains(ret.Msg, "not running") {
+		t.Fatalf("unexpected idle kill response: %+v", ret)
 	}
 }
 

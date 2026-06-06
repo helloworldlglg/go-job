@@ -37,9 +37,7 @@ func NewSampleServer(cfg SampleConfig) *SampleServer {
 	})
 	app.Post("/idleBeat", s.auth, s.idleBeat)
 	app.Post("/run", s.auth, s.run)
-	app.Post("/kill", s.auth, func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{"code": 200, "msg": "success"})
-	})
+	app.Post("/kill", s.auth, s.kill)
 	app.Post("/log", s.auth, func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 200, "content": "sample log", "fromLineNum": 1, "toLineNum": 1})
 	})
@@ -95,6 +93,22 @@ func (s *SampleServer) run(c *fiber.Ctx) error {
 	}
 }
 
+func (s *SampleServer) kill(c *fiber.Ctx) error {
+	var param protocol.KillParam
+	if err := c.BodyParser(&param); err != nil {
+		return c.JSON(fiber.Map{"code": 500, "msg": "invalid kill param"})
+	}
+	s.mu.Lock()
+	current := s.running[param.JobID]
+	if current == nil {
+		s.mu.Unlock()
+		return c.JSON(fiber.Map{"code": 500, "msg": "job is not running"})
+	}
+	current.cancel()
+	s.mu.Unlock()
+	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+}
+
 func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state *runningJob, ctx context.Context) error {
 	defer func() {
 		s.mu.Lock()
@@ -109,7 +123,7 @@ func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state 
 		select {
 		case <-time.After(duration):
 		case <-ctx.Done():
-			return c.JSON(fiber.Map{"code": 500, "msg": "job killed by COVER_EARLY"})
+			return c.JSON(fiber.Map{"code": 500, "msg": "job killed"})
 		}
 	}
 	return c.JSON(fiber.Map{"code": 200, "msg": "sample handler executed"})

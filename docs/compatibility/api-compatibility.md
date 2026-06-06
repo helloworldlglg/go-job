@@ -31,7 +31,7 @@
 | Beat | POST | `/api/executor/beat` | 无 | `code`, `msg` | In Progress |
 | IdleBeat | POST | sample `/idleBeat` | `jobId` 待补 | `code`, `msg` | In Progress |
 | Run | POST | sample `/run` | `TriggerParam` | `code`, `msg` | In Progress |
-| Kill | POST | sample `/kill` | `jobId` 待补 | `code`, `msg` | In Progress |
+| Kill | POST | sample `/kill` | `jobId` | `code`, `msg`；运行中 Job 会被取消，空闲 Job 返回失败 | In Progress |
 | Log | POST | sample `/log` | `logId`, `fromLineNum` 待补 | `code`, `content`, `fromLineNum`, `toLineNum` | In Progress |
 
 ## 错误码与鉴权
