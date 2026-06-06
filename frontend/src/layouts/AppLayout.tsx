@@ -1,0 +1,32 @@
+import { CalendarOutlined, ClusterOutlined, DashboardOutlined, TeamOutlined } from '@ant-design/icons';
+import { Layout, Menu, Typography } from 'antd';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+
+const { Header, Sider, Content } = Layout;
+
+export function AppLayout() {
+  const location = useLocation();
+  return (
+    <Layout className="shell">
+      <Sider width={232} className="shell-sider">
+        <Typography.Title level={4} className="brand">Go Job</Typography.Title>
+        <Menu
+          selectedKeys={[location.pathname]}
+          mode="inline"
+          items={[
+            { key: '/', icon: <DashboardOutlined />, label: <Link to="/">运行概览</Link> },
+            { key: '/job-groups', icon: <ClusterOutlined />, label: <Link to="/job-groups">执行器管理</Link> },
+            { key: '/jobs', icon: <CalendarOutlined />, label: <Link to="/jobs">任务管理</Link> },
+            { key: '/users', icon: <TeamOutlined />, label: <Link to="/users">用户权限</Link> }
+          ]}
+        />
+      </Sider>
+      <Layout>
+        <Header className="shell-header">XXL-JOB 兼容调度中心</Header>
+        <Content className="shell-content">
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
+  );
+}

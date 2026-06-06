@@ -1,0 +1,8 @@
+GNU GENERAL PUBLIC LICENSE
+Version 3, 29 June 2007
+
+This repository is intended as a GPL-3.0-compatible Go reimplementation of
+XXL-JOB behavior. See NOTICE and docs/compatibility/license-compliance.md for
+source attribution and clean-room notes.
+
+Full license text: https://www.gnu.org/licenses/gpl-3.0.txt

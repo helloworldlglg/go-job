@@ -1,0 +1,196 @@
+package router
+
+import (
+	"database/sql"
+	"strconv"
+	"strings"
+
+	"github.com/gofiber/fiber/v2"
+
+	"github.com/qingfang/go-job/backend/internal/auth"
+	"github.com/qingfang/go-job/backend/internal/config"
+	"github.com/qingfang/go-job/backend/internal/model"
+	"github.com/qingfang/go-job/backend/internal/service"
+)
+
+type Handler struct {
+	cfg  config.Config
+	repo *service.Repository
+}
+
+func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
+	h := Handler{cfg: cfg, repo: repo}
+	app.Get("/healthz", h.health)
+	app.Get("/readyz", h.ready)
+	app.Post("/api/auth/login", h.login)
+	app.Post("/api/auth/logout", h.logout)
+
+	api := app.Group("/api", h.requireAuth)
+	api.Get("/me", h.me)
+	api.Get("/job-groups", h.groups)
+	api.Post("/job-groups", h.saveGroup)
+	api.Delete("/job-groups/:id", h.deleteGroup)
+	api.Get("/jobs", h.jobs)
+	api.Post("/jobs", h.saveJob)
+	api.Post("/jobs/:id/start", h.startJob)
+	api.Post("/jobs/:id/stop", h.stopJob)
+	api.Post("/jobs/:id/trigger", h.triggerJob)
+
+	executor := app.Group("/api/executor")
+	executor.Post("/registry", h.registry)
+	executor.Post("/callback", h.callback)
+	executor.Post("/beat", h.beat)
+}
+
+func (h Handler) health(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"code": 200, "data": "ok"})
+}
+
+func (h Handler) ready(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"code": 200, "data": "ready"})
+}
+
+func (h Handler) login(c *fiber.Ctx) error {
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	user, err := h.repo.FindUser(req.Username)
+	if err == sql.ErrNoRows || (err == nil && !auth.VerifyPassword(user.Password, req.Password)) {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"code": 401, "msg": "用户名或密码错误"})
+	}
+	if err != nil {
+		return err
+	}
+	token, err := auth.IssueToken(*user, h.cfg.Security.JWTSecret)
+	if err != nil {
+		return err
+	}
+	c.Cookie(&fiber.Cookie{Name: "go_job_token", Value: token, HTTPOnly: true, SameSite: "Lax"})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"token": token, "user": user}})
+}
+
+func (h Handler) logout(c *fiber.Ctx) error {
+	c.Cookie(&fiber.Cookie{Name: "go_job_token", Value: "", MaxAge: -1})
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) me(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"code": 200, "data": c.Locals("claims")})
+}
+
+func (h Handler) groups(c *fiber.Ctx) error {
+	rows, err := h.repo.ListGroups()
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func (h Handler) saveGroup(c *fiber.Ctx) error {
+	var group model.JobGroup
+	if err := c.BodyParser(&group); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if err := h.repo.UpsertGroup(group); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) deleteGroup(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err := h.repo.DeleteGroup(id); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) jobs(c *fiber.Ctx) error {
+	rows, err := h.repo.ListJobs()
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func (h Handler) saveJob(c *fiber.Ctx) error {
+	var job model.JobInfo
+	if err := c.BodyParser(&job); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if err := h.repo.SaveJob(job); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) startJob(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "started"}})
+}
+
+func (h Handler) stopJob(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "stopped"}})
+}
+
+func (h Handler) triggerJob(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "triggered"}})
+}
+
+func (h Handler) registry(c *fiber.Ctx) error {
+	if !h.validExecutorToken(c) {
+		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "执行器鉴权失败"})
+	}
+	var req struct {
+		RegistryKey   string `json:"registryKey"`
+		RegistryValue string `json:"registryValue"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if err := h.repo.RegisterExecutor(req.RegistryKey, req.RegistryValue); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+}
+
+func (h Handler) callback(c *fiber.Ctx) error {
+	if !h.validExecutorToken(c) {
+		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "执行器鉴权失败"})
+	}
+	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+}
+
+func (h Handler) beat(c *fiber.Ctx) error {
+	if !h.validExecutorToken(c) {
+		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "执行器鉴权失败"})
+	}
+	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+}
+
+func (h Handler) requireAuth(c *fiber.Ctx) error {
+	token := strings.TrimPrefix(c.Get("Authorization"), "Bearer ")
+	if token == "" {
+		token = c.Cookies("go_job_token")
+	}
+	if token == "" {
+		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "未登录或会话已过期"})
+	}
+	claims, err := auth.ParseToken(token, h.cfg.Security.JWTSecret)
+	if err != nil {
+		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "未登录或会话已过期"})
+	}
+	c.Locals("claims", claims)
+	return c.Next()
+}
+
+func (h Handler) validExecutorToken(c *fiber.Ctx) bool {
+	token := c.Get("XXL-JOB-ACCESS-TOKEN")
+	if token == "" {
+		token = c.Get("X-Executor-Token")
+	}
+	return h.cfg.Executor.Token == "" || token == h.cfg.Executor.Token
+}

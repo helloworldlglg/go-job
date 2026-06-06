@@ -1,0 +1,13 @@
+# XXL-JOB 功能兼容矩阵
+
+| 功能域 | 上游功能 | 上游位置 | Go 版实现状态 | 后端代码位置 | 前端页面位置 | 测试文件 | 验证命令 | 差异说明 | 风险等级 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 基础设施 | 健康检查 | `xxl-job-admin` | Tested | `backend/internal/router` | N/A | `backend/test/integration/admin_test.go` | `make backend-test` | Go 版新增 `/healthz`、`/readyz` | 低 |
+| 认证 | 登录 | admin controller | Tested | `backend/internal/router`、`backend/internal/auth` | `frontend/src/pages/LoginPage.tsx` | `backend/test/integration/admin_test.go`、`frontend/tests/LoginPage.test.tsx` | `make test` | JWT + HttpOnly Cookie，需继续补 CSRF 策略 | 中 |
+| 用户权限 | 管理员 / 普通用户 | admin | In Progress | `backend/internal/model` | `frontend/src/pages/UsersPage.tsx` | 待补充 | `make test` | 权限隔离规则未完全实现 | 高 |
+| 执行器管理 | AppName、地址、注册 | admin/core | In Progress | `backend/internal/service`、`backend/internal/router` | `frontend/src/pages/JobGroupsPage.tsx` | `backend/internal/service/repository_test.go` | `make backend-test` | 自动注册已有接口，过期清理待补 | 高 |
+| 任务管理 | CRUD、启停、触发 | admin | In Progress | `backend/internal/router`、`backend/internal/service` | `frontend/src/pages/JobsPage.tsx` | 待补充 | `make test` | 启停触发为 API 雏形，调度未执行 | 高 |
+| 执行器协议 | beat、run、kill、log | core | In Progress | `backend/internal/executor`、`backend/pkg/protocol` | N/A | 待补充 | `make backend-test` | 示例执行器返回兼容结构，细节需 golden 测试 | 高 |
+| 数据库 | 核心表 | `doc/db/tables_xxl_job.sql` | In Progress | `backend/migrations` | N/A | `backend/internal/service/repository_test.go` | `make backend-test` | 字段尽量兼容，MySQL/SQLite 方言需继续校验 | 高 |
+| 前端 | 现代 Admin | templates/static | In Progress | N/A | `frontend/src/pages` | `frontend/tests/LoginPage.test.tsx` | `make frontend-test` | 不复制旧 UI，按 Ant Design 重建 | 中 |
+| 部署 | Docker Compose | doc/docker | In Progress | `docker/` | N/A | Docker build | `make docker-build` | 运行联调待补 | 中 |

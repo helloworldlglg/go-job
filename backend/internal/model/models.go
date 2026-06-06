@@ -1,0 +1,56 @@
+package model
+
+import "time"
+
+type User struct {
+	ID         int64     `db:"id" json:"id"`
+	Username   string    `db:"username" json:"username"`
+	Password   string    `db:"password" json:"-"`
+	Role       int       `db:"role" json:"role"`
+	Permission string    `db:"permission" json:"permission"`
+	CreatedAt  time.Time `db:"created_at" json:"createdAt"`
+	UpdatedAt  time.Time `db:"updated_at" json:"updatedAt"`
+}
+
+type JobGroup struct {
+	ID           int64     `db:"id" json:"id"`
+	AppName      string    `db:"app_name" json:"appName"`
+	Title        string    `db:"title" json:"title"`
+	AddressType  int       `db:"address_type" json:"addressType"`
+	AddressList  string    `db:"address_list" json:"addressList"`
+	RegistryList string    `db:"registry_list" json:"registryList"`
+	CreatedAt    time.Time `db:"created_at" json:"createdAt"`
+	UpdatedAt    time.Time `db:"updated_at" json:"updatedAt"`
+}
+
+type JobInfo struct {
+	ID                     int64     `db:"id" json:"id"`
+	JobGroup               int64     `db:"job_group" json:"jobGroup"`
+	JobDesc                string    `db:"job_desc" json:"jobDesc"`
+	Author                 string    `db:"author" json:"author"`
+	AlarmEmail             string    `db:"alarm_email" json:"alarmEmail"`
+	ScheduleType           string    `db:"schedule_type" json:"scheduleType"`
+	ScheduleConf           string    `db:"schedule_conf" json:"scheduleConf"`
+	MisfireStrategy        string    `db:"misfire_strategy" json:"misfireStrategy"`
+	ExecutorRouteStrategy  string    `db:"executor_route_strategy" json:"executorRouteStrategy"`
+	ExecutorHandler        string    `db:"executor_handler" json:"executorHandler"`
+	ExecutorParam          string    `db:"executor_param" json:"executorParam"`
+	ExecutorBlockStrategy  string    `db:"executor_block_strategy" json:"executorBlockStrategy"`
+	ExecutorTimeout        int       `db:"executor_timeout" json:"executorTimeout"`
+	ExecutorFailRetryCount int       `db:"executor_fail_retry_count" json:"executorFailRetryCount"`
+	GlueType               string    `db:"glue_type" json:"glueType"`
+	ChildJobID             string    `db:"child_jobid" json:"childJobId"`
+	TriggerStatus          int       `db:"trigger_status" json:"triggerStatus"`
+	TriggerLastTime        int64     `db:"trigger_last_time" json:"triggerLastTime"`
+	TriggerNextTime        int64     `db:"trigger_next_time" json:"triggerNextTime"`
+	CreatedAt              time.Time `db:"created_at" json:"createdAt"`
+	UpdatedAt              time.Time `db:"updated_at" json:"updatedAt"`
+}
+
+type RegistryEntry struct {
+	ID            int64     `db:"id" json:"id"`
+	RegistryGroup string    `db:"registry_group" json:"registryGroup"`
+	RegistryKey   string    `db:"registry_key" json:"registryKey"`
+	RegistryValue string    `db:"registry_value" json:"registryValue"`
+	UpdateTime    time.Time `db:"update_time" json:"updateTime"`
+}

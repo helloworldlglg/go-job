@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS xxl_job_log_glue;
+DROP TABLE IF EXISTS xxl_job_lock;
+DROP TABLE IF EXISTS xxl_job_registry;
+DROP TABLE IF EXISTS xxl_job_log_report;
+DROP TABLE IF EXISTS xxl_job_log;
+DROP TABLE IF EXISTS xxl_job_info;
+DROP TABLE IF EXISTS xxl_job_group;
+DROP TABLE IF EXISTS xxl_job_user;

@@ -1,0 +1,51 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: xxl_job
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  admin:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    env_file: .env.example
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    depends_on:
+      - admin
+    ports:
+      - "3000:80"
+
+  executor-sample:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.executor-sample
+    environment:
+      GO_JOB_ADMIN_URL: http://admin:8080
+      GO_JOB_EXECUTOR_APP_NAME: go-job-executor-sample
+      GO_JOB_EXECUTOR_TOKEN: default_token
+    depends_on:
+      - admin
+    ports:
+      - "9999:9999"
+
+volumes:
+  mysql-data:

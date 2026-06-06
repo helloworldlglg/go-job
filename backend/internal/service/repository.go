@@ -1,0 +1,91 @@
+package service
+
+import (
+	"strings"
+
+	"github.com/jmoiron/sqlx"
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/qingfang/go-job/backend/internal/model"
+)
+
+type Repository struct {
+	db *sqlx.DB
+}
+
+func NewRepository(db *sqlx.DB) *Repository {
+	return &Repository{db: db}
+}
+
+func (r *Repository) SeedAdmin(username, password string) error {
+	var count int
+	if err := r.db.Get(&count, `SELECT COUNT(*) FROM xxl_job_user WHERE username = ?`, username); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec(`INSERT INTO xxl_job_user(username, password, role, permission) VALUES (?, ?, ?, ?)`, username, string(hash), 1, "")
+	return err
+}
+
+func (r *Repository) FindUser(username string) (*model.User, error) {
+	var user model.User
+	if err := r.db.Get(&user, `SELECT * FROM xxl_job_user WHERE username = ?`, username); err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (r *Repository) ListGroups() ([]model.JobGroup, error) {
+	var rows []model.JobGroup
+	err := r.db.Select(&rows, `SELECT * FROM xxl_job_group ORDER BY id DESC`)
+	return rows, err
+}
+
+func (r *Repository) UpsertGroup(group model.JobGroup) error {
+	if group.ID == 0 {
+		_, err := r.db.Exec(`INSERT INTO xxl_job_group(app_name, title, address_type, address_list, registry_list) VALUES (?, ?, ?, ?, ?)`, group.AppName, group.Title, group.AddressType, group.AddressList, group.RegistryList)
+		return err
+	}
+	_, err := r.db.Exec(`UPDATE xxl_job_group SET app_name=?, title=?, address_type=?, address_list=?, registry_list=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, group.AppName, group.Title, group.AddressType, group.AddressList, group.RegistryList, group.ID)
+	return err
+}
+
+func (r *Repository) DeleteGroup(id int64) error {
+	_, err := r.db.Exec(`DELETE FROM xxl_job_group WHERE id = ?`, id)
+	return err
+}
+
+func (r *Repository) RegisterExecutor(appName, address string) error {
+	appName = strings.TrimSpace(appName)
+	address = strings.TrimSpace(address)
+	if appName == "" || address == "" {
+		return nil
+	}
+	_, err := r.db.Exec(`INSERT INTO xxl_job_registry(registry_group, registry_key, registry_value, update_time) VALUES ('EXECUTOR', ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(registry_group, registry_key, registry_value) DO UPDATE SET update_time=CURRENT_TIMESTAMP`, appName, address)
+	return err
+}
+
+func (r *Repository) ListJobs() ([]model.JobInfo, error) {
+	var rows []model.JobInfo
+	err := r.db.Select(&rows, `SELECT * FROM xxl_job_info ORDER BY id DESC`)
+	return rows, err
+}
+
+func (r *Repository) SaveJob(job model.JobInfo) error {
+	if job.ID == 0 {
+		_, err := r.db.Exec(`INSERT INTO xxl_job_info(job_group, job_desc, author, alarm_email, schedule_type, schedule_conf, misfire_strategy, executor_route_strategy, executor_handler, executor_param, executor_block_strategy, executor_timeout, executor_fail_retry_count, glue_type, child_jobid)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			job.JobGroup, job.JobDesc, job.Author, job.AlarmEmail, job.ScheduleType, job.ScheduleConf, job.MisfireStrategy, job.ExecutorRouteStrategy, job.ExecutorHandler, job.ExecutorParam, job.ExecutorBlockStrategy, job.ExecutorTimeout, job.ExecutorFailRetryCount, job.GlueType, job.ChildJobID)
+		return err
+	}
+	_, err := r.db.Exec(`UPDATE xxl_job_info SET job_group=?, job_desc=?, author=?, alarm_email=?, schedule_type=?, schedule_conf=?, misfire_strategy=?, executor_route_strategy=?, executor_handler=?, executor_param=?, executor_block_strategy=?, executor_timeout=?, executor_fail_retry_count=?, glue_type=?, child_jobid=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+		job.JobGroup, job.JobDesc, job.Author, job.AlarmEmail, job.ScheduleType, job.ScheduleConf, job.MisfireStrategy, job.ExecutorRouteStrategy, job.ExecutorHandler, job.ExecutorParam, job.ExecutorBlockStrategy, job.ExecutorTimeout, job.ExecutorFailRetryCount, job.GlueType, job.ChildJobID, job.ID)
+	return err
+}

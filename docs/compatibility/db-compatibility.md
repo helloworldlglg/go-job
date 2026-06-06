@@ -1,0 +1,35 @@
+# 数据库兼容性
+
+## 表结构范围
+
+| 上游表 | Go 版表 | 字段映射 | 索引 | Migration | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| `xxl_job_info` | `xxl_job_info` | 保留任务、调度、执行、Glue、触发时间核心字段 | `idx_xxl_job_info_group` | `001_init` | In Progress |
+| `xxl_job_group` | `xxl_job_group` | `app_name`, `title`, `address_type`, `address_list` | app_name unique | `001_init` | In Progress |
+| `xxl_job_log` | `xxl_job_log` | 触发 / 执行结果字段 | `idx_xxl_job_log_job` | `001_init` | In Progress |
+| `xxl_job_log_report` | `xxl_job_log_report` | 日维度运行 / 成功 / 失败计数 | 待补 | `001_init` | In Progress |
+| `xxl_job_registry` | `xxl_job_registry` | 注册组、key、value、更新时间 | unique + key index | `001_init` | In Progress |
+| `xxl_job_user` | `xxl_job_user` | 用户、密码哈希、角色、权限 | username unique | `001_init` | In Progress |
+| `xxl_job_lock` | `xxl_job_lock` | DB 锁名 | primary key | `001_init` | In Progress |
+| `xxl_job_log_glue` | `xxl_job_log_glue` | Glue 源码和备注 | 待补 | `001_init` | In Progress |
+| N/A | `audit_log` | 操作人、动作、目标、详情 | 待补 | `001_init` | In Progress |
+| N/A | `migration_version` | 已应用版本 | primary key | runner 自动创建 | Tested |
+
+## 初始化数据
+
+迁移后由 `Repository.SeedAdmin` 创建默认管理员：
+
+- 用户名：`admin`
+- 默认密码：`admin123`
+- 存储方式：bcrypt 哈希，禁止明文密码入库。
+
+## 升级策略
+
+- 所有 schema 变更进入 `backend/migrations`，按版本号递增。
+- `up` 必须可重复执行；`down` 用于本地和测试回滚。
+- MySQL 是部署目标；SQLite 用于快速单元测试适配。
+
+## 已知风险
+
+- 当前迁移优先验证 SQLite 测试路径，MySQL 运行时方言仍需专门集成测试。
+- 上游 SQL 的完整字段默认值、索引长度和字符集需要继续逐项对照。

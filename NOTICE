@@ -1,0 +1,15 @@
+go-job
+
+This project reimplements XXL-JOB-compatible scheduling behavior in Go.
+
+Upstream reference:
+- Project: XXL-JOB
+- URL: https://github.com/xuxueli/xxl-job
+- Baseline tag: v3.4.0
+- License: GNU General Public License v3.0
+- Copyright: Copyright (c) 2015-present, xuxueli.
+
+The implementation should prefer clean-room behavior reimplementation from
+public documentation, protocol behavior, database shape, and compatibility
+tests. Directly copied or adapted upstream material must be called out in
+docs/compatibility/license-compliance.md.

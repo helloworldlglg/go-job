@@ -1,0 +1,42 @@
+# API 兼容性
+
+## Admin API
+
+| API | 方法 | Go 版路径 | 字段 | 状态 |
+| --- | --- | --- | --- | --- |
+| 登录 | POST | `/api/auth/login` | `username`, `password` | Tested |
+| 登出 | POST | `/api/auth/logout` | Cookie / Token | In Progress |
+| 当前用户 | GET | `/api/me` | JWT claims | In Progress |
+| 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList` | In Progress |
+| 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
+| 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `executorHandler` | In Progress |
+| 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段 | In Progress |
+| 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
+| 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
+| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`, 参数待扩展 | In Progress |
+
+## Executor / Registry / Callback API
+
+| API | 方法 | Go 版路径 | 请求字段 | 响应字段 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| Registry | POST | `/api/executor/registry` | `registryKey`, `registryValue` | `code`, `msg` | In Progress |
+| Callback | POST | `/api/executor/callback` | log callback payload 待补 | `code`, `msg` | In Progress |
+| Beat | POST | `/api/executor/beat` | 无 | `code`, `msg` | In Progress |
+| IdleBeat | POST | sample `/idleBeat` | `jobId` 待补 | `code`, `msg` | In Progress |
+| Run | POST | sample `/run` | `TriggerParam` | `code`, `msg` | In Progress |
+| Kill | POST | sample `/kill` | `jobId` 待补 | `code`, `msg` | In Progress |
+| Log | POST | sample `/log` | `logId`, `fromLineNum` 待补 | `code`, `content`, `fromLineNum`, `toLineNum` | In Progress |
+
+## 错误码与鉴权
+
+- 成功响应：`code=200`。
+- 未认证：HTTP 401，业务 `code=401`。
+- 请求错误：HTTP 400，业务 `code=400`。
+- Admin 鉴权：JWT Bearer 或 `go_job_token` HttpOnly Cookie。
+- Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
+
+## 兼容性差异
+
+- Go 版 API 目前使用 `/api/*` REST 命名，后续需要补齐上游旧路径别名。
+- 错误消息优先中文，需继续与上游 i18n key 对照。
+- OpenAPI 以 `docs/api/openapi.yaml` 为准。

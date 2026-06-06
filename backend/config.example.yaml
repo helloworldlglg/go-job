@@ -1,0 +1,10 @@
+env: dev
+http:
+  addr: ":8080"
+database:
+  driver: sqlite3
+  dsn: "file:go-job-dev?mode=memory&cache=shared"
+security:
+  jwtSecret: "change-me"
+executor:
+  token: "default_token"

@@ -1,0 +1,12 @@
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend ./
+RUN go build -o /out/executor-sample ./cmd/executor-sample
+
+FROM alpine:3.22
+WORKDIR /app
+COPY --from=build /out/executor-sample /app/executor-sample
+EXPOSE 9999
+CMD ["/app/executor-sample"]
