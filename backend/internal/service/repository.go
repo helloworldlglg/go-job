@@ -233,11 +233,85 @@ func (r *Repository) CreateTriggerLogWithAddress(job model.JobInfo, address stri
 	if err != nil {
 		return nil, err
 	}
+	if logRow.TriggerTime != nil {
+		if err := r.adjustReportCounts(*logRow.TriggerTime, 1, 0, 0); err != nil {
+			return nil, err
+		}
+	}
 	return logRow, nil
 }
 
 func (r *Repository) UpdateLogHandle(logID int64, code int, msg string) error {
-	_, err := r.db.Exec(`UPDATE xxl_job_log SET handle_time=CURRENT_TIMESTAMP, handle_code=?, handle_msg=? WHERE id=?`, code, msg, logID)
+	before, err := r.GetLog(logID)
+	if err != nil {
+		return err
+	}
+	if _, err := r.db.Exec(`UPDATE xxl_job_log SET handle_time=CURRENT_TIMESTAMP, handle_code=?, handle_msg=? WHERE id=?`, code, msg, logID); err != nil {
+		return err
+	}
+	if before.TriggerTime == nil {
+		return nil
+	}
+	runningDelta, successDelta, failDelta := reportDeltas(before.HandleCode, code)
+	if runningDelta == 0 && successDelta == 0 && failDelta == 0 {
+		return nil
+	}
+	return r.adjustReportCounts(*before.TriggerTime, runningDelta, successDelta, failDelta)
+}
+
+func reportDeltas(previousCode int, nextCode int) (int, int, int) {
+	previousBucket := reportBucket(previousCode)
+	nextBucket := reportBucket(nextCode)
+	if previousBucket == nextBucket {
+		return 0, 0, 0
+	}
+	runningDelta, successDelta, failDelta := 0, 0, 0
+	switch previousBucket {
+	case "running":
+		runningDelta--
+	case "success":
+		successDelta--
+	case "fail":
+		failDelta--
+	}
+	switch nextBucket {
+	case "running":
+		runningDelta++
+	case "success":
+		successDelta++
+	case "fail":
+		failDelta++
+	}
+	return runningDelta, successDelta, failDelta
+}
+
+func reportBucket(code int) string {
+	if code == 0 {
+		return "running"
+	}
+	if code == 200 {
+		return "success"
+	}
+	return "fail"
+}
+
+func (r *Repository) adjustReportCounts(triggerTime time.Time, runningDelta int, successDelta int, failDelta int) error {
+	day := time.Date(triggerTime.Year(), triggerTime.Month(), triggerTime.Day(), 0, 0, 0, 0, triggerTime.Location())
+	result, err := r.db.Exec(`UPDATE xxl_job_log_report
+		SET running_count=running_count+?, suc_count=suc_count+?, fail_count=fail_count+?, update_time=CURRENT_TIMESTAMP
+		WHERE trigger_day=?`, runningDelta, successDelta, failDelta, day)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected > 0 {
+		return nil
+	}
+	_, err = r.db.Exec(`INSERT INTO xxl_job_log_report(trigger_day, running_count, suc_count, fail_count)
+		VALUES (?, ?, ?, ?)`, day, runningDelta, successDelta, failDelta)
 	return err
 }
 

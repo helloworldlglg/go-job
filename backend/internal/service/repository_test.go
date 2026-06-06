@@ -132,3 +132,54 @@ func TestRepositoryUsersAndReports(t *testing.T) {
 		t.Fatalf("unexpected reports: %+v", reports)
 	}
 }
+
+func TestRepositoryMaintainsLogReports(t *testing.T) {
+	database, err := db.Connect(config.DatabaseConfig{Driver: "sqlite3", DSN: "file:repo-log-report-test?mode=memory&cache=shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunMigrations(database, "../../migrations", "up"); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(database)
+	job := model.JobInfo{ID: 11, JobGroup: 1, ExecutorHandler: "demoHandler"}
+
+	first, err := repo.CreateTriggerLogWithAddress(job, "http://executor", "first trigger")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := repo.CreateTriggerLogWithAddress(job, "http://executor", "second trigger")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertReportCounts(t, repo, 2, 0, 0)
+
+	if err := repo.UpdateLogHandle(first.ID, 200, "success"); err != nil {
+		t.Fatal(err)
+	}
+	assertReportCounts(t, repo, 1, 1, 0)
+
+	if err := repo.UpdateLogHandle(second.ID, 500, "failed"); err != nil {
+		t.Fatal(err)
+	}
+	assertReportCounts(t, repo, 0, 1, 1)
+
+	if err := repo.UpdateLogHandle(second.ID, 200, "callback corrected"); err != nil {
+		t.Fatal(err)
+	}
+	assertReportCounts(t, repo, 0, 2, 0)
+}
+
+func assertReportCounts(t *testing.T, repo *Repository, running int, success int, fail int) {
+	t.Helper()
+	reports, err := repo.ListReports()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reports) != 1 {
+		t.Fatalf("want one report row, got %+v", reports)
+	}
+	if reports[0].RunningCount != running || reports[0].SucCount != success || reports[0].FailCount != fail {
+		t.Fatalf("unexpected report counts: got running=%d success=%d fail=%d, want running=%d success=%d fail=%d", reports[0].RunningCount, reports[0].SucCount, reports[0].FailCount, running, success, fail)
+	}
+}
