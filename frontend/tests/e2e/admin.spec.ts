@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-test('admin can login and create executor and job through UI', async ({ page }) => {
+async function loginAsAdmin(page: Page) {
   await page.goto('/login');
   await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
 
@@ -8,6 +8,10 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   await page.getByLabel('密码').fill('admin123');
   await page.getByRole('button', { name: /登\s*录/ }).click();
   await expect(page.getByRole('heading', { name: '运行概览' })).toBeVisible();
+}
+
+test('admin can login and create executor and job through UI', async ({ page }) => {
+  await loginAsAdmin(page);
 
   await page.getByRole('link', { name: '执行器管理' }).click();
   await expect(page.getByRole('heading', { name: '执行器管理' })).toBeVisible();
@@ -60,4 +64,76 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   });
   await expect(page.getByText('e2e job')).toBeVisible();
   await expect(page.getByText('FIRST / SERIAL_EXECUTION')).toBeVisible();
+});
+
+test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+
+  const logRows = [{
+    id: 42,
+    jobGroup: 1,
+    jobId: 7,
+    executorAddress: 'http://127.0.0.1:9999',
+    executorHandler: 'demoHandler',
+    triggerCode: 200,
+    triggerMsg: '',
+    handleCode: 0,
+    handleMsg: '',
+    triggerTime: '2026-06-06 10:00:00'
+  }];
+
+  await page.route('**/api/logs', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: logRows } });
+  });
+  await page.route('**/api/logs/42/rolling?*', async (route) => {
+    const fromLineNum = new URL(route.request().url()).searchParams.get('fromLineNum');
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: fromLineNum === '2'
+          ? { fromLineNum: 2, toLineNum: 2, content: 'second e2e line', end: true }
+          : { fromLineNum: 1, toLineNum: 1, content: 'first e2e line', end: false }
+      }
+    });
+  });
+  await page.route('**/joblog/logKill', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+  await page.route('**/joblog/clearLog', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+
+  await page.getByRole('link', { name: '调度日志' }).click();
+  await expect(page.getByRole('heading', { name: '调度日志' })).toBeVisible();
+  await expect(page.getByText('demoHandler')).toBeVisible();
+
+  await page.getByRole('button', { name: '查看日志' }).click();
+  await expect(page.getByText('first e2e line')).toBeVisible();
+  await page.getByRole('button', { name: '加载更多' }).click();
+  await expect(page.getByText(/first e2e line\s+second e2e line/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('first e2e line')).not.toBeVisible();
+
+  const killRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/joblog/logKill') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  const logRow = page.getByRole('row', { name: /42 7 .* demoHandler/ });
+  await logRow.getByRole('button', { name: /终止/ }).click();
+  await page.locator('.ant-popover').getByRole('button', { name: '终止' }).click();
+  const killPayload = (await killRequest).postData() ?? '';
+  expect(new URLSearchParams(killPayload).get('id')).toBe('42');
+
+  const clearRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/joblog/clearLog') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /清理日志/ }).click();
+  const clearPayload = new URLSearchParams((await clearRequest).postData() ?? '');
+  expect(clearPayload.get('jobGroup')).toBe('0');
+  expect(clearPayload.get('jobId')).toBe('0');
+  expect(clearPayload.get('type')).toBe('9');
 });
