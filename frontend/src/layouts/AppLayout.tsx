@@ -1,13 +1,27 @@
-import { BarChartOutlined, CalendarOutlined, ClusterOutlined, DashboardOutlined, FileTextOutlined, UserOutlined, TeamOutlined } from '@ant-design/icons';
-import { Layout, Menu, Typography } from 'antd';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { BarChartOutlined, CalendarOutlined, ClusterOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
+import { Button, Layout, Menu, Space, Typography } from 'antd';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { logout } from '../api/admin';
 import { useAuthStore } from '../stores/auth';
 
 const { Header, Sider, Content } = Layout;
 
 export function AppLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const role = useAuthStore((state) => state.user?.role);
+  const username = useAuthStore((state) => state.user?.username);
+  const clearSession = useAuthStore((state) => state.clear);
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onSettled: () => {
+      clearSession();
+      queryClient.clear();
+      navigate('/login', { replace: true });
+    }
+  });
   const items = [
     { key: '/', icon: <DashboardOutlined />, label: <Link to="/">运行概览</Link> },
     { key: '/job-groups', icon: <ClusterOutlined />, label: <Link to="/job-groups">执行器管理</Link> },
@@ -28,7 +42,19 @@ export function AppLayout() {
         />
       </Sider>
       <Layout>
-        <Header className="shell-header">XXL-JOB 兼容调度中心</Header>
+        <Header className="shell-header">
+          <span>XXL-JOB 兼容调度中心</span>
+          <Space>
+            {username ? <Typography.Text type="secondary">{username}</Typography.Text> : null}
+            <Button
+              icon={<LogoutOutlined />}
+              loading={logoutMutation.isPending}
+              onClick={() => logoutMutation.mutate()}
+            >
+              退出
+            </Button>
+          </Space>
+        </Header>
         <Content className="shell-content">
           <Outlet />
         </Content>

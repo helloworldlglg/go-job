@@ -13,6 +13,7 @@ import { useAuthStore } from '../src/stores/auth';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  useAuthStore.setState({ token: '', csrfToken: '', user: undefined });
 });
 
 describe('LoginPage', () => {
@@ -214,8 +215,31 @@ describe('JobsPage', () => {
 describe('AppLayout permissions', () => {
   it('hides user management for normal users', () => {
     useAuthStore.setState({ token: 'token', user: { username: 'demo', role: 0 } });
-    render(<MemoryRouter><AppLayout /></MemoryRouter>);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter><AppLayout /></MemoryRouter>
+      </QueryClientProvider>
+    );
     expect(screen.queryByText('用户权限')).not.toBeInTheDocument();
     expect(screen.getByText('个人信息')).toBeInTheDocument();
+  });
+
+  it('logs out from the shell header and clears the local session', async () => {
+    useAuthStore.setState({ token: 'token', csrfToken: 'csrf', user: { username: 'admin', role: 1 } });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter><AppLayout /></MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /退出/ }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/auth/logout'));
+    expect(useAuthStore.getState().token).toBe('');
+    expect(useAuthStore.getState().csrfToken).toBe('');
+    expect(useAuthStore.getState().user).toBeUndefined();
   });
 });

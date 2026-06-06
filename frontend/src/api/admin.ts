@@ -88,6 +88,10 @@ export async function login(username: string, password: string) {
   return data.data;
 }
 
+export async function logout() {
+  await api.post('/api/auth/logout');
+}
+
 export async function currentUser(): Promise<CurrentUser> {
   const { data } = await api.get('/api/me');
   return data.data;

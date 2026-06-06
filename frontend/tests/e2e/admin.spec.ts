@@ -64,6 +64,15 @@ test('admin can login and create executor and job through UI', async ({ page }) 
   });
   await expect(page.getByText('e2e job')).toBeVisible();
   await expect(page.getByText('FIRST / SERIAL_EXECUTION')).toBeVisible();
+
+  const logoutRequest = page.waitForRequest((request) =>
+    request.method() === 'POST' &&
+    request.url().includes('/api/auth/logout') &&
+    Boolean(request.headers()['x-csrf-token'])
+  );
+  await page.getByRole('button', { name: /退出/ }).click();
+  await logoutRequest;
+  await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
 });
 
 test('admin can inspect, kill, and clear logs through UI', async ({ page }) => {
