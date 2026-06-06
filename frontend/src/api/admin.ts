@@ -145,6 +145,11 @@ export async function saveJob(job: JobInfo) {
   await api.post('/api/jobs', job);
 }
 
+export async function previewNextTriggerTimes(scheduleType: string, scheduleConf: string): Promise<string[]> {
+  const { data } = await api.get('/jobinfo/nextTriggerTime', { params: { scheduleType, scheduleConf } });
+  return data.data ?? data.content ?? [];
+}
+
 export async function deleteJob(id: number) {
   await api.delete(`/api/jobs/${id}`);
 }

@@ -673,6 +673,19 @@ test('admin can edit, start, stop, trigger, and delete a job through UI', async 
     }
     await route.continue();
   });
+  await page.route('**/jobinfo/nextTriggerTime**', async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          `${url.searchParams.get('scheduleType')}-1`,
+          `${url.searchParams.get('scheduleConf')}-2`
+        ]
+      }
+    });
+  });
 
   await page.getByRole('link', { name: '任务管理' }).click();
   await expect(page.getByRole('heading', { name: '任务管理' })).toBeVisible();
@@ -683,6 +696,17 @@ test('admin can edit, start, stop, trigger, and delete a job through UI', async 
   const jobDialog = page.getByRole('dialog', { name: '新增 / 编辑任务' });
   await jobDialog.getByLabel('任务描述').fill('nightly import edited');
   await jobDialog.getByLabel('负责人').fill('release');
+  const previewRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' &&
+      url.pathname === '/jobinfo/nextTriggerTime' &&
+      url.searchParams.get('scheduleType') === 'CRON' &&
+      url.searchParams.get('scheduleConf') === '0 0 1 * * ?';
+  });
+  await jobDialog.getByRole('button', { name: '预览未来 5 次触发时间' }).click();
+  await previewRequest;
+  await expect(jobDialog.getByText('CRON-1')).toBeVisible();
+  await expect(jobDialog.getByText('0 0 1 * * ?-2')).toBeVisible();
   await page.getByText('高级配置').click();
   await jobDialog.getByLabel('失败重试次数').fill('3');
 
@@ -739,6 +763,34 @@ test('admin can edit, start, stop, trigger, and delete a job through UI', async 
   await page.locator('.ant-popover').filter({ hasText: '删除任务' }).getByRole('button', { name: /确\s*定/ }).click();
   await deleteRequest;
   await expect(page.getByText('nightly import edited')).not.toBeVisible();
+});
+
+test('admin sees schedule preview errors before saving a job', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/jobs', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+      return;
+    }
+    await route.fulfill({ json: { code: 200, msg: null, data: true } });
+  });
+  await page.route('**/jobinfo/nextTriggerTime**', async (route) => {
+    await route.fulfill({ status: 400, json: { code: 400, msg: '调度配置无效: invalid interval' } });
+  });
+
+  await page.getByRole('link', { name: '任务管理' }).click();
+  await page.getByRole('button', { name: /新增任务/ }).click();
+  const jobDialog = page.getByRole('dialog', { name: '新增 / 编辑任务' });
+  await jobDialog.getByLabel('任务描述').fill('preview check');
+  await jobDialog.getByLabel('执行器 ID').fill('1');
+  await jobDialog.getByLabel('负责人').fill('tester');
+  await jobDialog.getByLabel('调度类型').click();
+  await page.locator('.ant-select-dropdown').getByText('FIX_DELAY', { exact: true }).click();
+  await jobDialog.getByLabel('Cron / 间隔配置').fill('bad-value');
+
+  await jobDialog.getByRole('button', { name: '预览未来 5 次触发时间' }).click();
+  await expect(page.getByText('调度配置无效: invalid interval')).toBeVisible();
+  await expect(jobDialog.getByText('bad-value-2')).not.toBeVisible();
 });
 
 test('admin can backfill and save GLUE source through UI', async ({ page }) => {

@@ -2,7 +2,7 @@ import { CodeOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGlue, JobInfo, JobListFilters, deleteJob, getJobGlue, listJobGlueHistory, listJobs, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
+import { JobGlue, JobInfo, JobListFilters, deleteJob, getJobGlue, listJobGlueHistory, listJobs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -26,6 +26,7 @@ export function JobsPage() {
   const [open, setOpen] = useState(false);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
   const [filters, setFilters] = useState<JobListFilters>({});
+  const [nextTriggerTimes, setNextTriggerTimes] = useState<string[]>([]);
   const [form] = Form.useForm<JobInfo>();
   const [searchForm] = Form.useForm<JobListFilters>();
   const [glueForm] = Form.useForm<Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>>();
@@ -46,8 +47,18 @@ export function JobsPage() {
   const startMutation = useMutation({ mutationFn: startJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
   const stopMutation = useMutation({ mutationFn: stopJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }) });
   const triggerMutation = useMutation({ mutationFn: triggerJob, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['logs'] }) });
+  const previewMutation = useMutation({
+    mutationFn: ({ scheduleType, scheduleConf }: { scheduleType: string; scheduleConf: string }) => previewNextTriggerTimes(scheduleType, scheduleConf),
+    onSuccess: (times) => setNextTriggerTimes(times),
+    onError: (error: { response?: { data?: { msg?: string } } }) => {
+      setNextTriggerTimes([]);
+      message.error(error.response?.data?.msg ?? '预览失败');
+    }
+  });
   const openEditor = (job?: JobInfo) => {
     form.setFieldsValue({ ...jobDefaults, ...job });
+    setNextTriggerTimes([]);
+    previewMutation.reset();
     setOpen(true);
   };
   const openGlueEditor = (job: JobInfo) => {
@@ -146,6 +157,31 @@ export function JobsPage() {
           <Form.Item name="author" label="负责人" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="scheduleType" label="调度类型"><Select options={[{ value: 'CRON' }, { value: 'FIX_RATE' }, { value: 'FIX_DELAY' }]} /></Form.Item>
           <Form.Item name="scheduleConf" label="Cron / 间隔配置" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item label="触发时间预览">
+            <Space direction="vertical" size={8} style={{ width: '100%' }}>
+              <Button
+                onClick={async () => {
+                  const values = await form.validateFields(['scheduleType', 'scheduleConf']);
+                  previewMutation.mutate({
+                    scheduleType: values.scheduleType,
+                    scheduleConf: values.scheduleConf
+                  });
+                }}
+                loading={previewMutation.isPending}
+              >
+                预览未来 5 次触发时间
+              </Button>
+              {nextTriggerTimes.length > 0 ? (
+                <Space direction="vertical" size={4}>
+                  {nextTriggerTimes.map((time) => (
+                    <Typography.Text key={time} code>{time}</Typography.Text>
+                  ))}
+                </Space>
+              ) : (
+                <Typography.Text type="secondary">填写调度类型和配置后可预览未来 5 次触发时间</Typography.Text>
+              )}
+            </Space>
+          </Form.Item>
           <Form.Item name="executorHandler" label="JobHandler" rules={[{ required: true }]}><Input /></Form.Item>
           <Collapse items={[{ key: 'advanced', label: '高级配置', children: (
             <>
