@@ -1789,8 +1789,38 @@ describe('JobGroupsPage', () => {
     expect(screen.getByText('http://127.0.0.1:9998')).toBeInTheDocument();
     expect(screen.getByText('Legacy Manual')).toBeInTheDocument();
     expect(screen.getByText('手动录入')).toBeInTheDocument();
+    expect(screen.getAllByText('http://10.0.0.1:9999').length).toBeGreaterThan(0);
+    expect(screen.getByText('1 节点在线')).toBeInTheDocument();
+  });
+
+  it('shows manual addresses in the online node summary when no registry nodes are present', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 9,
+            appName: 'manual-online',
+            title: 'Manual Online',
+            addressType: 1,
+            registryList: '',
+            addressList: 'http://10.0.0.1:9999,http://10.0.0.2:9999'
+          }
+        ]
+      }
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('Manual Online')).toBeInTheDocument();
+    expect(screen.getByText('2 节点在线')).toBeInTheDocument();
     expect(screen.getByText('http://10.0.0.1:9999')).toBeInTheDocument();
-    expect(screen.getByText('离线')).toBeInTheDocument();
+    expect(screen.getByText('http://10.0.0.2:9999')).toBeInTheDocument();
+    expect(screen.queryByText('离线')).not.toBeInTheDocument();
   });
 
   it('maps executor editor fields to backend payload fields', () => {

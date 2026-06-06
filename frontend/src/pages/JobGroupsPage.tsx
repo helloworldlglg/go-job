@@ -12,6 +12,14 @@ function splitAddresses(value?: string) {
     .filter(Boolean);
 }
 
+function collectOnlineAddresses(group: Pick<JobGroup, 'registryList' | 'addressList'>) {
+  const registryAddresses = splitAddresses(group.registryList);
+  if (registryAddresses.length > 0) {
+    return registryAddresses;
+  }
+  return splitAddresses(group.addressList);
+}
+
 function renderAddressType(value?: number) {
   return value === 1 ? <Tag color="blue">手动录入</Tag> : <Tag color="green">自动注册</Tag>;
 }
@@ -85,9 +93,8 @@ export function JobGroupsPage() {
           { title: '地址类型', dataIndex: 'addressType', render: (value: number) => renderAddressType(value) },
           {
             title: '在线节点',
-            dataIndex: 'registryList',
-            render: (value: string) => {
-              const addresses = splitAddresses(value);
+            render: (_, record) => {
+              const addresses = collectOnlineAddresses(record);
               if (addresses.length === 0) {
                 return <Typography.Text type="secondary">离线</Typography.Text>;
               }
