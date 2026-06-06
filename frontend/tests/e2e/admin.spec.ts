@@ -326,6 +326,18 @@ test('admin can change profile password through UI', async ({ page }) => {
 
 test('admin can create a user through UI', async ({ page }) => {
   await loginAsAdmin(page);
+  await page.route('**/api/job-groups', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          { id: 1, appName: 'executor-a', title: '执行器 A' },
+          { id: 2, appName: 'executor-b', title: '执行器 B' }
+        ]
+      }
+    });
+  });
   await page.route('**/api/users', async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill({
@@ -347,8 +359,10 @@ test('admin can create a user through UI', async ({ page }) => {
   const userDialog = page.getByRole('dialog', { name: '新增用户' });
   await userDialog.getByRole('textbox').first().fill('ops-user');
   await userDialog.getByLabel('初始密码').fill('ops-pass-123');
-  await userDialog.getByRole('spinbutton').fill('0');
-  await userDialog.getByRole('textbox', { name: '执行器权限' }).fill('1,2');
+  await userDialog.getByRole('combobox', { name: '执行器权限' }).click();
+  await page.locator('.ant-select-dropdown').getByText('执行器 A (#1)', { exact: true }).click();
+  await userDialog.getByRole('combobox', { name: '执行器权限' }).click();
+  await page.locator('.ant-select-dropdown').getByText('执行器 B (#2)', { exact: true }).click();
 
   const userRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
@@ -367,6 +381,19 @@ test('admin can create a user through UI', async ({ page }) => {
 
 test('admin can edit a user through UI', async ({ page }) => {
   await loginAsAdmin(page);
+  await page.route('**/api/job-groups', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          { id: 1, appName: 'executor-a', title: '执行器 A' },
+          { id: 2, appName: 'executor-b', title: '执行器 B' },
+          { id: 3, appName: 'executor-c', title: '执行器 C' }
+        ]
+      }
+    });
+  });
   await page.route('**/api/users', async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill({
@@ -389,8 +416,10 @@ test('admin can edit a user through UI', async ({ page }) => {
   const userDialog = page.getByRole('dialog', { name: '编辑用户' });
   await expect(userDialog).toBeVisible();
   await expect(userDialog.getByRole('textbox').first()).toBeDisabled();
-  await userDialog.getByRole('spinbutton').fill('1');
-  await userDialog.getByRole('textbox', { name: '执行器权限' }).fill('2,3');
+  await userDialog.getByRole('combobox').nth(0).click();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(userDialog.getByText('执行器 A (#1)')).toBeVisible();
 
   const userRequest = page.waitForRequest((request) =>
     request.method() === 'POST' &&
@@ -403,7 +432,7 @@ test('admin can edit a user through UI', async ({ page }) => {
     id: 2,
     username: 'operator',
     role: 1,
-    permission: '2,3'
+    permission: '1'
   });
 });
 
@@ -413,6 +442,9 @@ test('admin can delete a user through UI', async ({ page }) => {
     { id: 1, username: 'admin', role: 1, permission: '' },
     { id: 3, username: 'temp-user', role: 0, permission: '1' }
   ];
+  await page.route('**/api/job-groups', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [{ id: 1, appName: 'executor-a', title: '执行器 A' }] } });
+  });
   await page.route('**/api/users', async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill({ json: { code: 200, msg: null, data: users } });
@@ -452,6 +484,18 @@ test('admin can search users through UI', async ({ page }) => {
     { id: 2, username: 'operator', role: 0, permission: '1' },
     { id: 3, username: 'auditor', role: 0, permission: '2' }
   ];
+  await page.route('**/api/job-groups', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          { id: 1, appName: 'executor-a', title: '执行器 A' },
+          { id: 2, appName: 'executor-b', title: '执行器 B' }
+        ]
+      }
+    });
+  });
   await page.route('**/api/users**', async (route) => {
     const request = route.request();
     if (request.method() !== 'GET') {
@@ -471,6 +515,8 @@ test('admin can search users through UI', async ({ page }) => {
   await page.getByRole('link', { name: '用户权限' }).click();
   await expect(page.getByText('operator')).toBeVisible();
   await expect(page.getByText('auditor')).toBeVisible();
+  await expect(page.getByText('执行器 A (#1)')).toBeVisible();
+  await expect(page.getByText('执行器 B (#2)')).toBeVisible();
 
   const searchRequest = page.waitForRequest((request) => {
     const url = new URL(request.url());

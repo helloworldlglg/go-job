@@ -1,17 +1,36 @@
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { User, UserListFilters, deleteUser, listUsers, saveUser } from '../api/admin';
+import { User, UserListFilters, deleteUser, listGroups, listUsers, saveUser } from '../api/admin';
+
+type UserFormValues = Omit<User, 'permission'> & {
+  permissionIds?: string[];
+};
+
+function splitPermission(permission: string) {
+  return permission
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+export function normalizePermission(permissionIds?: string[]) {
+  if (!permissionIds || permissionIds.length === 0) {
+    return '';
+  }
+  return Array.from(new Set(permissionIds.map((value) => value.trim()).filter(Boolean))).join(',');
+}
 
 export function UsersPage() {
   const [open, setOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User>();
   const [filters, setFilters] = useState<UserListFilters>({});
-  const [form] = Form.useForm<User>();
+  const [form] = Form.useForm<UserFormValues>();
   const [filterForm] = Form.useForm<UserListFilters>();
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['users', filters], queryFn: () => listUsers(filters) });
+  const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'permission-options'], queryFn: () => listGroups() });
   const mutation = useMutation({ mutationFn: saveUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
   const deleteMutation = useMutation({ mutationFn: deleteUser, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }) });
   const applyFilters = (values: UserListFilters) => {
@@ -26,7 +45,7 @@ export function UsersPage() {
   };
   const openEditor = (user?: User) => {
     setEditingUser(user);
-    form.setFieldsValue(user ? { ...user, password: '' } : { username: '', password: '', role: 0, permission: '' });
+    form.setFieldsValue(user ? { ...user, password: '', permissionIds: splitPermission(user.permission) } : { username: '', password: '', role: 0, permissionIds: [] });
     setOpen(true);
   };
   const closeEditor = () => {
@@ -67,7 +86,21 @@ export function UsersPage() {
         <Table rowKey="username" dataSource={data} columns={[
           { title: '用户名', dataIndex: 'username' },
           { title: '角色', dataIndex: 'role', render: (role: number) => role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag> },
-          { title: '执行器权限', dataIndex: 'permission' },
+          {
+            title: '执行器权限',
+            dataIndex: 'permission',
+            render: (permission: string) => {
+              const ids = splitPermission(permission);
+              if (ids.length === 0) {
+                return <Tag color="green">全部执行器</Tag>;
+              }
+              return ids.map((id) => {
+                const group = groups.find((item) => String(item.id) === id);
+                const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
+                return <Tag key={id}>{label}</Tag>;
+              });
+            }
+          },
           {
             title: '操作',
             render: (_, record) => (
@@ -82,7 +115,18 @@ export function UsersPage() {
         ]} />
       </Card>
       <Modal title={editingUser ? '编辑用户' : '新增用户'} open={open} onCancel={closeEditor} onOk={() => form.submit()}>
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(values, { onSuccess: closeEditor })} initialValues={{ role: 0, permission: '' }}>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={(values) => mutation.mutate({
+            id: values.id,
+            username: values.username,
+            password: values.password,
+            role: values.role,
+            permission: normalizePermission(values.permissionIds)
+          }, { onSuccess: closeEditor })}
+          initialValues={{ role: 0, permissionIds: [] }}
+        >
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input disabled={Boolean(editingUser)} /></Form.Item>
           <Form.Item
@@ -92,8 +136,30 @@ export function UsersPage() {
           >
             <Input.Password placeholder={editingUser ? '留空则不修改密码' : undefined} />
           </Form.Item>
-          <Form.Item name="role" label="角色"><InputNumber min={0} max={1} /></Form.Item>
-          <Form.Item name="permission" label="执行器权限"><Input placeholder="逗号分隔的执行器 ID，空表示不限制" /></Form.Item>
+          <Form.Item
+            name="role"
+            label="角色"
+            rules={[{ required: true }]}
+          >
+            <Select
+              options={[
+                { value: 1, label: '管理员' },
+                { value: 0, label: '普通用户' }
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="permissionIds" label="执行器权限">
+            <Select
+              mode="multiple"
+              allowClear
+              placeholder="空表示不限制"
+              optionFilterProp="label"
+              options={groups.map((group) => ({
+                value: String(group.id),
+                label: `${group.title} (#${group.id})`
+              }))}
+            />
+          </Form.Item>
         </Form>
       </Modal>
     </>

@@ -9,6 +9,7 @@ import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { api } from '../src/api/client';
 import { useAuthStore } from '../src/stores/auth';
+import { normalizePermission } from '../src/pages/UsersPage';
 
 afterEach(() => {
   cleanup();
@@ -225,6 +226,14 @@ describe('JobsPage', () => {
     }));
     expect(getSpy).toHaveBeenCalledWith('/api/jobs/1/glue/history');
   }, 10000);
+});
+
+describe('UsersPage', () => {
+  it('normalizes executor permission selections for backend payloads', () => {
+    expect(normalizePermission(['2', '1', '2', ''])).toBe('2,1');
+    expect(normalizePermission([])).toBe('');
+    expect(normalizePermission(undefined)).toBe('');
+  });
 });
 
 describe('AppLayout permissions', () => {
