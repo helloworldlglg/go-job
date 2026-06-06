@@ -68,6 +68,10 @@ body {
   white-space: pre-wrap;
 }
 
+.table-toolbar {
+  margin-bottom: 16px;
+}
+
 .report-chart {
   display: grid;
   gap: 10px;

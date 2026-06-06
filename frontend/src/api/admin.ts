@@ -168,6 +168,18 @@ export async function getRollingLog(id: number, fromLineNum = 1): Promise<Rollin
   return data.data;
 }
 
+export async function killLog(id: number) {
+  await api.post('/joblog/logKill', new URLSearchParams({ id: String(id) }));
+}
+
+export async function clearLogs(params: { jobGroup: number; jobId: number; type: number }) {
+  await api.post('/joblog/clearLog', new URLSearchParams({
+    jobGroup: String(params.jobGroup),
+    jobId: String(params.jobId),
+    type: String(params.type)
+  }));
+}
+
 export async function listReports(): Promise<LogReport[]> {
   const { data } = await api.get('/api/reports');
   return data.data;

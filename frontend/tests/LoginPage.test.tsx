@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { api } from '../src/api/client';
 import { useAuthStore } from '../src/stores/auth';
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
 });
 
@@ -88,6 +89,64 @@ describe('LogsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
     await waitFor(() => expect(screen.getByText(/first line\s+second line/)).toBeInTheDocument());
     expect(getSpy).toHaveBeenCalledWith('/api/logs/7/rolling', { params: { fromLineNum: 2 } });
+  });
+
+  it('kills a running log from the log page', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 9,
+              jobGroup: 1,
+              jobId: 3,
+              executorAddress: 'http://executor',
+              executorHandler: 'demoHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /终止/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认终止 9' }));
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/logKill', expect.any(URLSearchParams)));
+    expect((postSpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('9');
+  });
+
+  it('clears logs from the log page', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /清理日志/ }));
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/clearLog', expect.any(URLSearchParams)));
+    const clearBody = postSpy.mock.calls.find(([url]) => url === '/joblog/clearLog')?.[1] as URLSearchParams;
+    expect(clearBody.get('jobGroup')).toBe('0');
+    expect(clearBody.get('jobId')).toBe('0');
+    expect(clearBody.get('type')).toBe('9');
   });
 });
 
