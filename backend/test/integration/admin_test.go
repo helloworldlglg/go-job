@@ -322,6 +322,38 @@ func TestLogListFilters(t *testing.T) {
 	assertListCount(t, app, token, "/joblog/pageList?filterTime="+url.QueryEscape(futureRange), 0)
 }
 
+func TestClearLogBoundaries(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"clear-log-executor","title":"Clear Log Executor","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"clear one","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"clearOneHandler"}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"clear two","author":"tester","scheduleType":"CRON","scheduleConf":"0/10 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"clearTwoHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	postJSON(t, app, token, "/api/jobs/2/trigger", `{}`)
+
+	assertListCount(t, app, token, "/api/logs", 2)
+	req, _ := http.NewRequest(http.MethodPost, "/joblog/clearLog", strings.NewReader("jobGroup=1&jobId=1&type=99"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("invalid clearLog type: want 400 got %d", resp.StatusCode)
+	}
+	assertListCount(t, app, token, "/api/logs", 2)
+
+	postForm(t, app, token, csrfToken, "/joblog/clearLog", "jobGroup=1&jobId=1&type=9")
+	assertListCount(t, app, token, "/api/logs", 1)
+	assertListCount(t, app, token, "/api/logs?jobId=1", 0)
+	assertListCount(t, app, token, "/api/logs?jobId=2", 1)
+}
+
 func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	var runCalled atomic.Int64
 	var logCalled atomic.Int64
