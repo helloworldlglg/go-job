@@ -10,6 +10,7 @@ import (
 	"github.com/qingfang/go-job/backend/internal/config"
 	"github.com/qingfang/go-job/backend/internal/db"
 	"github.com/qingfang/go-job/backend/internal/router"
+	"github.com/qingfang/go-job/backend/internal/scheduler"
 	"github.com/qingfang/go-job/backend/internal/service"
 )
 
@@ -31,6 +32,9 @@ func NewApp(cfg config.Config, logger *slog.Logger) (*fiber.App, error) {
 		return c.Next()
 	})
 	router.New(app, cfg, repo)
+	if cfg.Scheduler.Enabled {
+		scheduler.New(cfg, repo, logger).Start()
+	}
 	return app, nil
 }
 

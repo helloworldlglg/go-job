@@ -107,6 +107,12 @@ func (r *Repository) ListJobs() ([]model.JobInfo, error) {
 	return rows, err
 }
 
+func (r *Repository) ListDueJobs(nowMillis int64, limit int) ([]model.JobInfo, error) {
+	var rows []model.JobInfo
+	err := r.db.Select(&rows, `SELECT * FROM xxl_job_info WHERE trigger_status=1 AND (trigger_next_time=0 OR trigger_next_time<=?) ORDER BY id ASC LIMIT ?`, nowMillis, limit)
+	return rows, err
+}
+
 func (r *Repository) GetJob(id int64) (*model.JobInfo, error) {
 	var row model.JobInfo
 	if err := r.db.Get(&row, `SELECT * FROM xxl_job_info WHERE id = ?`, id); err != nil {
@@ -142,6 +148,11 @@ func (r *Repository) DeleteJob(id int64) error {
 
 func (r *Repository) SetJobTriggerStatus(id int64, status int) error {
 	_, err := r.db.Exec(`UPDATE xxl_job_info SET trigger_status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, status, id)
+	return err
+}
+
+func (r *Repository) UpdateJobTriggerTime(id int64, lastTime int64, nextTime int64) error {
+	_, err := r.db.Exec(`UPDATE xxl_job_info SET trigger_last_time=?, trigger_next_time=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, lastTime, nextTime, id)
 	return err
 }
 

@@ -8,3 +8,5 @@ security:
   jwtSecret: "change-me"
 executor:
   token: "default_token"
+scheduler:
+  enabled: true

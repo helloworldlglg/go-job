@@ -12,7 +12,7 @@
 | Admin 接口 | `xxl-job-admin` Controller | `backend/internal/router` | In Progress |
 | Executor 协议 | `xxl-job-core` | `backend/pkg/protocol` | In Progress |
 | OpenAPI | 上游无完整现代 OpenAPI | `docs/api/openapi.yaml` | In Progress |
-| 调度策略 | admin/core | 待实现 scheduler 包 | Not Started |
+| 调度策略 | admin/core | `backend/internal/scheduler` 初版间隔触发 | In Progress |
 | 路由策略 | core route | 待实现 executor route 包 | Not Started |
 | 阻塞策略 | core/admin | API 字段已预留 | In Progress |
 | GLUE / 脚本任务 | admin/core | 表结构已预留 | In Progress |

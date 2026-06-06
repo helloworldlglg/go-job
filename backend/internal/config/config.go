@@ -3,11 +3,12 @@ package config
 import "os"
 
 type Config struct {
-	Env      string
-	HTTP     HTTPConfig
-	Database DatabaseConfig
-	Security SecurityConfig
-	Executor ExecutorConfig
+	Env       string
+	HTTP      HTTPConfig
+	Database  DatabaseConfig
+	Security  SecurityConfig
+	Executor  ExecutorConfig
+	Scheduler SchedulerConfig
 }
 
 type HTTPConfig struct {
@@ -27,6 +28,10 @@ type ExecutorConfig struct {
 	Token string
 }
 
+type SchedulerConfig struct {
+	Enabled bool
+}
+
 func Load() Config {
 	return Config{
 		Env: env("GO_JOB_ENV", "dev"),
@@ -42,6 +47,9 @@ func Load() Config {
 		},
 		Executor: ExecutorConfig{
 			Token: env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
+		},
+		Scheduler: SchedulerConfig{
+			Enabled: env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
 		},
 	}
 }

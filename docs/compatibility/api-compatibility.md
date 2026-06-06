@@ -43,7 +43,7 @@
 - Admin 写保护：登录后不安全方法 `POST`、`PUT`、`PATCH`、`DELETE` 必须携带与 JWT claim 匹配的 `X-CSRF-Token`；登录和 `/api/me` 响应提供当前 token 对应的 CSRF token。
 - Admin 授权：`role=1` 为管理员；普通用户访问 `/api/users` 和执行器写操作返回 403；普通用户的执行器和任务列表按 JWT `permission` 中的执行器 ID 过滤；任务写操作和触发操作按任务所属执行器校验。
 - Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
-- 手动触发：Go 版会选择执行器地址，写入 `xxl_job_log`，调用执行器 `/run`，并将返回码和消息写回 handle 结果；周期 scheduler 触发仍待补齐。
+- 手动触发和初版周期触发：Go 版会选择执行器地址，写入 `xxl_job_log`，调用执行器 `/run`，并将返回码和消息写回 handle 结果；当前 scheduler 覆盖 `FIX_RATE`、`FIX_DELAY` 秒级间隔和 `0/N * * * * ?` 形式 CRON，完整 CRON、路由、阻塞和重试仍待补齐。
 - Rolling Log：如果日志存在 `executor_address`，优先调用执行器 `/log` 拉取远程日志；执行器不可用时回退本地 trigger/handle 日志。
 
 ## 兼容性差异

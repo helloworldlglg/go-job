@@ -186,6 +186,39 @@ func TestManualTriggerCallsExecutorRun(t *testing.T) {
 	}
 }
 
+func TestSchedulerTriggersRunningJob(t *testing.T) {
+	var runCalled atomic.Int64
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		runCalled.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"scheduler run ok"}`))
+	}))
+	defer executor.Close()
+
+	cfg := testConfig()
+	cfg.Scheduler.Enabled = true
+	app, err := admin.NewApp(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"scheduler-executor","title":"Scheduler Executor","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"scheduled job","author":"tester","scheduleType":"FIX_RATE","scheduleConf":"1","executorRouteStrategy":"FIRST","executorHandler":"scheduledHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/start", `{}`)
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if runCalled.Load() > 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("scheduler did not call executor /run")
+}
+
 func TestNormalUserPermissions(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -304,6 +337,7 @@ func testConfig() config.Config {
 	cfg.Database.DSN = fmt.Sprintf("file:test-go-job-%d?mode=memory&cache=shared", atomic.AddInt64(&testDBSeq, 1))
 	cfg.Security.JWTSecret = "test-secret"
 	cfg.Executor.Token = "test-token"
+	cfg.Scheduler.Enabled = false
 	return cfg
 }
 
