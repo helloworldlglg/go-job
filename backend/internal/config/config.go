@@ -35,7 +35,8 @@ type ExecutorConfig struct {
 }
 
 type SchedulerConfig struct {
-	Enabled bool
+	Enabled               bool
+	MaxConcurrentTriggers int
 }
 
 type AlertConfig struct {
@@ -65,7 +66,8 @@ func Load() Config {
 			RegistryTTLSeconds: envInt("GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS", 90),
 		},
 		Scheduler: SchedulerConfig{
-			Enabled: env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
+			Enabled:               env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
+			MaxConcurrentTriggers: envInt("GO_JOB_SCHEDULER_MAX_CONCURRENT_TRIGGERS", 8),
 		},
 		Alert: AlertConfig{
 			WebhookURL:   env("GO_JOB_ALERT_WEBHOOK_URL", ""),
@@ -83,6 +85,13 @@ func (c ExecutorConfig) RegistryTTL() time.Duration {
 		return 90 * time.Second
 	}
 	return time.Duration(c.RegistryTTLSeconds) * time.Second
+}
+
+func (c SchedulerConfig) TriggerConcurrency() int {
+	if c.MaxConcurrentTriggers <= 0 {
+		return 8
+	}
+	return c.MaxConcurrentTriggers
 }
 
 func env(key, fallback string) string {

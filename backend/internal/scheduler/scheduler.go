@@ -13,13 +13,19 @@ import (
 )
 
 type Scheduler struct {
-	cfg    config.Config
-	repo   *service.Repository
-	logger *slog.Logger
+	cfg        config.Config
+	repo       *service.Repository
+	logger     *slog.Logger
+	triggerSem chan struct{}
 }
 
 func New(cfg config.Config, repo *service.Repository, logger *slog.Logger) *Scheduler {
-	return &Scheduler{cfg: cfg, repo: repo, logger: logger}
+	return &Scheduler{
+		cfg:        cfg,
+		repo:       repo,
+		logger:     logger,
+		triggerSem: make(chan struct{}, cfg.Scheduler.TriggerConcurrency()),
+	}
 }
 
 func (s *Scheduler) Start() {
@@ -41,20 +47,39 @@ func (s *Scheduler) tick(now time.Time) {
 		return
 	}
 	for _, job := range jobs {
+		if !s.acquireTriggerSlot(job.ID) {
+			break
+		}
 		next := nextScheduleTime(job, now).UnixMilli()
 		if err := s.repo.UpdateJobTriggerTime(job.ID, now.UnixMilli(), next); err != nil {
 			s.logger.Warn("scheduler update trigger time failed", "jobId", job.ID, "err", err)
+			s.releaseTriggerSlot()
 			continue
 		}
-		s.trigger(job.ID)
+		go s.trigger(job.ID)
 	}
 }
 
 func (s *Scheduler) trigger(jobID int64) {
+	defer s.releaseTriggerSlot()
 	_, err := trigger.NewRunner(s.cfg, s.repo).Trigger(jobID)
 	if err != nil {
 		s.logger.Warn("scheduler trigger failed", "jobId", jobID, "err", err)
 	}
+}
+
+func (s *Scheduler) acquireTriggerSlot(jobID int64) bool {
+	select {
+	case s.triggerSem <- struct{}{}:
+		return true
+	default:
+		s.logger.Warn("scheduler trigger concurrency limit reached", "jobId", jobID, "limit", cap(s.triggerSem))
+		return false
+	}
+}
+
+func (s *Scheduler) releaseTriggerSlot() {
+	<-s.triggerSem
 }
 
 func scheduleInterval(job model.JobInfo) time.Duration {

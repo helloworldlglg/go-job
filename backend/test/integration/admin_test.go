@@ -795,6 +795,72 @@ func TestSchedulerTriggersRunningJob(t *testing.T) {
 	t.Fatal("scheduler did not call executor /run")
 }
 
+func TestSchedulerLimitsConcurrentTriggers(t *testing.T) {
+	var active atomic.Int64
+	var maxActive atomic.Int64
+	var runCalled atomic.Int64
+	release := make(chan struct{})
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		current := active.Add(1)
+		for {
+			observed := maxActive.Load()
+			if current <= observed || maxActive.CompareAndSwap(observed, current) {
+				break
+			}
+		}
+		runCalled.Add(1)
+		<-release
+		active.Add(-1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"scheduler run ok"}`))
+	}))
+	defer executor.Close()
+	defer close(release)
+
+	cfg := testConfig()
+	cfg.Scheduler.Enabled = true
+	cfg.Scheduler.MaxConcurrentTriggers = 2
+	app, err := admin.NewApp(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"limited-scheduler-executor","title":"Limited Scheduler Executor","addressType":1,"addressList":%q}`, executor.URL))
+	for i := 0; i < 3; i++ {
+		postJSON(t, app, token, "/api/jobs", fmt.Sprintf(`{"jobGroup":1,"jobDesc":"scheduled job %d","author":"tester","scheduleType":"FIX_RATE","scheduleConf":"1","executorRouteStrategy":"FIRST","executorHandler":"scheduledHandler%d"}`, i+1, i+1))
+		postJSON(t, app, token, fmt.Sprintf("/api/jobs/%d/start", i+1), `{}`)
+	}
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if active.Load() == 2 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if active.Load() != 2 {
+		t.Fatalf("scheduler did not fill configured trigger slots, active=%d called=%d", active.Load(), runCalled.Load())
+	}
+
+	time.Sleep(1200 * time.Millisecond)
+	if maxActive.Load() > 2 {
+		t.Fatalf("scheduler exceeded trigger concurrency limit, max active=%d", maxActive.Load())
+	}
+
+	release <- struct{}{}
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if runCalled.Load() >= 3 {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("scheduler did not trigger queued due job after a slot was released, called=%d", runCalled.Load())
+}
+
 func TestNormalUserPermissions(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

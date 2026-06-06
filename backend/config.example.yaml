@@ -10,6 +10,7 @@ executor:
   token: "default_token"
 scheduler:
   enabled: true
+  maxConcurrentTriggers: 8
 alert:
   webhookURL: ""
   smtpHost: ""
