@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
@@ -849,6 +849,33 @@ describe('RequireAuth', () => {
     );
 
     await waitFor(() => expect(useAuthStore.getState().user).toEqual({ username: 'operator', role: 0, permission: '1', csrfToken: 'fresh-csrf' }));
+    expect(useAuthStore.getState().csrfToken).toBe('fresh-csrf');
+  });
+
+  it('renders protected route after hydrating session from legacy me content envelope', async () => {
+    useAuthStore.setState({ token: 'token', csrfToken: 'stale', user: undefined });
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        content: { username: 'operator', role: 0, permission: '1', csrfToken: 'fresh-csrf' }
+      }
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route element={<RequireAuth />}>
+              <Route path="/" element={<div>protected dashboard</div>} />
+            </Route>
+            <Route path="/login" element={<div>login page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('protected dashboard')).toBeInTheDocument();
+    expect(screen.queryByText('login page')).not.toBeInTheDocument();
     expect(useAuthStore.getState().csrfToken).toBe('fresh-csrf');
   });
 });
