@@ -43,7 +43,7 @@
 - Admin 写保护：登录后不安全方法 `POST`、`PUT`、`PATCH`、`DELETE` 必须携带与 JWT claim 匹配的 `X-CSRF-Token`；登录和 `/api/me` 响应提供当前 token 对应的 CSRF token。
 - Admin 授权：`role=1` 为管理员；普通用户访问 `/api/users` 和执行器写操作返回 403；普通用户的执行器和任务列表按 JWT `permission` 中的执行器 ID 过滤；任务写操作和触发操作按任务所属执行器校验。
 - Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
-- 执行器注册：`/api/executor/registry` 会写入 `xxl_job_registry`，执行器列表返回 90 秒内在线地址；scheduler tick 会清理过期注册项。
+- 执行器注册：`/api/executor/registry` 会写入 `xxl_job_registry`，执行器列表按 `GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS` 返回在线地址，默认 90 秒；scheduler tick 会按同一 TTL 清理过期注册项。
 - 手动触发和初版周期触发：Go 版会选择执行器地址，写入 `xxl_job_log`，调用执行器 `/run`，并将返回码和消息写回 handle 结果；`/run` 请求会传递 `executorBlockStrategy`、`executorTimeout`、`glueType` 等任务配置；`executorFailRetryCount` 会驱动失败重试，父任务最终成功后会按 `childJobId` 创建并触发子任务日志；执行器地址支持手动地址列表和在线注册地址列表，路由策略已覆盖 `FIRST`、`LAST`、`ROUND`、`RANDOM`、`CONSISTENT_HASH`、`FAILOVER`、`BUSYOVER` 和 `SHARDING_BROADCAST`，其中 `FAILOVER` 会调用 `/beat` 选择健康节点，`BUSYOVER` 会调用 `/idleBeat` 选择空闲节点，广播会生成多条日志并传递 `broadcastIndex` / `broadcastTotal`；示例执行器已按 `SERIAL_EXECUTION`、`DISCARD_LATER`、`COVER_EARLY` 处理同一 Job 的并发 `/run`，并让 `/idleBeat` 反映运行中状态；当前 scheduler 覆盖 `FIX_RATE`、`FIX_DELAY` 秒级间隔，以及 6/7 字段 CRON 中的 `*`、`?`、列表、范围和步长表达式；Quartz 特殊符号 `L`、`W`、`#`、`C`、别名月份/星期、生产级执行线程治理和告警通知仍待补齐。
 - Rolling Log：如果日志存在 `executor_address`，优先调用执行器 `/log` 拉取远程日志；执行器不可用时回退本地 trigger/handle 日志。
 

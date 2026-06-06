@@ -32,7 +32,7 @@ func (s *Scheduler) Start() {
 }
 
 func (s *Scheduler) tick(now time.Time) {
-	if err := s.repo.PruneExpiredRegistries(now.Add(-90 * time.Second)); err != nil {
+	if err := s.repo.PruneExpiredRegistries(now.Add(-s.cfg.Executor.RegistryTTL())); err != nil {
 		s.logger.Warn("scheduler prune expired registries failed", "err", err)
 	}
 	jobs, err := s.repo.ListDueJobs(now.UnixMilli(), 20)

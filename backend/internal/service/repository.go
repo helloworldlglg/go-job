@@ -11,11 +11,19 @@ import (
 )
 
 type Repository struct {
-	db *sqlx.DB
+	db          *sqlx.DB
+	registryTTL time.Duration
 }
 
 func NewRepository(db *sqlx.DB) *Repository {
-	return &Repository{db: db}
+	return &Repository{db: db, registryTTL: 90 * time.Second}
+}
+
+func (r *Repository) SetRegistryTTL(ttl time.Duration) {
+	if ttl <= 0 {
+		ttl = 90 * time.Second
+	}
+	r.registryTTL = ttl
 }
 
 func (r *Repository) SeedAdmin(username, password string) error {
@@ -75,7 +83,7 @@ func (r *Repository) ListGroups() ([]model.JobGroup, error) {
 	if err := r.db.Select(&rows, `SELECT * FROM xxl_job_group ORDER BY id DESC`); err != nil {
 		return nil, err
 	}
-	registryByApp, err := r.activeRegistryByApp(time.Now().Add(-90 * time.Second))
+	registryByApp, err := r.activeRegistryByApp(time.Now().Add(-r.registryTTL))
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +253,7 @@ func (r *Repository) ExecutorAddresses(groupID int64) ([]string, error) {
 		return addresses, nil
 	}
 	var rows []string
-	err = r.db.Select(&rows, `SELECT registry_value FROM xxl_job_registry WHERE registry_group='EXECUTOR' AND registry_key=? AND update_time>=? ORDER BY update_time DESC`, group.AppName, time.Now().Add(-90*time.Second).Format("2006-01-02 15:04:05"))
+	err = r.db.Select(&rows, `SELECT registry_value FROM xxl_job_registry WHERE registry_group='EXECUTOR' AND registry_key=? AND update_time>=? ORDER BY update_time DESC`, group.AppName, time.Now().Add(-r.registryTTL).Format("2006-01-02 15:04:05"))
 	if err != nil {
 		return nil, err
 	}

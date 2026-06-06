@@ -23,6 +23,7 @@ func NewApp(cfg config.Config, logger *slog.Logger) (*fiber.App, error) {
 		return nil, err
 	}
 	repo := service.NewRepository(database)
+	repo.SetRegistryTTL(cfg.Executor.RegistryTTL())
 	if err := repo.SeedAdmin("admin", "admin123"); err != nil {
 		return nil, err
 	}

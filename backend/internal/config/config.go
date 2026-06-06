@@ -1,6 +1,10 @@
 package config
 
-import "os"
+import (
+	"os"
+	"strconv"
+	"time"
+)
 
 type Config struct {
 	Env       string
@@ -25,7 +29,8 @@ type SecurityConfig struct {
 }
 
 type ExecutorConfig struct {
-	Token string
+	Token              string
+	RegistryTTLSeconds int
 }
 
 type SchedulerConfig struct {
@@ -46,7 +51,8 @@ func Load() Config {
 			JWTSecret: env("GO_JOB_JWT_SECRET", "change-me"),
 		},
 		Executor: ExecutorConfig{
-			Token: env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
+			Token:              env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
+			RegistryTTLSeconds: envInt("GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS", 90),
 		},
 		Scheduler: SchedulerConfig{
 			Enabled: env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
@@ -54,9 +60,28 @@ func Load() Config {
 	}
 }
 
+func (c ExecutorConfig) RegistryTTL() time.Duration {
+	if c.RegistryTTLSeconds <= 0 {
+		return 90 * time.Second
+	}
+	return time.Duration(c.RegistryTTLSeconds) * time.Second
+}
+
 func env(key, fallback string) string {
 	if value := os.Getenv(key); value != "" {
 		return value
 	}
 	return fallback
+}
+
+func envInt(key string, fallback int) int {
+	value := env(key, "")
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }
