@@ -8,7 +8,7 @@ import { JobsPage } from '../src/pages/JobsPage';
 import { LogsPage, toLogListFilters } from '../src/pages/LogsPage';
 import { ReportsPage } from '../src/pages/ReportsPage';
 import { api } from '../src/api/client';
-import { getRollingLog, previewNextTriggerTimes } from '../src/api/admin';
+import { getRollingLog, listGroups, listJobs, listLogs, listUsers, previewNextTriggerTimes } from '../src/api/admin';
 import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 
@@ -230,6 +230,96 @@ describe('JobsPage', () => {
 });
 
 describe('admin api compatibility helpers', () => {
+  it('reads legacy DataTables group list envelope', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        recordsTotal: 1,
+        recordsFiltered: 1,
+        data: [{ id: 3, appName: 'demo-app', title: 'Demo Group', addressType: 0 }]
+      }
+    });
+
+    await expect(listGroups({ appName: 'demo' })).resolves.toEqual([
+      { id: 3, appName: 'demo-app', title: 'Demo Group', addressType: 0 }
+    ]);
+  });
+
+  it('reads legacy DataTables job list envelope', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        recordsTotal: 1,
+        recordsFiltered: 1,
+        data: [{
+          id: 9,
+          jobGroup: 3,
+          jobDesc: 'legacy job',
+          author: 'tester',
+          scheduleType: 'CRON',
+          scheduleConf: '0/5 * * * * ?',
+          executorRouteStrategy: 'FIRST',
+          executorHandler: 'demoHandler'
+        }]
+      }
+    });
+
+    await expect(listJobs({ jobGroup: 3 })).resolves.toEqual([{
+      id: 9,
+      jobGroup: 3,
+      jobDesc: 'legacy job',
+      author: 'tester',
+      scheduleType: 'CRON',
+      scheduleConf: '0/5 * * * * ?',
+      executorRouteStrategy: 'FIRST',
+      executorHandler: 'demoHandler'
+    }]);
+  });
+
+  it('reads legacy DataTables user list envelope', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        recordsTotal: 1,
+        recordsFiltered: 1,
+        data: [{ id: 5, username: 'auditor', role: 0, permission: '2,3' }]
+      }
+    });
+
+    await expect(listUsers({ username: 'auditor' })).resolves.toEqual([
+      { id: 5, username: 'auditor', role: 0, permission: '2,3' }
+    ]);
+  });
+
+  it('reads legacy DataTables log list envelope', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        recordsTotal: 1,
+        recordsFiltered: 1,
+        data: [{
+          id: 12,
+          jobId: 7,
+          jobGroup: 3,
+          executorAddress: 'http://executor',
+          executorHandler: 'legacyHandler',
+          triggerCode: 200,
+          triggerMsg: 'ok',
+          handleCode: 200,
+          handleMsg: 'done'
+        }]
+      }
+    });
+
+    await expect(listLogs({ jobGroup: 3 })).resolves.toEqual([{
+      id: 12,
+      jobId: 7,
+      jobGroup: 3,
+      executorAddress: 'http://executor',
+      executorHandler: 'legacyHandler',
+      triggerCode: 200,
+      triggerMsg: 'ok',
+      handleCode: 200,
+      handleMsg: 'done'
+    }]);
+  });
+
   it('reads next trigger preview from legacy content field', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: {

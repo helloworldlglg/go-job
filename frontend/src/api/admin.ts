@@ -109,6 +109,23 @@ export interface JobGlue {
   updateTime?: string;
 }
 
+type LegacyPageEnvelope<T> = {
+  data?: T[] | T;
+  content?: T[] | T;
+  recordsTotal?: number;
+  recordsFiltered?: number;
+};
+
+function unwrapListData<T>(payload: { data?: T[] } & LegacyPageEnvelope<T>): T[] {
+  if (Array.isArray(payload.data)) {
+    return payload.data;
+  }
+  if (Array.isArray(payload.content)) {
+    return payload.content;
+  }
+  return [];
+}
+
 export async function login(username: string, password: string) {
   const { data } = await api.post('/api/auth/login', { username, password });
   return data.data;
@@ -125,7 +142,7 @@ export async function currentUser(): Promise<CurrentUser> {
 
 export async function listGroups(filters?: JobGroupListFilters): Promise<JobGroup[]> {
   const { data } = await api.get('/api/job-groups', { params: filters });
-  return data.data;
+  return unwrapListData<JobGroup>(data);
 }
 
 export async function saveGroup(group: JobGroup) {
@@ -138,7 +155,7 @@ export async function deleteGroup(id: number) {
 
 export async function listJobs(filters?: JobListFilters): Promise<JobInfo[]> {
   const { data } = await api.get('/api/jobs', { params: filters });
-  return data.data;
+  return unwrapListData<JobInfo>(data);
 }
 
 export async function saveJob(job: JobInfo) {
@@ -182,7 +199,7 @@ export async function saveJobGlue(id: number, glue: Pick<JobGlue, 'glueType' | '
 
 export async function listUsers(filters?: UserListFilters): Promise<User[]> {
   const { data } = await api.get('/api/users', { params: filters });
-  return data.data;
+  return unwrapListData<User>(data);
 }
 
 export async function saveUser(user: User) {
@@ -199,7 +216,7 @@ export async function changePassword(password: string) {
 
 export async function listLogs(filters?: LogListFilters): Promise<JobLog[]> {
   const { data } = await api.get('/api/logs', { params: filters });
-  return data.data;
+  return unwrapListData<JobLog>(data);
 }
 
 export async function getRollingLog(id: number, fromLineNum = 1): Promise<RollingLog> {
