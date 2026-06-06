@@ -54,3 +54,27 @@ type RegistryEntry struct {
 	RegistryValue string    `db:"registry_value" json:"registryValue"`
 	UpdateTime    time.Time `db:"update_time" json:"updateTime"`
 }
+
+type JobLog struct {
+	ID              int64      `db:"id" json:"id"`
+	JobGroup        int64      `db:"job_group" json:"jobGroup"`
+	JobID           int64      `db:"job_id" json:"jobId"`
+	ExecutorAddress string     `db:"executor_address" json:"executorAddress"`
+	ExecutorHandler string     `db:"executor_handler" json:"executorHandler"`
+	ExecutorParam   string     `db:"executor_param" json:"executorParam"`
+	TriggerTime     *time.Time `db:"trigger_time" json:"triggerTime"`
+	TriggerCode     int        `db:"trigger_code" json:"triggerCode"`
+	TriggerMsg      string     `db:"trigger_msg" json:"triggerMsg"`
+	HandleTime      *time.Time `db:"handle_time" json:"handleTime"`
+	HandleCode      int        `db:"handle_code" json:"handleCode"`
+	HandleMsg       string     `db:"handle_msg" json:"handleMsg"`
+}
+
+type LogReport struct {
+	ID           int64     `db:"id" json:"id"`
+	TriggerDay   time.Time `db:"trigger_day" json:"triggerDay"`
+	RunningCount int       `db:"running_count" json:"runningCount"`
+	SucCount     int       `db:"suc_count" json:"sucCount"`
+	FailCount    int       `db:"fail_count" json:"failCount"`
+	UpdateTime   time.Time `db:"update_time" json:"updateTime"`
+}

@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -37,6 +38,35 @@ func TestAdminLoginAndProtectedAPI(t *testing.T) {
 	}
 }
 
+func TestAuthenticatedAdminSurfaces(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	for _, path := range []string{"/api/users", "/api/logs", "/api/reports"} {
+		req, _ := http.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
+		}
+	}
+	req, _ := http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{"password":"new-password"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("change password: want 200 got %d", resp.StatusCode)
+	}
+}
+
 func TestExecutorRegistryRequiresToken(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -60,4 +90,28 @@ func testConfig() config.Config {
 	cfg.Security.JWTSecret = "test-secret"
 	cfg.Executor.Token = "test-token"
 	return cfg
+}
+
+func loginToken(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}) string {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"username":"admin","password":"admin123"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Data struct {
+			Token string `json:"token"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Data.Token == "" {
+		t.Fatal("empty token")
+	}
+	return body.Data.Token
 }

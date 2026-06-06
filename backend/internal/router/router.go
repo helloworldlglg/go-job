@@ -27,6 +27,9 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 
 	api := app.Group("/api", h.requireAuth)
 	api.Get("/me", h.me)
+	api.Get("/users", h.users)
+	api.Post("/users", h.saveUser)
+	api.Post("/profile/password", h.changePassword)
 	api.Get("/job-groups", h.groups)
 	api.Post("/job-groups", h.saveGroup)
 	api.Delete("/job-groups/:id", h.deleteGroup)
@@ -35,6 +38,8 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Post("/jobs/:id/start", h.startJob)
 	api.Post("/jobs/:id/stop", h.stopJob)
 	api.Post("/jobs/:id/trigger", h.triggerJob)
+	api.Get("/logs", h.logs)
+	api.Get("/reports", h.reports)
 
 	executor := app.Group("/api/executor")
 	executor.Post("/registry", h.registry)
@@ -80,6 +85,48 @@ func (h Handler) logout(c *fiber.Ctx) error {
 
 func (h Handler) me(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"code": 200, "data": c.Locals("claims")})
+}
+
+func (h Handler) users(c *fiber.Ctx) error {
+	rows, err := h.repo.ListUsers()
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func (h Handler) saveUser(c *fiber.Ctx) error {
+	var req struct {
+		model.User
+		Password string `json:"password"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if req.ID == 0 && req.Password == "" {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "新增用户必须设置密码"})
+	}
+	if err := h.repo.SaveUser(req.User, req.Password); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) changePassword(c *fiber.Ctx) error {
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if len(req.Password) < 8 {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "密码长度至少 8 位"})
+	}
+	claims := c.Locals("claims").(*auth.Claims)
+	if err := h.repo.ChangePassword(claims.Username, req.Password); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": true})
 }
 
 func (h Handler) groups(c *fiber.Ctx) error {
@@ -138,6 +185,22 @@ func (h Handler) stopJob(c *fiber.Ctx) error {
 
 func (h Handler) triggerJob(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": c.Params("id"), "status": "triggered"}})
+}
+
+func (h Handler) logs(c *fiber.Ctx) error {
+	rows, err := h.repo.ListLogs()
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func (h Handler) reports(c *fiber.Ctx) error {
+	rows, err := h.repo.ListReports()
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": rows})
 }
 
 func (h Handler) registry(c *fiber.Ctx) error {

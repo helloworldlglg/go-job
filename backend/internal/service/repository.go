@@ -41,6 +41,34 @@ func (r *Repository) FindUser(username string) (*model.User, error) {
 	return &user, nil
 }
 
+func (r *Repository) ListUsers() ([]model.User, error) {
+	var rows []model.User
+	err := r.db.Select(&rows, `SELECT * FROM xxl_job_user ORDER BY id DESC`)
+	return rows, err
+}
+
+func (r *Repository) SaveUser(user model.User, password string) error {
+	if user.ID == 0 {
+		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		_, err = r.db.Exec(`INSERT INTO xxl_job_user(username, password, role, permission) VALUES (?, ?, ?, ?)`, user.Username, string(hash), user.Role, user.Permission)
+		return err
+	}
+	_, err := r.db.Exec(`UPDATE xxl_job_user SET role=?, permission=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, user.Role, user.Permission, user.ID)
+	return err
+}
+
+func (r *Repository) ChangePassword(username, password string) error {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec(`UPDATE xxl_job_user SET password=?, updated_at=CURRENT_TIMESTAMP WHERE username=?`, string(hash), username)
+	return err
+}
+
 func (r *Repository) ListGroups() ([]model.JobGroup, error) {
 	var rows []model.JobGroup
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_group ORDER BY id DESC`)
@@ -88,4 +116,16 @@ func (r *Repository) SaveJob(job model.JobInfo) error {
 	_, err := r.db.Exec(`UPDATE xxl_job_info SET job_group=?, job_desc=?, author=?, alarm_email=?, schedule_type=?, schedule_conf=?, misfire_strategy=?, executor_route_strategy=?, executor_handler=?, executor_param=?, executor_block_strategy=?, executor_timeout=?, executor_fail_retry_count=?, glue_type=?, child_jobid=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`,
 		job.JobGroup, job.JobDesc, job.Author, job.AlarmEmail, job.ScheduleType, job.ScheduleConf, job.MisfireStrategy, job.ExecutorRouteStrategy, job.ExecutorHandler, job.ExecutorParam, job.ExecutorBlockStrategy, job.ExecutorTimeout, job.ExecutorFailRetryCount, job.GlueType, job.ChildJobID, job.ID)
 	return err
+}
+
+func (r *Repository) ListLogs() ([]model.JobLog, error) {
+	var rows []model.JobLog
+	err := r.db.Select(&rows, `SELECT * FROM xxl_job_log ORDER BY id DESC LIMIT 200`)
+	return rows, err
+}
+
+func (r *Repository) ListReports() ([]model.LogReport, error) {
+	var rows []model.LogReport
+	err := r.db.Select(&rows, `SELECT * FROM xxl_job_log_report ORDER BY trigger_day DESC LIMIT 30`)
+	return rows, err
 }

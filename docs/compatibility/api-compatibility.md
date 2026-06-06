@@ -7,6 +7,9 @@
 | 登录 | POST | `/api/auth/login` | `username`, `password` | Tested |
 | 登出 | POST | `/api/auth/logout` | Cookie / Token | In Progress |
 | 当前用户 | GET | `/api/me` | JWT claims | In Progress |
+| 用户列表 | GET | `/api/users` | `username`, `role`, `permission` | In Progress |
+| 保存用户 | POST | `/api/users` | `username`, `password`, `role`, `permission` | In Progress |
+| 修改密码 | POST | `/api/profile/password` | `password` | In Progress |
 | 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList` | In Progress |
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
 | 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `executorHandler` | In Progress |
@@ -14,6 +17,8 @@
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
 | 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`, 参数待扩展 | In Progress |
+| 调度日志 | GET | `/api/logs` | `jobId`, `triggerCode`, `handleCode` | In Progress |
+| 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount` | In Progress |
 
 ## Executor / Registry / Callback API
 

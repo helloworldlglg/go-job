@@ -1,12 +1,29 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from '../src/pages/LoginPage';
+import { ReportsPage } from '../src/pages/ReportsPage';
 
 describe('LoginPage', () => {
   it('renders login form', () => {
     render(<MemoryRouter><LoginPage /></MemoryRouter>);
     expect(screen.getByText('Go Job')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /登\s*录/ })).toBeInTheDocument();
+  });
+});
+
+describe('ReportsPage', () => {
+  it('renders report surface', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ReportsPage />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('运行报表')).toBeInTheDocument();
+    expect(screen.getAllByText('运行中').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('成功').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('失败').length).toBeGreaterThan(0);
   });
 });

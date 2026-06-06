@@ -10,6 +10,9 @@ import { DashboardPage } from './pages/DashboardPage';
 import { JobGroupsPage } from './pages/JobGroupsPage';
 import { JobsPage } from './pages/JobsPage';
 import { UsersPage } from './pages/UsersPage';
+import { LogsPage } from './pages/LogsPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { ProfilePage } from './pages/ProfilePage';
 import './styles/global.css';
 
 const queryClient = new QueryClient();
@@ -22,7 +25,10 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'job-groups', element: <JobGroupsPage /> },
       { path: 'jobs', element: <JobsPage /> },
-      { path: 'users', element: <UsersPage /> }
+      { path: 'logs', element: <LogsPage /> },
+      { path: 'reports', element: <ReportsPage /> },
+      { path: 'users', element: <UsersPage /> },
+      { path: 'profile', element: <ProfilePage /> }
     ]
   }
 ]);

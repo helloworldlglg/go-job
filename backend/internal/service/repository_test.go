@@ -28,3 +28,34 @@ func TestRepositoryGroupCRUD(t *testing.T) {
 		t.Fatalf("unexpected groups: %+v", groups)
 	}
 }
+
+func TestRepositoryUsersAndReports(t *testing.T) {
+	database, err := db.Connect(config.DatabaseConfig{Driver: "sqlite3", DSN: "file:repo-users-test?mode=memory&cache=shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunMigrations(database, "../../migrations", "up"); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(database)
+	if err := repo.SeedAdmin("admin", "admin123"); err != nil {
+		t.Fatal(err)
+	}
+	users, err := repo.ListUsers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 1 || users[0].Password == "admin123" {
+		t.Fatalf("unexpected users: %+v", users)
+	}
+	if err := repo.ChangePassword("admin", "new-password"); err != nil {
+		t.Fatal(err)
+	}
+	reports, err := repo.ListReports()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reports) != 0 {
+		t.Fatalf("unexpected reports: %+v", reports)
+	}
+}
