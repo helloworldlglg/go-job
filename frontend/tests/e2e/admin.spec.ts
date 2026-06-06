@@ -372,6 +372,62 @@ test('normal user sees forbidden message when clearing unauthorized logs', async
   await expect(page.getByText('无执行器权限')).toBeVisible();
 });
 
+test('normal user sees forbidden message when deleting an executor', async ({ page }) => {
+  await page.route('**/api/auth/login', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { token: 'operator-token', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/me', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: { username: 'operator', role: 0, permission: '1', csrfToken: 'operator-csrf' }
+      }
+    });
+  });
+  await page.route('**/api/job-groups', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        json: {
+          code: 200,
+          msg: null,
+          data: [{ id: 1, appName: 'allowed-group', title: 'Allowed Group', addressType: 0, registryList: '', addressList: '' }]
+        }
+      });
+      return;
+    }
+    await route.fulfill({ status: 403, json: { code: 403, msg: '无执行器权限' } });
+  });
+  await page.route('**/api/job-groups/1', async (route) => {
+    await route.fulfill({ status: 403, json: { code: 403, msg: '无执行器权限' } });
+  });
+  await page.route('**/api/jobs**', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/api/logs**', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+  await page.route('**/api/reports', async (route) => {
+    await route.fulfill({ json: { code: 200, msg: null, data: [] } });
+  });
+
+  await login(page, 'operator', 'operator123');
+
+  await page.getByRole('link', { name: '执行器管理' }).click();
+  await expect(page.getByRole('heading', { name: '执行器管理' })).toBeVisible();
+  const groupRow = page.getByRole('row', { name: /allowed-group.*Allowed Group/ });
+  await expect(groupRow).toBeVisible();
+  await groupRow.getByRole('button', { name: '删除' }).click();
+  await page.locator('.ant-popover').filter({ hasText: '删除执行器' }).getByRole('button', { name: /确\s*定/ }).click();
+  await expect(page.getByText('无执行器权限')).toBeVisible();
+});
+
 test('admin can view live dashboard summaries and recent logs', async ({ page }) => {
   await page.route('**/api/jobs', async (route) => {
     await route.fulfill({
