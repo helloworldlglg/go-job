@@ -1769,6 +1769,7 @@ describe('JobsPage', () => {
       throw new Error(`unexpected GET ${url}`);
     });
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -1780,6 +1781,7 @@ describe('JobsPage', () => {
     fireEvent.click(within(row).getByRole('button', { name: '触发' }));
 
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/10/trigger'));
+    await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已触发'));
   });
 
   it('shows backend validation message when triggering a job fails', async () => {
