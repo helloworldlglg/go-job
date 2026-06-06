@@ -269,6 +269,41 @@ test('admin can search executors through UI', async ({ page }) => {
   await expect(page.getByText('report-worker')).not.toBeVisible();
 });
 
+test('admin can inspect aggregated online executor nodes through UI', async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.route('**/api/job-groups**', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: null,
+        data: [
+          {
+            id: 5,
+            appName: 'billing-worker',
+            title: 'Billing Worker',
+            addressType: 0,
+            registryList: 'http://127.0.0.1:9999,http://127.0.0.1:9998',
+            addressList: ''
+          },
+          {
+            id: 6,
+            appName: 'report-worker',
+            title: 'Report Worker',
+            addressType: 0,
+            registryList: '',
+            addressList: ''
+          }
+        ]
+      }
+    });
+  });
+
+  await page.getByRole('link', { name: '执行器管理' }).click();
+  await expect(page.getByRole('heading', { name: '执行器管理' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /billing-worker.*2 节点在线.*127.0.0.1:9999.*127.0.0.1:9998/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /report-worker.*离线/ })).toBeVisible();
+});
+
 test('admin can change profile password through UI', async ({ page }) => {
   await loginAsAdmin(page);
   await page.route('**/api/profile/password', async (route) => {

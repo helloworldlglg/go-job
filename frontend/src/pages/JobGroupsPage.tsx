@@ -1,8 +1,15 @@
 import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Form, Input, Modal, Popconfirm, Space, Table, Typography, message } from 'antd';
+import { Button, Card, Form, Input, Modal, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobGroup, JobGroupListFilters, deleteGroup, listGroups, saveGroup } from '../api/admin';
+
+function splitAddresses(value?: string) {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 export function JobGroupsPage() {
   const [open, setOpen] = useState(false);
@@ -53,7 +60,28 @@ export function JobGroupsPage() {
           { title: 'AppName', dataIndex: 'appName' },
           { title: '名称', dataIndex: 'title' },
           { title: '地址类型', dataIndex: 'addressType' },
-          { title: '注册地址', dataIndex: 'registryList' },
+          {
+            title: '在线节点',
+            dataIndex: 'registryList',
+            render: (value: string) => {
+              const addresses = splitAddresses(value);
+              if (addresses.length === 0) {
+                return <Typography.Text type="secondary">离线</Typography.Text>;
+              }
+              return (
+                <Space direction="vertical" size={4}>
+                  <Space wrap>
+                    <Tag color="green">{addresses.length} 节点在线</Tag>
+                  </Space>
+                  {addresses.map((address) => (
+                    <Typography.Text copyable code key={address}>
+                      {address}
+                    </Typography.Text>
+                  ))}
+                </Space>
+              );
+            }
+          },
           { title: '手动地址', dataIndex: 'addressList' },
           { title: '操作', render: (_, record) => (
             <Space>
