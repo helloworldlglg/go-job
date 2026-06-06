@@ -311,6 +311,9 @@ func TestLogListFilters(t *testing.T) {
 	assertListCount(t, app, token, "/api/logs?executorHandler=success", 1)
 	assertListCount(t, app, token, "/joblog/pageList?jobGroup=2&jobId=2&logStatus=2&executorHandler=failed", 1)
 	assertListCount(t, app, token, "/joblog/pageList?jobGroup=1&logStatus=2", 0)
+	assertLegacyLogPage(t, app, token, "/joblog/pageList?start=0&length=1", 2, 1)
+	assertLegacyLogPage(t, app, token, "/joblog/pageList?start=1&length=1", 2, 1)
+	assertLegacyLogPage(t, app, token, "/joblog/pageList?jobGroup=2&start=0&length=10", 1, 1)
 
 	allLogsRange := fmt.Sprintf("%s - %s",
 		time.Now().Add(-time.Hour).Format("2006-01-02 15:04:05"),
@@ -1397,6 +1400,32 @@ func assertListCount(t *testing.T, app interface {
 	}
 	if len(body.Data) != want {
 		t.Fatalf("%s: want %d row(s), got %d", path, want, len(body.Data))
+	}
+}
+
+func assertLegacyLogPage(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, path string, wantTotal int, wantData int) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, path, nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
+	}
+	var body struct {
+		RecordsTotal    int                      `json:"recordsTotal"`
+		RecordsFiltered int                      `json:"recordsFiltered"`
+		Data            []map[string]interface{} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.RecordsTotal != wantTotal || body.RecordsFiltered != wantTotal || len(body.Data) != wantData {
+		t.Fatalf("%s: want total=%d data=%d, got total=%d filtered=%d data=%d", path, wantTotal, wantData, body.RecordsTotal, body.RecordsFiltered, len(body.Data))
 	}
 }
 

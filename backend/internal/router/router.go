@@ -589,7 +589,20 @@ func (h Handler) logs(c *fiber.Ctx) error {
 		rows = filtered
 	}
 	rows = filterLogs(rows, parseLogListFilter(c))
+	if c.Path() == "/joblog/pageList" {
+		total := len(rows)
+		return c.JSON(fiber.Map{
+			"recordsTotal":    total,
+			"recordsFiltered": total,
+			"data":            paginateLogs(rows, parsePageBounds(c, total)),
+		})
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+type pageBounds struct {
+	Start  int
+	Length int
 }
 
 type logListFilter struct {
@@ -633,6 +646,32 @@ func parseLogListFilter(c *fiber.Ctx) logListFilter {
 		filter.TriggerEnd = end
 	}
 	return filter
+}
+
+func parsePageBounds(c *fiber.Ctx, total int) pageBounds {
+	start, err := strconv.Atoi(firstRequestValue(c, "start"))
+	if err != nil || start < 0 {
+		start = 0
+	}
+	length, err := strconv.Atoi(firstRequestValue(c, "length"))
+	if err != nil {
+		length = 10
+	}
+	if length < 0 {
+		length = total
+	}
+	return pageBounds{Start: start, Length: length}
+}
+
+func paginateLogs(rows []model.JobLog, bounds pageBounds) []model.JobLog {
+	if bounds.Start >= len(rows) {
+		return []model.JobLog{}
+	}
+	end := len(rows)
+	if bounds.Length >= 0 && bounds.Start+bounds.Length < end {
+		end = bounds.Start + bounds.Length
+	}
+	return rows[bounds.Start:end]
 }
 
 func parseLogFilterTime(value string) (*time.Time, *time.Time) {
