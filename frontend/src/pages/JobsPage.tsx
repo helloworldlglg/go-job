@@ -835,6 +835,9 @@ export function JobsPage() {
                   {t.routeBlockMisfireText(triggerJobRecord.executorRouteStrategy ?? 'FIRST', triggerJobRecord.executorBlockStrategy ?? 'SERIAL_EXECUTION', triggerJobRecord.misfireStrategy ?? 'DO_NOTHING')}
                 </Typography.Text>
                 <Typography.Text type="secondary">
+                  {t.retryTimeoutText(triggerJobRecord.executorFailRetryCount ?? 0, triggerJobRecord.executorTimeout ?? 0)}
+                </Typography.Text>
+                <Typography.Text type="secondary">
                   {t.defaultTaskParamText(triggerJobRecord.executorParam || t.noJobParam)}
                 </Typography.Text>
                 <Typography.Text type="secondary">
