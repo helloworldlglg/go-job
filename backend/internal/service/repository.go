@@ -173,8 +173,18 @@ func (r *Repository) DeleteGroup(id int64) error {
 	if count > 0 {
 		return ErrDeleteGroupWithJobs
 	}
-	_, err := r.db.Exec(`DELETE FROM xxl_job_group WHERE id = ?`, id)
-	return err
+	result, err := r.db.Exec(`DELETE FROM xxl_job_group WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *Repository) RegisterExecutor(appName, address string) error {

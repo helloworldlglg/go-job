@@ -167,6 +167,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeEntityMutation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -277,6 +279,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeEntityMutation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -398,6 +402,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeEntityMutation"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -442,6 +448,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeEntityMutation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -479,6 +487,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeJobStatus"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -498,6 +508,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeJobStatus"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -523,6 +535,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeJobTrigger"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -654,6 +668,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeKillLog"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
