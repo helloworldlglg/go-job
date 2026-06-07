@@ -3139,7 +3139,7 @@ describe('JobGroupsPage', () => {
   });
 
   it('submits an edited executor and shows a success message', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
         data: [
           {
@@ -3178,6 +3178,8 @@ describe('JobGroupsPage', () => {
       addressList: 'http://10.0.0.2:9999'
     }));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已保存'));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/job-groups')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑执行器' })).not.toBeInTheDocument());
   });
 
   it('backfills auto registration mode without stale manual addresses when editing an automatic executor', async () => {
