@@ -1,4 +1,5 @@
 import { Space, Typography } from 'antd';
+import { useLocaleText } from '../locales';
 
 type LogMessageBlockProps = {
   triggerMsg?: string;
@@ -16,16 +17,17 @@ function firstMeaningfulLine(value?: string, fallback?: string) {
 }
 
 export function LogMessageBlock({ triggerMsg, handleMsg, compact = false }: LogMessageBlockProps) {
-  const triggerSummary = firstMeaningfulLine(triggerMsg, '无触发消息');
-  const handleSummary = firstMeaningfulLine(handleMsg, '无执行消息');
+  const t = useLocaleText();
+  const triggerSummary = firstMeaningfulLine(triggerMsg, t.noTriggerMessage);
+  const handleSummary = firstMeaningfulLine(handleMsg, t.noHandleMessage);
 
   if (compact) {
     return (
       <Space direction="vertical" size={4}>
-        <Typography.Text ellipsis={{ tooltip: triggerMsg || '无触发消息' }}>
+        <Typography.Text ellipsis={{ tooltip: triggerMsg || t.noTriggerMessage }}>
           {triggerSummary}
         </Typography.Text>
-        <Typography.Text type="secondary" ellipsis={{ tooltip: handleMsg || '无执行消息' }}>
+        <Typography.Text type="secondary" ellipsis={{ tooltip: handleMsg || t.noHandleMessage }}>
           {handleSummary}
         </Typography.Text>
       </Space>
@@ -35,15 +37,15 @@ export function LogMessageBlock({ triggerMsg, handleMsg, compact = false }: LogM
   return (
     <Space direction="vertical" size={8} style={{ width: '100%' }}>
       <Space direction="vertical" size={4} style={{ width: '100%' }}>
-        <Typography.Text>触发消息</Typography.Text>
+        <Typography.Text>{t.triggerMessageLabel}</Typography.Text>
         <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>
-          {triggerMsg?.trim() || '无触发消息'}
+          {triggerMsg?.trim() || t.noTriggerMessage}
         </Typography.Paragraph>
       </Space>
       <Space direction="vertical" size={4} style={{ width: '100%' }}>
-        <Typography.Text type="secondary">执行消息</Typography.Text>
+        <Typography.Text type="secondary">{t.handleMessageLabel}</Typography.Text>
         <Typography.Paragraph type="secondary" style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>
-          {handleMsg?.trim() || '无执行消息'}
+          {handleMsg?.trim() || t.noHandleMessage}
         </Typography.Paragraph>
       </Space>
     </Space>

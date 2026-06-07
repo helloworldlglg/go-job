@@ -339,4 +339,12 @@ export const zhCN = {
   noAvailableOnlineNodeSummary: (registry: number, manual: number) => `注册 ${registry} / 手动 ${manual}，当前无可用在线节点`,
   appNameText: (appName: string) => `AppName: ${appName}`,
   currentSettingSummary: (summary: string) => `当前设置为 ${summary}。`
+  ,
+  changePasswordFailed: '修改密码失败',
+  noTriggerMessage: '无触发消息',
+  noHandleMessage: '无执行消息',
+  triggerMessageLabel: '触发消息',
+  handleMessageLabel: '执行消息',
+  csrfMissingShort: '缺失',
+  createdUpdatedCsrfSummary: (createdAt: string, updatedAt: string, csrf: string) => `创建 ${createdAt} / 更新 ${updatedAt} / CSRF ${csrf}`
 };

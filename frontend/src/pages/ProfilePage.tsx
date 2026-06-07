@@ -51,7 +51,7 @@ export function ProfilePage() {
       navigate('/login', { replace: true });
     },
     onError: (error) => {
-      message.error(getErrorMessage(error, '修改密码失败'));
+      message.error(getErrorMessage(error, t.changePasswordFailed));
     }
   });
   return (
@@ -73,7 +73,7 @@ export function ProfilePage() {
             {permissionIds.length === 0 ? t.currentAccountAccessAll : t.currentAccountAccessScoped(permissionIds.length)}
           </Typography.Text>
           <Typography.Text type="secondary">
-            {`创建 ${user?.createdAt || '-'} / 更新 ${user?.updatedAt || '-'} / CSRF ${user?.csrfToken ? `${user.csrfToken.slice(0, 8)}...` : '缺失'}`}
+            {t.createdUpdatedCsrfSummary(user?.createdAt || '-', user?.updatedAt || '-', user?.csrfToken ? `${user.csrfToken.slice(0, 8)}...` : t.csrfMissingShort)}
           </Typography.Text>
         </Space>
         <Descriptions column={1} size="small">
@@ -88,7 +88,7 @@ export function ProfilePage() {
                 <Space wrap>
                   {permissionIds.map((id) => {
                     const group = groups.find((item) => String(item.id) === id);
-                    const label = group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`;
+                    const label = group ? `${group.title} (ID ${id})` : t.executorIdTag(id);
                     return <Tag key={id}>{label}</Tag>;
                   })}
                 </Space>

@@ -67,7 +67,7 @@ export function AppLayout() {
               <Space size={4} wrap>
                 {permissionIds.map((id) => {
                   const group = groups.find((item) => String(item.id) === id);
-                  return <Tag key={id}>{group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`}</Tag>;
+                  return <Tag key={id}>{group ? `${group.title} (ID ${id})` : t.executorIdTag(id)}</Tag>;
                 })}
               </Space>
             ) : null}

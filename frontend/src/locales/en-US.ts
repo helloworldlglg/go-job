@@ -339,4 +339,12 @@ export const enUS = {
   noAvailableOnlineNodeSummary: (registry: number, manual: number) => `Registry ${registry} / Manual ${manual}, no online nodes available`,
   appNameText: (appName: string) => `AppName: ${appName}`,
   currentSettingSummary: (summary: string) => `Current setting is ${summary}.`
+  ,
+  changePasswordFailed: 'Failed to change password',
+  noTriggerMessage: 'No trigger message',
+  noHandleMessage: 'No handle message',
+  triggerMessageLabel: 'Trigger Message',
+  handleMessageLabel: 'Handle Message',
+  csrfMissingShort: 'Missing',
+  createdUpdatedCsrfSummary: (createdAt: string, updatedAt: string, csrf: string) => `Created ${createdAt} / Updated ${updatedAt} / CSRF ${csrf}`
 };
