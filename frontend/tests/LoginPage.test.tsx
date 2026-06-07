@@ -1126,7 +1126,27 @@ describe('LogsPage', () => {
   it('shows success message after clearing logs', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
-        return { data: { data: [] } };
+        const logListCallCount = getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/logs').length;
+        return logListCallCount >= 2
+          ? { data: { data: [] } }
+          : {
+              data: {
+                data: [
+                  {
+                    id: 31,
+                    jobId: 9,
+                    jobGroup: 7,
+                    executorAddress: 'http://127.0.0.1:9999',
+                    executorHandler: 'demoHandler',
+                    triggerCode: 200,
+                    triggerMsg: 'ok',
+                    handleCode: 200,
+                    handleMsg: 'done',
+                    triggerTime: '2024-01-01 10:00:00'
+                  }
+                ]
+              }
+            };
       }
       throw new Error(`unexpected GET ${url}`);
     });
@@ -1144,6 +1164,7 @@ describe('LogsPage', () => {
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/clearLog', expect.any(URLSearchParams)));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已清理'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/logs')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('row', { name: /31 9 http:\/\/127.0.0.1:9999 demoHandler/ })).not.toBeInTheDocument());
   });
 
   it('clears logs with the currently selected executor and job scope', async () => {
