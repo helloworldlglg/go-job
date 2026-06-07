@@ -259,6 +259,10 @@ export function ReportsPage() {
                 )
               },
               {
+                title: '调度备注 / 执行备注',
+                render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
+              },
+              {
                 title: '状态',
                 render: (_, record) => {
                   if (record.triggerCode !== 200) {

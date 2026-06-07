@@ -205,6 +205,10 @@ export function DashboardPage() {
             )
           },
           {
+            title: '调度备注 / 执行备注',
+            render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
+          },
+          {
             title: '地址',
             render: (_, record) => (
               <>
@@ -217,10 +221,6 @@ export function DashboardPage() {
           {
             title: '状态',
             render: (_, record) => renderRecentLogStatus(record.triggerCode, record.handleCode)
-          },
-          {
-            title: '触发消息 / 执行消息',
-            render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
           },
           { title: '触发时间', dataIndex: 'triggerTime' },
           { title: '完成时间', dataIndex: 'handleTime' },
