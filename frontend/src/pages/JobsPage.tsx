@@ -255,9 +255,12 @@ export function JobsPage() {
   });
   const triggerMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number; payload?: { executorParam?: string; addressList?: string } }) => triggerJob(id, payload),
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
+      handleTriggerSuccess(result);
+      setTriggerJobRecord(null);
+      triggerForm.resetFields();
     },
     onError: (error) => message.error(getErrorMessage(error, t.triggerJobFailed))
   });
@@ -792,12 +795,6 @@ export function JobsPage() {
               payload: {
                 executorParam: values.executorParam?.trim() || undefined,
                 addressList: values.addressList?.trim() || undefined
-              }
-            }, {
-              onSuccess: (result) => {
-                handleTriggerSuccess(result);
-                setTriggerJobRecord(null);
-                triggerForm.resetFields();
               }
             });
           }}
