@@ -73,6 +73,7 @@ export function LogsPage() {
     onSuccess: () => {
       message.success('已终止');
       queryClient.invalidateQueries({ queryKey: ['logs'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
     onError: (error) => message.error(getErrorMessage(error, '终止日志失败'))
   });
