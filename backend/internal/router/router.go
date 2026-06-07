@@ -567,7 +567,7 @@ func (h Handler) jobByID(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": job})
+	return c.JSON(fiber.Map{"code": 200, "data": job, "content": job})
 }
 
 func (h Handler) getGlue(c *fiber.Ctx) error {
@@ -588,7 +588,7 @@ func (h Handler) getGlue(c *fiber.Ctx) error {
 		}
 		glue = &model.JobGlue{JobID: id, GlueType: job.GlueType, GlueRemark: "init"}
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": glue})
+	return c.JSON(fiber.Map{"code": 200, "data": glue, "content": glue})
 }
 
 func (h Handler) listGlue(c *fiber.Ctx) error {
@@ -602,7 +602,7 @@ func (h Handler) listGlue(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": rows})
+	return c.JSON(fiber.Map{"code": 200, "data": rows, "content": rows})
 }
 
 func (h Handler) saveGlue(c *fiber.Ctx) error {
@@ -783,7 +783,7 @@ func (h Handler) logDetail(c *fiber.Ctx) error {
 	if !canAccessGroup(c.Locals("claims").(*auth.Claims), row.JobGroup) {
 		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": row})
+	return c.JSON(fiber.Map{"code": 200, "data": row, "content": row})
 }
 
 type pageBounds struct {
@@ -1262,7 +1262,8 @@ func (h Handler) registry(c *fiber.Ctx) error {
 	if err := h.repo.RegisterExecutor(req.RegistryKey, req.RegistryValue); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+	summary := "success"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) callback(c *fiber.Ctx) error {
@@ -1284,14 +1285,16 @@ func (h Handler) callback(c *fiber.Ctx) error {
 			return err
 		}
 	}
-	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+	summary := "success"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "summary": summary, "count": len(req)}, "content": summary, "msg": summary})
 }
 
 func (h Handler) beat(c *fiber.Ctx) error {
 	if !h.validExecutorToken(c) {
 		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "执行器鉴权失败"})
 	}
-	return c.JSON(fiber.Map{"code": 200, "msg": "success"})
+	summary := "success"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) requireAuth(c *fiber.Ctx) error {
