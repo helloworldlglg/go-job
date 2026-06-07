@@ -50,6 +50,8 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 
 	api := app.Group("/api", h.requireAuth)
 	api.Get("/me", h.me)
+	api.Get("/system-config", h.requireAdmin, h.systemConfig)
+	api.Post("/system-config", h.requireAdmin, h.saveSystemConfig)
 	api.Get("/users", h.requireAdmin, h.users)
 	api.Get("/users/:id", h.requireAdmin, h.userByID)
 	api.Post("/users", h.requireAdmin, h.saveUser)
@@ -161,6 +163,57 @@ func (h Handler) me(c *fiber.Ctx) error {
 		"permission": claims.Permission,
 		"csrfToken":  claims.CSRFToken,
 	}})
+}
+
+func (h Handler) systemConfig(c *fiber.Ctx) error {
+	rows, err := h.repo.ListSystemConfigs()
+	if err != nil {
+		return err
+	}
+	configs := []fiber.Map{
+		{"key": "executor.token", "value": h.cfg.Executor.Token, "source": "runtime"},
+		{"key": "executor.registryTTLSeconds", "value": strconv.Itoa(h.cfg.Executor.RegistryTTLSeconds), "source": "runtime"},
+		{"key": "scheduler.enabled", "value": strconv.FormatBool(h.cfg.Scheduler.Enabled), "source": "runtime"},
+		{"key": "scheduler.maxConcurrentTriggers", "value": strconv.Itoa(h.cfg.Scheduler.MaxConcurrentTriggers), "source": "runtime"},
+		{"key": "alert.webhookURL", "value": h.cfg.Alert.WebhookURL, "source": "runtime"},
+		{"key": "alert.smtpHost", "value": h.cfg.Alert.SMTPHost, "source": "runtime"},
+		{"key": "alert.smtpPort", "value": strconv.Itoa(h.cfg.Alert.SMTPPort), "source": "runtime"},
+		{"key": "alert.smtpUsername", "value": h.cfg.Alert.SMTPUsername, "source": "runtime"},
+		{"key": "alert.smtpFrom", "value": h.cfg.Alert.SMTPFrom, "source": "runtime"},
+		{"key": "alert.retryCount", "value": strconv.Itoa(h.cfg.Alert.RetryCount), "source": "runtime"},
+	}
+	for _, row := range rows {
+		configs = append(configs, fiber.Map{
+			"key": row.Key, "value": row.Value, "source": "database", "createdAt": row.CreatedAt, "updatedAt": row.UpdatedAt,
+		})
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": configs})
+}
+
+func (h Handler) saveSystemConfig(c *fiber.Ctx) error {
+	var req struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	req.Key = strings.TrimSpace(req.Key)
+	switch req.Key {
+	case "executor.token", "executor.registryTTLSeconds", "scheduler.enabled", "scheduler.maxConcurrentTriggers",
+		"alert.webhookURL", "alert.smtpHost", "alert.smtpPort", "alert.smtpUsername", "alert.smtpFrom", "alert.retryCount":
+	default:
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "不支持的系统配置项"})
+	}
+	if err := h.repo.UpsertSystemConfig(req.Key, req.Value); err != nil {
+		return err
+	}
+	summary := "系统配置已保存，重启服务后生效"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{
+		"success": true,
+		"key":     req.Key,
+		"summary": summary,
+	}, "msg": summary, "content": summary})
 }
 
 func (h Handler) users(c *fiber.Ctx) error {

@@ -31,6 +31,7 @@
 | 清理日志 | POST | `/joblog/clearLog` | `jobGroup`, `jobId`, `type`；成功后前端会联动刷新日志与运行报表查询，日志页会显式提示清理表单对当前执行器/任务筛选范围的继承语义 | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
 | 运行报表 | GET | `/api/reports` | `data` 保留日报列表，新增 `meta.summary`（运行中/成功/失败/总量/覆盖天数）、`meta.range`（最新/最早报表日）、`meta.latest`（最新日报）；日志创建和执行回调会维护日维度统计，概览页和报表页顶部摘要及日报明细都会同时展示在线执行器总数及自动注册/手动回退来源摘要；报表页顶部 KPI 卡片会补充运行中/成功/失败占比、最新日报分布和最早日报覆盖天数；概览页顶部 KPI 也会补充今日分布占比、任务总数、在线执行器来源和报表覆盖天数摘要；报表页与概览中的日志列表会直接展示调度备注 / 执行备注摘要，并把触发/执行状态、触发/完成时间收敛为扫描友好的摘要列，报表明细中的总量列也会附带运行中/成功/失败分布摘要，Rolling Log 详情会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID | In Progress |
+| 系统配置 | GET / POST | `/api/system-config` | 管理员可读取当前 runtime 配置摘要，并将 `executor.token`、scheduler、告警等关键配置项以 `key/value` 形式持久化到数据库；保存成功后返回“重启服务后生效”摘要 | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
 
 ## 上游旧路径别名
@@ -73,6 +74,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 - 请求错误：HTTP 400，业务 `code=400`。
 - Admin 鉴权：JWT Bearer、`go_job_token` HttpOnly Cookie，或 SSE 等受限场景下的 `?token=` query 参数。
 - Admin 写保护：登录后不安全方法 `POST`、`PUT`、`PATCH`、`DELETE` 必须携带与 JWT claim 匹配的 `X-CSRF-Token`；登录和 `/api/me` 响应提供当前 token 对应的 CSRF token。
+- 系统配置：`GET /api/system-config` 会同时回显 runtime 生效值与数据库中保存的配置项；`POST /api/system-config` 当前支持 `executor.token`、`executor.registryTTLSeconds`、scheduler、alert 相关 key，数据库保存项作为管理端配置资产留存，需重启服务才会真正生效到 runtime。
 - Admin 授权：`role=1` 为管理员；普通用户访问 `/api/users` 和执行器写操作返回 403；普通用户的执行器和任务列表按 JWT `permission` 中的执行器 ID 过滤；任务写操作和触发操作按任务所属执行器校验。
 - 前端权限收口：`RequireAuth` 会在无 token 或 `/api/me` 返回错误时清空本地会话并跳回 `/login`；`RequireAdmin` 会拦截非管理员路由；布局菜单仅管理员显示“用户权限”，并展示当前角色、执行器权限范围和 CSRF 状态。
 - Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
@@ -91,4 +93,4 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 
 - Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览、`/jobgroup/loadById` 执行器读取和日志列表筛选、终止、清理旧路径；旧 Admin 读取接口中的任务详情、GLUE 当前版本/历史、日志详情也开始回填 `content`，执行器协议成功响应与旧 Admin 写接口中的登出、GLUE 保存、启停任务、手动触发、日志终止/清理成功响应也统一补充 `msg` 与 `content` 摘要，便于旧页面脚本继续直接消费上游风格 envelope；上游响应 envelope golden 和更多页面级旧流程对照仍待补。
 - 错误消息优先中文，需继续与上游 i18n key 对照。
-- OpenAPI 现已覆盖现代 `/healthz`、`/readyz`、`/api/auth/*`、`/api/me`、`/api/users*`、`/api/profile/password`、`/api/job-groups*`、`/api/jobs*`、`/api/logs*`、`/api/reports`、`/api/executor/{registry,callback,beat}` 以及 sample executor `/idleBeat`、`/run`、`/kill`、`/log`；其中 `/api/reports` 已同步声明 `meta.summary / meta.range / meta.latest` 聚合字段，并由后端单测直接校验这些现代路由都存在于 `docs/api/openapi.yaml`。旧 Admin 兼容别名仍以本节“上游旧路径别名”为准。
+- OpenAPI 现已覆盖现代 `/healthz`、`/readyz`、`/api/auth/*`、`/api/me`、`/api/users*`、`/api/profile/password`、`/api/job-groups*`、`/api/jobs*`、`/api/logs*`、`/api/reports`、`/api/system-config`、`/api/executor/{registry,callback,beat}` 以及 sample executor `/idleBeat`、`/run`、`/kill`、`/log`。旧 Admin 兼容别名仍以本节“上游旧路径别名”为准。

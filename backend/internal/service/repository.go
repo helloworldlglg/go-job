@@ -106,6 +106,22 @@ func (r *Repository) ChangePassword(username, password string) error {
 	return err
 }
 
+func (r *Repository) ListSystemConfigs() ([]model.SystemConfig, error) {
+	var rows []model.SystemConfig
+	err := r.db.Select(&rows, `SELECT config_key, config_value, created_at, updated_at FROM job_system_config ORDER BY config_key ASC`)
+	return rows, err
+}
+
+func (r *Repository) UpsertSystemConfig(key, value string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return nil
+	}
+	_, err := r.db.Exec(`INSERT INTO job_system_config(config_key, config_value) VALUES (?, ?)
+		ON CONFLICT(config_key) DO UPDATE SET config_value=excluded.config_value, updated_at=CURRENT_TIMESTAMP`, key, value)
+	return err
+}
+
 func (r *Repository) ListGroups() ([]model.JobGroup, error) {
 	var rows []model.JobGroup
 	if err := r.db.Select(&rows, `SELECT * FROM xxl_job_group ORDER BY id DESC`); err != nil {

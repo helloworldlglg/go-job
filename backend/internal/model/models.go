@@ -108,3 +108,10 @@ type JobGlue struct {
 	AddTime    time.Time `db:"add_time" json:"addTime"`
 	UpdateTime time.Time `db:"update_time" json:"updateTime"`
 }
+
+type SystemConfig struct {
+	Key       string    `db:"config_key" json:"key"`
+	Value     string    `db:"config_value" json:"value"`
+	CreatedAt time.Time `db:"created_at" json:"createdAt"`
+	UpdatedAt time.Time `db:"updated_at" json:"updatedAt"`
+}

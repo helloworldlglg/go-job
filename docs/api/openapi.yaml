@@ -679,6 +679,44 @@ paths:
                 $ref: "#/components/schemas/EnvelopeReportList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/system-config:
+    get:
+      summary: List system configuration items
+      responses:
+        "200":
+          description: Runtime and persisted system configuration items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeSystemConfigList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Save one system configuration item
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SystemConfigSaveRequest"
+      responses:
+        "200":
+          description: System config saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeEntityMutation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/executor/registry:
     post:
       summary: Register executor address
@@ -1540,6 +1578,41 @@ components:
           $ref: "#/components/schemas/ReportRange"
         latest:
           $ref: "#/components/schemas/LogReport"
+    SystemConfigItem:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        source:
+          type: string
+          description: runtime or database
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SystemConfigSaveRequest:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    EnvelopeSystemConfigList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SystemConfigItem"
     TriggerJobRequest:
       type: object
       properties:

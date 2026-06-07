@@ -130,6 +130,14 @@ export interface EntityMutationResult {
   summary?: string;
 }
 
+export interface SystemConfigItem {
+  key: string;
+  value: string;
+  source?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface LogReport {
   id: number;
   triggerDay: string;
@@ -393,4 +401,14 @@ export async function listReports(): Promise<ReportsResponse> {
     range: data.meta?.range,
     latest: data.meta?.latest
   };
+}
+
+export async function listSystemConfigs(): Promise<SystemConfigItem[]> {
+  const { data } = await api.get('/api/system-config');
+  return unwrapListData<SystemConfigItem>(data);
+}
+
+export async function saveSystemConfig(item: Pick<SystemConfigItem, 'key' | 'value'>) {
+  const { data } = await api.post('/api/system-config', item);
+  return unwrapItemData<EntityMutationResult>(data);
 }
