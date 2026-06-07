@@ -24,7 +24,7 @@
 | 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
-| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 响应 `logId`, `logIds`, `childLogIds`, `status`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
+| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 可选 `executorParam`、`addressList` 覆盖本次手动触发参数和执行器地址；响应 `logId`, `logIds`, `childLogIds`, `status`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `executorHandler`, `filterTime` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中` | In Progress |
 | 日志详情 | GET | `/api/logs/{id}` | `id`, `jobGroup`, `jobId`, `executorAddress`, `executorHandler`, `triggerCode`, `handleCode`, `triggerMsg`, `handleMsg`；日志抽屉打开前会按 id 拉取最新详情 | In Progress |
 | 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |

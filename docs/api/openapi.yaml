@@ -475,6 +475,12 @@ paths:
           csrfToken: []
       parameters:
         - $ref: "#/components/parameters/PathID"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriggerJobRequest"
       responses:
         "200":
           description: Trigger accepted
@@ -1246,6 +1252,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LogReport"
+    TriggerJobRequest:
+      type: object
+      properties:
+        executorParam:
+          type: string
+          description: Override executorParam for this manual trigger only.
+        addressList:
+          type: string
+          description: Optional executor addresses for this manual trigger, separated by commas, semicolons, or newlines.
     RegistryRequest:
       type: object
       required: [registryKey, registryValue]
