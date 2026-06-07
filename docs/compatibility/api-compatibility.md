@@ -74,6 +74,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 - Admin 鉴权：JWT Bearer、`go_job_token` HttpOnly Cookie，或 SSE 等受限场景下的 `?token=` query 参数。
 - Admin 写保护：登录后不安全方法 `POST`、`PUT`、`PATCH`、`DELETE` 必须携带与 JWT claim 匹配的 `X-CSRF-Token`；登录和 `/api/me` 响应提供当前 token 对应的 CSRF token。
 - Admin 授权：`role=1` 为管理员；普通用户访问 `/api/users` 和执行器写操作返回 403；普通用户的执行器和任务列表按 JWT `permission` 中的执行器 ID 过滤；任务写操作和触发操作按任务所属执行器校验。
+- 前端权限收口：`RequireAuth` 会在无 token 或 `/api/me` 返回错误时清空本地会话并跳回 `/login`；`RequireAdmin` 会拦截非管理员路由；布局菜单仅管理员显示“用户权限”，并展示当前角色、执行器权限范围和 CSRF 状态。
 - Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
 - 执行器注册：`/api/executor/registry` 会写入 `xxl_job_registry`，执行器列表按 `GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS` 返回在线地址，默认 90 秒；scheduler tick 会按同一 TTL 清理过期注册项。示例执行器现已支持读取 `GO_JOB_ADMIN_URL` 并按 `GO_JOB_EXECUTOR_REGISTRY_INTERVAL` 定时向该接口自动注册和续约地址。
 - 执行器回调：`/api/executor/callback` 接收 XXL-JOB 执行器回调数组，按 `logId` 更新日志 `handleCode` / `handleMsg`，空数组和无效 `logId` 返回 400，缺少执行器 token 返回 401。
