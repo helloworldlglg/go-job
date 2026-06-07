@@ -17,14 +17,14 @@
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
 | 任务详情 | GET | `/api/jobs/{id}` | XXL-JOB 任务核心字段，包含 `triggerLastTime`, `triggerNextTime`, `createdAt`, `updatedAt`；任务编辑与 GLUE 抽屉打开前都会按 id 拉取最新详情，任务编辑弹窗会展示当前任务概览、执行器名称 + ID、最近调度和下次调度时间 | In Progress |
 | 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler`, `triggerLastTime`, `triggerNextTime`, `createdAt`, `updatedAt`；支持按 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 搜索，任务列表、手动触发弹窗与 GLUE 抽屉会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID，并在主表把负责人和创建/更新时间收敛为单列摘要，同时展示最近调度与下次调度时间 | In Progress |
-| 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段；缺省时补齐 `CRON`、`DO_NOTHING`、`FIRST`、`SERIAL_EXECUTION`、`BEAN`，调度过期策略显式支持 `DO_NOTHING` 与 `FIRE_ONCE_NOW` | In Progress |
+| 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段；缺省时补齐 `CRON`、`DO_NOTHING`、`FIRST`、`SERIAL_EXECUTION`、`BEAN`，调度过期策略显式支持 `DO_NOTHING` 与 `FIRE_ONCE_NOW`；任务编辑弹窗与新增弹窗共用同一保存接口，字段覆盖 `executorParam`、`author`、`alarmEmail`、`childJobId`、`executorTimeout`、`executorFailRetryCount`、`scheduleType`、`scheduleConf`、`glueType`，前端高级配置区会直接编辑这些字段并回填到保存请求 | In Progress |
 | 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `addTime`, `updateTime`；GLUE 弹窗会展示当前版本时间和首个版本时间，并同步展示失败策略、重试/超时、告警邮箱和最近/下次调度摘要 | In Progress |
 | 保存 GLUE 源码 | POST | `/api/jobs/{id}/glue` | `glueType`, `glueSource`, `glueRemark`；按任务保留历史版本 | In Progress |
 | GLUE 历史版本 | GET | `/api/jobs/{id}/glue/history` | 最近 20 个 `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
 | 删除任务 | DELETE | `/api/jobs/{id}` | `id`；若当前任务仍被其他任务作为 `childJobId` 引用，则返回 400 并拒绝删除 | In Progress |
-| 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
-| 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
-| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 可选 `executorParam`、`addressList` 覆盖本次手动触发参数和执行器地址；响应 `logId`, `logIds`, `childLogIds`, `status`, `summary`，其中 `status` 可能为 `triggered`、`handled`、`failed`、`no_executor`、`broadcast_handled`；广播场景会把各分片地址的处理结果摘要回写到相关日志 `handleMsg`，并通过 `summary` 返回给前端；成功后前端会联动刷新日志与运行报表查询，并在单主日志场景直接打开对应 Rolling Log，触发弹窗会展示执行器名称 + ID、路由/阻塞/失败策略、默认参数及当前可用地址来源摘要 | In Progress |
+| 启动任务 | POST | `/api/jobs/{id}/start` | `id`；同时兼容旧 `/jobinfo/start`，前端列表行内提供确认后启用调度入口 | In Progress |
+| 停止任务 | POST | `/api/jobs/{id}/stop` | `id`；同时兼容旧 `/jobinfo/stop`，前端列表行内提供确认后停用调度入口 | In Progress |
+| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 可选 `executorParam`、`addressList` 覆盖本次手动触发参数和执行器地址；响应 `logId`, `logIds`, `childLogIds`, `status`, `summary`，其中 `status` 可能为 `triggered`、`handled`、`failed`、`no_executor`、`broadcast_handled`；广播场景会把各分片地址的处理结果摘要回写到相关日志 `handleMsg`，并通过 `summary` 返回给前端；成功后前端会联动刷新日志与运行报表查询，并在单主日志场景直接打开对应 Rolling Log，触发弹窗会展示执行器名称 + ID、路由/阻塞/失败策略、默认参数及当前可用地址来源摘要，支持单次覆盖任务参数与目标地址列表 | In Progress |
 | 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `triggerCode`, `handleCode`, `executorHandler`, `filterTime` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中`，`triggerCode` / `handleCode` 允许前端进一步按触发结果和执行结果精确筛选；日志页筛选器使用单个调度时间区间控件组装 `filterTime`，表格会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID，并把触发/执行状态与触发/完成时间合并为扫描友好的摘要列 | In Progress |
 | 日志详情 | GET | `/api/logs/{id}` | `id`, `jobGroup`, `jobId`, `executorAddress`, `executorHandler`, `triggerCode`, `handleCode`, `triggerMsg`, `handleMsg`；日志抽屉打开前会按 id 拉取最新详情，并在日志页、概览页、报表页展示执行器名称 + ID，上游调度备注 / 执行备注摘要在概览与报表列表中可直接查看 | In Progress |
 | 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
