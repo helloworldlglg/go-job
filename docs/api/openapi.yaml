@@ -346,6 +346,7 @@ paths:
   /api/jobs/next-trigger-times:
     get:
       summary: Preview next five trigger times
+      description: The current handler resolves `scheduleType` and `scheduleConf` via the shared request-value helper, so both query parameters and form-encoded fields are accepted.
       parameters:
         - in: query
           name: scheduleType
@@ -588,6 +589,7 @@ paths:
   /api/logs/clear:
     post:
       summary: Clear logs by retention strategy
+      description: The current handler resolves `jobGroup`, `jobId`, and `type` from JSON body first-class, while also accepting equivalent query or form fields through the shared request-value helper for compatibility.
       security:
         - bearerAuth: []
           csrfToken: []
