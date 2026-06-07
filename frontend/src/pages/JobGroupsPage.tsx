@@ -245,6 +245,25 @@ export function JobGroupsPage() {
                   {renderOnlineSource(editingGroup)}
                 </Space>
                 <Space direction="vertical" size={4}>
+                  <Typography.Text>{editingGroup.title || '未配置执行器名称'}</Typography.Text>
+                  <Typography.Text type="secondary">{`AppName: ${editingGroup.appName || '未配置'}`}</Typography.Text>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">
+                    {(() => {
+                      const registryAddresses = splitAddresses(editingGroup.registryList);
+                      const manualAddresses = splitAddresses(editingGroup.addressList);
+                      const onlineAddresses = collectOnlineAddresses(editingGroup);
+                      if (onlineAddresses.length > 0) {
+                        return editingGroup.registryList
+                          ? `注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}，当前可用 ${onlineAddresses.length} 个自动注册节点`
+                          : `注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}，当前回退 ${onlineAddresses.length} 个手动地址`;
+                      }
+                      return `注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}，当前无可用在线节点`;
+                    })()}
+                  </Typography.Text>
+                </Space>
+                <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">注册地址</Typography.Text>
                   {renderAddressBlock(splitAddresses(editingGroup.registryList), '无注册节点')}
                 </Space>
