@@ -2,7 +2,7 @@ import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { User, UserListFilters, deleteUser, listGroups, listUsers, saveUser } from '../api/admin';
+import { User, UserListFilters, deleteUser, getUser, listGroups, listUsers, saveUser } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 
 type UserFormValues = Omit<User, 'permission'> & {
@@ -47,6 +47,10 @@ export function UsersPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
     onError: (error) => message.error(getErrorMessage(error, '保存用户失败'))
   });
+  const loadUserMutation = useMutation({
+    mutationFn: getUser,
+    onError: (error) => message.error(getErrorMessage(error, '加载用户详情失败'))
+  });
   const deleteMutation = useMutation({
     mutationFn: deleteUser,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
@@ -65,6 +69,12 @@ export function UsersPage() {
   const openEditor = (user?: User) => {
     setEditingUser(user);
     form.setFieldsValue(user ? { ...user, password: '', permissionIds: splitPermission(user.permission) } : { username: '', password: '', role: 0, permissionIds: [] });
+    setOpen(true);
+  };
+  const openEditorByID = async (id: number) => {
+    const user = await loadUserMutation.mutateAsync(id);
+    setEditingUser(user);
+    form.setFieldsValue({ ...user, password: '', permissionIds: splitPermission(user.permission) });
     setOpen(true);
   };
   const closeEditor = () => {
@@ -150,7 +160,7 @@ export function UsersPage() {
             title: '操作',
             render: (_, record) => (
               <Space>
-                <Button type="link" onClick={() => openEditor(record)}>编辑</Button>
+                <Button type="link" loading={loadUserMutation.isPending && loadUserMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
                 <Popconfirm title="删除用户" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
                   <Button type="link" danger>删除</Button>
                 </Popconfirm>
@@ -164,7 +174,7 @@ export function UsersPage() {
         open={open}
         onCancel={closeEditor}
         onOk={() => form.submit()}
-        confirmLoading={mutation.isPending}
+        confirmLoading={mutation.isPending || loadUserMutation.isPending}
         okButtonProps={{ 'data-testid': 'user-editor-submit' }}
       >
         <Form

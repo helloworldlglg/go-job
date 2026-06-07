@@ -54,6 +54,14 @@ func (r *Repository) FindUser(username string) (*model.User, error) {
 	return &user, nil
 }
 
+func (r *Repository) GetUser(id int64) (*model.User, error) {
+	var user model.User
+	if err := r.db.Get(&user, `SELECT * FROM xxl_job_user WHERE id = ?`, id); err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
 func (r *Repository) ListUsers() ([]model.User, error) {
 	var rows []model.User
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_user ORDER BY id DESC`)

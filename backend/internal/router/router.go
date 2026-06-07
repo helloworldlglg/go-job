@@ -51,6 +51,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api := app.Group("/api", h.requireAuth)
 	api.Get("/me", h.me)
 	api.Get("/users", h.requireAdmin, h.users)
+	api.Get("/users/:id", h.requireAdmin, h.userByID)
 	api.Post("/users", h.requireAdmin, h.saveUser)
 	api.Delete("/users/:id", h.requireAdmin, h.deleteUser)
 	api.Post("/profile/password", h.changePassword)
@@ -193,6 +194,18 @@ func filterUsers(rows []model.User, filter userListFilter) []model.User {
 		filtered = append(filtered, row)
 	}
 	return filtered
+}
+
+func (h Handler) userByID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	user, err := h.repo.GetUser(id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": user})
 }
 
 func (h Handler) saveUser(c *fiber.Ctx) error {

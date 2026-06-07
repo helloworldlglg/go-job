@@ -227,6 +227,11 @@ export async function listUsers(filters?: UserListFilters): Promise<User[]> {
   return unwrapListData<User>(data);
 }
 
+export async function getUser(id: number): Promise<User> {
+  const { data } = await api.get(`/api/users/${id}`);
+  return unwrapItemData<User>(data);
+}
+
 export async function saveUser(user: User) {
   await api.post('/api/users', user);
 }
