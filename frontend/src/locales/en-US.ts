@@ -209,6 +209,7 @@ export const enUS = {
   viewDayLogs: 'View Day Logs',
   dailyLogOverview: (day?: string) => day ? `${day} Log Overview` : 'Daily Logs',
   matchedLogs: (count: number) => `${count} matched logs`,
+  matchedLogsCoverage: (logCount: number, jobCount: number, groupCount: number) => `${logCount} matched logs across ${jobCount} jobs and ${groupCount} executors`,
   noDailyLogs: 'No logs for this day',
   handlerAddress: 'Handler / Address',
   scheduleRemarkExecuteRemark: 'Schedule / Execute Notes',

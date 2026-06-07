@@ -136,6 +136,8 @@ export function ReportsPage() {
     }
     return acc;
   }, { running: 0, success: 0, fail: 0 });
+  const selectedDayJobCount = new Set(selectedDayLogs.map((item) => item.jobId).filter((value): value is number => typeof value === 'number')).size;
+  const selectedDayGroupCount = new Set(selectedDayLogs.map((item) => item.jobGroup).filter((value): value is number => typeof value === 'number')).size;
   const openReportDay = (day: string) => {
     setSelectedDay(day);
     setSelectedLogId(undefined);
@@ -344,7 +346,9 @@ export function ReportsPage() {
       >
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Typography.Text type="secondary">
-            {selectedDayLogs.length > 0 ? t.matchedLogs(selectedDayLogs.length) : t.noDailyLogs}
+            {selectedDayLogs.length > 0
+              ? t.matchedLogsCoverage(selectedDayLogs.length, selectedDayJobCount, selectedDayGroupCount)
+              : t.noDailyLogs}
           </Typography.Text>
           {selectedDayLogs.length > 0 ? (
             <Typography.Text>

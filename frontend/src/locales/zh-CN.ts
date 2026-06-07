@@ -209,6 +209,7 @@ export const zhCN = {
   viewDayLogs: '查看当日日志',
   dailyLogOverview: (day?: string) => day ? `${day} 日志概览` : '日报日志',
   matchedLogs: (count: number) => `共匹配 ${count} 条日志`,
+  matchedLogsCoverage: (logCount: number, jobCount: number, groupCount: number) => `共匹配 ${logCount} 条日志，涉及 ${jobCount} 个任务、${groupCount} 个执行器`,
   noDailyLogs: '当前日期暂无日志明细',
   handlerAddress: 'Handler / 地址',
   scheduleRemarkExecuteRemark: '调度备注 / 执行备注',
