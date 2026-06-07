@@ -2329,6 +2329,61 @@ describe('JobsPage', () => {
     expect(screen.getByLabelText('备注')).toHaveValue('success save');
   }, 10000);
 
+  it('shows a pending submit state while saving GLUE source', async () => {
+    let resolvePost: ((value: { data: { data: boolean } }) => void) | undefined;
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 24,
+              jobGroup: 1,
+              jobDesc: 'glue pending job',
+              author: 'tester',
+              scheduleType: 'CRON',
+              scheduleConf: '0/5 * * * * ?',
+              executorRouteStrategy: 'FIRST',
+              executorHandler: 'gluePendingHandler',
+              glueType: 'GLUE_SHELL',
+              triggerStatus: 0
+            }]
+          }
+        };
+      }
+      if (url === '/api/jobs/24/glue') {
+        return { data: { data: { id: 7, jobId: 24, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' } } };
+      }
+      if (url === '/api/jobs/24/glue/history') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => {
+      resolvePost = resolve;
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /glue pending job.*gluePendingHandler.*已停止/ });
+    fireEvent.click(within(row).getByRole('button', { name: /GLUE/ }));
+    expect(await screen.findByDisplayValue('echo latest')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('备注'), { target: { value: 'pending save' } });
+
+    const confirmButton = () => document.body.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirmButton()).not.toBeNull();
+    fireEvent.click(confirmButton()!);
+
+    await waitFor(() => expect(confirmButton()).toHaveClass('ant-btn-loading'));
+
+    resolvePost?.({ data: { data: true } });
+
+    await waitFor(() => expect(confirmButton()).not.toHaveClass('ant-btn-loading'));
+  }, 10000);
+
   it('shows backend validation message when saving GLUE fails', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
