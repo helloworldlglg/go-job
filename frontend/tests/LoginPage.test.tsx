@@ -973,7 +973,7 @@ describe('LogsPage', () => {
   });
 
   it('kills a running log from the log page', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
         return {
           data: {
@@ -1008,6 +1008,7 @@ describe('LogsPage', () => {
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/logKill', expect.any(URLSearchParams)));
     expect((postSpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('9');
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已终止'));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/logs')).toHaveLength(2));
   });
 
   it('shows backend validation message when killing a log fails', async () => {
