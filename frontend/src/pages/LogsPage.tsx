@@ -70,6 +70,43 @@ export function LogsPage() {
   const eventSourceRef = useRef<EventSource>();
   const { data = [] } = useQuery({ queryKey: ['logs', filters], queryFn: () => listLogs(filters) });
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'log-options'], queryFn: () => listGroups() });
+  const logSummary = data.reduce((acc, item) => {
+    const status = resolveLogStatusText(t, item.triggerCode, item.handleCode);
+    if (status === t.success) {
+      acc.success += 1;
+    } else if (status === t.fail) {
+      acc.fail += 1;
+    } else if (status === t.running) {
+      acc.running += 1;
+    }
+    return acc;
+  }, { running: 0, success: 0, fail: 0 });
+  const onlineExecutors = groups.filter((group) => {
+    const registryAddresses = (group.registryList ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const manualAddresses = (group.addressList ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return registryAddresses.length > 0 || manualAddresses.length > 0;
+  }).length;
+  const registryOnlineExecutors = groups.filter((group) => (group.registryList ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean).length > 0).length;
+  const manualFallbackExecutors = groups.filter((group) => {
+    const registryAddresses = (group.registryList ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const manualAddresses = (group.addressList ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return registryAddresses.length === 0 && manualAddresses.length > 0;
+  }).length;
   const openLogMutation = useMutation({
     mutationFn: async (id: number) => {
       const detail = await getLog(id);
@@ -320,6 +357,17 @@ export function LogsPage() {
         <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
           <Typography.Text type="secondary">
             {t.currentFilterSummary(filters.jobGroup ? `${resolveGroupTitle(filters.jobGroup)} (ID ${filters.jobGroup})` : t.allOption, filters.jobId ? String(filters.jobId) : t.allOption, filters.executorHandler || t.allOption)}
+          </Typography.Text>
+          <Typography.Text>
+            {data.length > 0 ? t.matchedLogs(data.length) : t.noLogData}
+          </Typography.Text>
+          {data.length > 0 ? (
+            <Typography.Text type="secondary">
+              {t.runningSuccessFailSummary(logSummary.running, logSummary.success, logSummary.fail)}
+            </Typography.Text>
+          ) : null}
+          <Typography.Text type="secondary">
+            {t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}
           </Typography.Text>
           <Typography.Text type="secondary">
             {t.clearFormHint(clearForm.getFieldValue('type') ?? 9)}
