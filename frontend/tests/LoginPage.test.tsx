@@ -1916,17 +1916,19 @@ describe('JobsPage', () => {
       if (url === '/api/jobs') {
         return {
           data: {
-            data: [{
-              id: 11,
-              jobGroup: 1,
-              jobDesc: 'cleanup import',
-              author: 'ops',
-              scheduleType: 'CRON',
-              scheduleConf: '0 0 4 * * ?',
-              executorRouteStrategy: 'FIRST',
-              executorHandler: 'cleanupHandler',
-              triggerStatus: 0
-            }]
+            data: getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/jobs').length > 1
+              ? []
+              : [{
+                  id: 11,
+                  jobGroup: 1,
+                  jobDesc: 'cleanup import',
+                  author: 'ops',
+                  scheduleType: 'CRON',
+                  scheduleConf: '0 0 4 * * ?',
+                  executorRouteStrategy: 'FIRST',
+                  executorHandler: 'cleanupHandler',
+                  triggerStatus: 0
+                }]
           }
         };
       }
@@ -1950,6 +1952,7 @@ describe('JobsPage', () => {
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/jobs/11'));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('row', { name: /cleanup import ops CRON 0 0 4 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 cleanupHandler 已停止/ })).not.toBeInTheDocument());
   });
 
   it('backfills advanced job fields when opening the editor for an existing job', async () => {
