@@ -902,7 +902,7 @@ export function JobsPage() {
             </Form.Item>
           ) : null}
           <Form.Item name="glueType" label={t.runMode}>
-            <Select options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]} />
+            <Select options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PYTHON2' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]} />
           </Form.Item>
           <Form.Item name="glueSource" label={t.sourceCode}>
             <Input.TextArea rows={12} placeholder={t.sourceCodePlaceholder} />
