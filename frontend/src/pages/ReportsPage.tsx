@@ -125,6 +125,17 @@ export function ReportsPage() {
       return triggerDay === selectedDay || handleDay === selectedDay;
     })
     : [];
+  const selectedDaySummary = selectedDayLogs.reduce((acc, item) => {
+    const status = resolveLogStatusText(t, item.triggerCode, item.handleCode);
+    if (status === t.success) {
+      acc.success += 1;
+    } else if (status === t.fail) {
+      acc.fail += 1;
+    } else if (status === t.running) {
+      acc.running += 1;
+    }
+    return acc;
+  }, { running: 0, success: 0, fail: 0 });
   const openReportDay = (day: string) => {
     setSelectedDay(day);
     setSelectedLogId(undefined);
@@ -335,6 +346,11 @@ export function ReportsPage() {
           <Typography.Text type="secondary">
             {selectedDayLogs.length > 0 ? t.matchedLogs(selectedDayLogs.length) : t.noDailyLogs}
           </Typography.Text>
+          {selectedDayLogs.length > 0 ? (
+            <Typography.Text>
+              {t.runningSuccessFailSummary(selectedDaySummary.running, selectedDaySummary.success, selectedDaySummary.fail)}
+            </Typography.Text>
+          ) : null}
           <Table
             rowKey="id"
             size="small"
