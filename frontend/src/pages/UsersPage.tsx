@@ -138,6 +138,7 @@ export function UsersPage() {
         open={open}
         onCancel={closeEditor}
         onOk={() => form.submit()}
+        confirmLoading={mutation.isPending}
         okButtonProps={{ 'data-testid': 'user-editor-submit' }}
       >
         <Form

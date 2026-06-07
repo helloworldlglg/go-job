@@ -2920,6 +2920,43 @@ describe('UsersPage', () => {
     expect(within(newRow).getByText('执行器 B (#5)')).toBeInTheDocument();
   });
 
+  it('shows a pending submit state while saving a new user', async () => {
+    let resolvePost: ((value: { data: { data: boolean } }) => void) | undefined;
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/users') {
+        return { data: { data: [] } };
+      }
+      if (url === '/api/job-groups') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => {
+      resolvePost = resolve;
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <UsersPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增用户/ }));
+    fireEvent.change(screen.getByTestId('user-editor-username'), { target: { value: 'pending-user' } });
+    fireEvent.change(screen.getByLabelText('初始密码'), { target: { value: 'pending-pass-123' } });
+    await screen.findByRole('dialog', { name: '新增用户' });
+
+    const confirmButton = () => document.body.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirmButton()).not.toBeNull();
+    fireEvent.click(confirmButton()!);
+
+    await waitFor(() => expect(confirmButton()).toHaveClass('ant-btn-loading'));
+
+    resolvePost?.({ data: { data: true } });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增用户' })).not.toBeInTheDocument());
+  });
+
   it('shows backend validation message when saving a user fails', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
