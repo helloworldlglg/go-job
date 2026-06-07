@@ -919,7 +919,7 @@ paths:
               $ref: "#/components/schemas/TriggerParam"
       responses:
         "200":
-          description: Run request result
+          description: Run request result. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish success (`200`) from business/request failures (`500`, for example `invalid trigger param` or `job killed`).
           content:
             application/json:
               schema:
@@ -939,7 +939,7 @@ paths:
               $ref: "#/components/schemas/KillParam"
       responses:
         "200":
-          description: Kill request result
+          description: Kill request result. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish success (`200`) from business/request failures (`500`, for example `invalid kill param` or `job is not running`).
           content:
             application/json:
               schema:
@@ -959,7 +959,7 @@ paths:
               $ref: "#/components/schemas/LogParam"
       responses:
         "200":
-          description: Rolling log chunk
+          description: Rolling log chunk. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish success (`200`) from request failures (`500`, for example `invalid log param`).
           content:
             application/json:
               schema:
