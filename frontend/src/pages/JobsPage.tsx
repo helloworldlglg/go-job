@@ -487,6 +487,9 @@ export function JobsPage() {
                 <Typography.Text type="secondary" ellipsis={{ tooltip: record.scheduleConf || '无配置' }}>
                   {record.scheduleConf || '无配置'}
                 </Typography.Text>
+                <Typography.Text type="secondary">
+                  {`最近：${formatTriggerEpoch(record.triggerLastTime)} / 下次：${formatTriggerEpoch(record.triggerNextTime)}`}
+                </Typography.Text>
               </Space>
             )
           },
@@ -511,21 +514,17 @@ export function JobsPage() {
             )
           },
           {
-            title: '最近 / 下次调度',
-            render: (_, record) => (
-              <Space direction="vertical" size={4}>
-                <Typography.Text type="secondary">{formatTriggerEpoch(record.triggerLastTime)}</Typography.Text>
-                <Typography.Text type="secondary">{formatTriggerEpoch(record.triggerNextTime)}</Typography.Text>
-              </Space>
-            )
-          },
-          {
             title: '运行模式 / 告警 / 状态',
             render: (_, record) => (
               <Space direction="vertical" size={4}>
-                <Typography.Text>{record.glueType ?? 'BEAN'}</Typography.Text>
-                <Typography.Text type="secondary">{record.alarmEmail || '未配置告警邮箱'}</Typography.Text>
-                {record.triggerStatus === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag>}
+                <Typography.Text>{`${record.glueType ?? 'BEAN'} / ${record.executorHandler || '未配置 Handler'}`}</Typography.Text>
+                <Typography.Text type="secondary">
+                  {record.alarmEmail ? `告警邮箱 ${record.alarmEmail}` : '未配置告警邮箱'}
+                </Typography.Text>
+                <Space size={8} wrap>
+                  {renderJobStatus(record.triggerStatus)}
+                  <Typography.Text type="secondary">{record.triggerStatus === 1 ? '调度器已启用' : '调度器已停止'}</Typography.Text>
+                </Space>
               </Space>
             )
           },
@@ -538,6 +537,9 @@ export function JobsPage() {
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {record.childJobId ? `子任务: ${record.childJobId}` : '无子任务'}
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  {`重试 ${record.executorFailRetryCount ?? 0} 次 / 超时 ${record.executorTimeout ?? 0} 秒`}
                 </Typography.Text>
               </Space>
             )

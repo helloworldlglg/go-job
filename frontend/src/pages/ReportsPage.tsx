@@ -169,14 +169,58 @@ export function ReportsPage() {
     <>
       <Typography.Title level={3}>运行报表</Typography.Title>
       <Row gutter={16}>
-        <Col span={6}><Card><Statistic title="运行中" value={totals.running} /></Card></Col>
-        <Col span={6}><Card><Statistic title="成功" value={totals.success} /></Card></Col>
-        <Col span={6}><Card><Statistic title="失败" value={totals.fail} /></Card></Col>
-        <Col span={6}><Card><Statistic title="累计调度总量" value={totalDispatches} /></Card></Col>
+        <Col span={6}>
+          <Card>
+            <Statistic title="运行中" value={totals.running} />
+            <Typography.Text type="secondary">
+              {totalDispatches > 0 ? `占总量 ${Math.round((totals.running / totalDispatches) * 100)}%` : '暂无调度总量'}
+            </Typography.Text>
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic title="成功" value={totals.success} />
+            <Typography.Text type="secondary">
+              {totalDispatches > 0 ? `占总量 ${Math.round((totals.success / totalDispatches) * 100)}%` : '暂无调度总量'}
+            </Typography.Text>
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic title="失败" value={totals.fail} />
+            <Typography.Text type="secondary">
+              {totalDispatches > 0 ? `占总量 ${Math.round((totals.fail / totalDispatches) * 100)}%` : '暂无调度总量'}
+            </Typography.Text>
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card>
+            <Statistic title="累计调度总量" value={totalDispatches} />
+            <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+          </Card>
+        </Col>
       </Row>
       <Row gutter={16} style={{ marginTop: 16 }}>
-        <Col span={12}><Card><Statistic title="最新报表日期" value={latestDay} /></Card></Col>
-        <Col span={12}><Card><Statistic title="最早报表日期" value={earliestDay} /></Card></Col>
+        <Col span={12}>
+          <Card>
+            <Statistic title="最新报表日期" value={latestDay} />
+            <Typography.Text type="secondary">
+              {latestReport
+                ? `运行中 ${latestReport.runningCount} / 成功 ${latestReport.sucCount} / 失败 ${latestReport.failCount}`
+                : '暂无最新日报'}
+            </Typography.Text>
+          </Card>
+        </Col>
+        <Col span={12}>
+          <Card>
+            <Statistic title="最早报表日期" value={earliestDay} />
+            <Typography.Text type="secondary">
+              {data.length > 0 && data.at(-1)
+                ? `累计 ${data.length} 天报表`
+                : '暂无最早日报'}
+            </Typography.Text>
+          </Card>
+        </Col>
       </Row>
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col span={24}>
