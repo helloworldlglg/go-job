@@ -1687,7 +1687,7 @@ components:
             $ref: "#/components/schemas/AlertHistory"
     EnvelopeReportList:
       type: object
-      required: [code, data]
+      required: [code, data, meta]
       properties:
         code:
           type: integer
