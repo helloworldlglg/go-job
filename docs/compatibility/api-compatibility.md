@@ -58,7 +58,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 
 | API | 方法 | Go 版路径 | 请求字段 | 响应字段 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| Registry | POST | `/api/executor/registry` | `registryGroup?`, `registryKey`, `registryValue`；若传 `registryGroup` 必须为 `EXECUTOR` | `code`, `msg`; 管理端执行器列表聚合在线地址 | In Progress |
+| Registry | POST | `/api/executor/registry` | `registryGroup?`, `registryKey`, `registryValue`；若传 `registryGroup` 必须为 `EXECUTOR` | `code`, `msg`，并补 `data.success/data.summary` 与 `content` 摘要；管理端执行器列表聚合在线地址 | In Progress |
 | Callback | POST | `/api/executor/callback` | JSON 数组：`logId`, `handleCode`, `handleMsg`，兼容 `logDateTim` / `logDateTime` | `code`, `msg`，并补 `data.success/data.summary/data.count` 与 `content` 摘要；写回 `xxl_job_log.handle_code/handle_msg` | In Progress |
 | Beat | POST | `/api/executor/beat` | 无 | `code`, `msg`，并补 `data.success/data.summary` 与 `content` 摘要；示例执行器返回 `success`，管理端 `FAILOVER` 路由据此探测健康节点 | In Progress |
 | IdleBeat | POST | sample `/idleBeat` | `jobId`，可选 `logId` 精确定位当前触发实例 | `code`, `msg`；空闲返回 `200/success`，运行中返回 `500/job is running`，供 `BUSYOVER` 路由探测空闲节点 | In Progress |

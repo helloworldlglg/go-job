@@ -696,7 +696,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EnvelopeMessage"
+                $ref: "#/components/schemas/EnvelopeExecutorRegistry"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -721,7 +721,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EnvelopeMessage"
+                $ref: "#/components/schemas/EnvelopeExecutorCallback"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -744,7 +744,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EnvelopeMessage"
+                $ref: "#/components/schemas/EnvelopeExecutorBeat"
         "401":
           $ref: "#/components/responses/ExecutorUnauthorized"
   /idleBeat:
@@ -1391,6 +1391,62 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/ClearLogsResult"
+        content:
+          type: string
+        msg:
+          type: string
+    ExecutorAck:
+      type: object
+      required: [success, summary]
+      properties:
+        success:
+          type: boolean
+        summary:
+          type: string
+    ExecutorCallbackAck:
+      allOf:
+        - $ref: "#/components/schemas/ExecutorAck"
+        - type: object
+          properties:
+            count:
+              type: integer
+              description: Number of callback items accepted in this request.
+    EnvelopeExecutorRegistry:
+      type: object
+      required: [code, data, content, msg]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/ExecutorAck"
+        content:
+          type: string
+        msg:
+          type: string
+    EnvelopeExecutorCallback:
+      type: object
+      required: [code, data, content, msg]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/ExecutorCallbackAck"
+        content:
+          type: string
+        msg:
+          type: string
+    EnvelopeExecutorBeat:
+      type: object
+      required: [code, data, content, msg]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/ExecutorAck"
+        content:
+          type: string
+        msg:
+          type: string
     LogReport:
       type: object
       required: [id, triggerDay, runningCount, sucCount, failCount, updateTime]
