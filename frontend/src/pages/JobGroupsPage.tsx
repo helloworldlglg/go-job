@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobGroup, JobGroupListFilters, deleteGroup, getGroup, listGroups, saveGroup } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 
 function splitAddresses(value?: string) {
   return (value ?? '')
@@ -20,8 +21,8 @@ function collectOnlineAddresses(group: Pick<JobGroup, 'registryList' | 'addressL
   return splitAddresses(group.addressList);
 }
 
-function renderAddressType(value?: number) {
-  return value === 1 ? <Tag color="blue">手动录入</Tag> : <Tag color="green">自动注册</Tag>;
+function renderAddressType(value: number | undefined, manualEntryLabel: string, autoRegistryLabel: string) {
+  return value === 1 ? <Tag color="blue">{manualEntryLabel}</Tag> : <Tag color="green">{autoRegistryLabel}</Tag>;
 }
 
 function renderAddressBlock(addresses: string[], emptyText: string, modeLabel?: string) {
@@ -40,16 +41,19 @@ function renderAddressBlock(addresses: string[], emptyText: string, modeLabel?: 
   );
 }
 
-function renderOnlineSource(group: Pick<JobGroup, 'registryList' | 'addressList'>) {
+function renderOnlineSource(
+  group: Pick<JobGroup, 'registryList' | 'addressList'>,
+  labels: { auto: string; manual: string; empty: string }
+) {
   const registryAddresses = splitAddresses(group.registryList);
   if (registryAddresses.length > 0) {
-    return <Tag color="green">当前在线来源：自动注册</Tag>;
+    return <Tag color="green">{labels.auto}</Tag>;
   }
   const manualAddresses = splitAddresses(group.addressList);
   if (manualAddresses.length > 0) {
-    return <Tag color="blue">当前在线来源：手动回退</Tag>;
+    return <Tag color="blue">{labels.manual}</Tag>;
   }
-  return <Tag>当前无在线节点</Tag>;
+  return <Tag>{labels.empty}</Tag>;
 }
 
 export function toJobGroupPayload(values: JobGroup): JobGroup {
@@ -63,6 +67,7 @@ export function toJobGroupPayload(values: JobGroup): JobGroup {
 }
 
 export function JobGroupsPage() {
+  const t = useLocaleText();
   const [open, setOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<JobGroup>();
   const [filters, setFilters] = useState<JobGroupListFilters>({});
@@ -120,31 +125,31 @@ export function JobGroupsPage() {
   return (
     <>
       <div className="page-title">
-        <Typography.Title level={3}>执行器管理</Typography.Title>
-        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>新增执行器</Button>
+        <Typography.Title level={3}>{t.executorsPageTitle}</Typography.Title>
+        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createExecutor}</Button>
       </div>
       <Card>
         <Form form={filterForm} layout="inline" onFinish={applyFilters} className="table-toolbar">
-          <Form.Item name="appName" label="AppName">
-            <Input allowClear aria-label="搜索 AppName" placeholder="AppName" />
+          <Form.Item name="appName" label={t.appNameLabel}>
+            <Input allowClear aria-label={t.appNameLabel} placeholder={t.appNameLabel} />
           </Form.Item>
-          <Form.Item name="title" label="名称">
-            <Input allowClear aria-label="搜索执行器名称" placeholder="执行器名称" />
+          <Form.Item name="title" label={t.nameLabel}>
+            <Input allowClear aria-label={t.executorName} placeholder={t.executorName} />
           </Form.Item>
           <Form.Item>
             <Space>
-              <Button icon={<SearchOutlined />} type="primary" htmlType="submit">搜索</Button>
-              <Button icon={<ReloadOutlined />} onClick={resetFilters}>重置</Button>
+              <Button icon={<SearchOutlined />} type="primary" htmlType="submit">{t.search}</Button>
+              <Button icon={<ReloadOutlined />} onClick={resetFilters}>{t.reset}</Button>
             </Space>
           </Form.Item>
         </Form>
         <Table rowKey="id" dataSource={data} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
-          { title: 'AppName', dataIndex: 'appName' },
-          { title: '名称', dataIndex: 'title' },
-          { title: '地址类型', dataIndex: 'addressType', render: (value: number) => renderAddressType(value) },
+          { title: t.appNameLabel, dataIndex: 'appName' },
+          { title: t.nameLabel, dataIndex: 'title' },
+          { title: t.addressType, dataIndex: 'addressType', render: (value: number) => renderAddressType(value, t.manualEntry, t.autoRegistry) },
           {
-            title: '地址摘要',
+            title: t.addressSummary,
             render: (_, record) => {
               const registryAddresses = splitAddresses(record.registryList);
               const manualAddresses = splitAddresses(record.addressList);
@@ -166,24 +171,24 @@ export function JobGroupsPage() {
             }
           },
           {
-            title: '在线节点',
+            title: t.onlineNodes,
             render: (_, record) => {
               const addresses = collectOnlineAddresses(record);
               if (addresses.length === 0) {
                 return (
                   <Space direction="vertical" size={4}>
-                    <Tag>离线</Tag>
-                    <Typography.Text type="secondary">当前没有可用在线节点</Typography.Text>
+                    <Tag>{t.executorOffline}</Tag>
+                    <Typography.Text type="secondary">{t.noAvailableOnlineNode}</Typography.Text>
                   </Space>
                 );
               }
               return (
                 <Space direction="vertical" size={4}>
                   <Space wrap>
-                    <Tag color="green">{addresses.length} 节点在线</Tag>
-                    <Tag>{record.registryList ? '注册节点' : '手动回退'}</Tag>
+                    <Tag color="green">{t.nodeOnline(addresses.length)}</Tag>
+                    <Tag>{record.registryList ? t.registryNode : t.manualFallback}</Tag>
                   </Space>
-                  {renderOnlineSource(record)}
+                  {renderOnlineSource(record, { auto: t.onlineSourceAuto, manual: t.onlineSourceManual, empty: t.noOnlineNode })}
                   {addresses.map((address) => (
                     <Typography.Text copyable code key={address}>
                       {address}
@@ -194,15 +199,15 @@ export function JobGroupsPage() {
             }
           },
           {
-            title: '注册地址',
-            render: (_, record) => renderAddressBlock(splitAddresses(record.registryList), '无注册节点', '自动注册')
+            title: t.registryAddress,
+            render: (_, record) => renderAddressBlock(splitAddresses(record.registryList), t.noRegistryNode, t.autoRegistry)
           },
           {
-            title: '手动地址',
-            render: (_, record) => renderAddressBlock(splitAddresses(record.addressList), '无手动地址', '手动录入')
+            title: t.manualAddress,
+            render: (_, record) => renderAddressBlock(splitAddresses(record.addressList), t.noManualAddress, t.manualEntry)
           },
           {
-            title: '创建 / 更新',
+            title: t.createdUpdated,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text type="secondary">{record.createdAt || '-'}</Typography.Text>
@@ -210,18 +215,18 @@ export function JobGroupsPage() {
               </Space>
             )
           },
-          { title: '操作', render: (_, record) => (
+          { title: t.actions, render: (_, record) => (
             <Space>
-              <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
-              <Popconfirm title="删除执行器" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
-                <Button type="link" danger>删除</Button>
+              <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
+              <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
+                <Button type="link" danger>{t.delete}</Button>
               </Popconfirm>
             </Space>
           ) }
         ]} />
       </Card>
       <Modal
-        title="新增 / 编辑执行器"
+        title={t.executorEditorTitle}
         open={open}
         onCancel={closeEditor}
         onOk={() => form.submit()}
@@ -234,19 +239,19 @@ export function JobGroupsPage() {
         } })}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           {editingGroup?.id ? (
-            <Form.Item label="当前节点概览">
+            <Form.Item label={t.currentNodeOverview}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
-                  {renderAddressType(editingGroup.addressType)}
+                  {renderAddressType(editingGroup.addressType, t.manualEntry, t.autoRegistry)}
                   {(() => {
                     const addresses = collectOnlineAddresses(editingGroup);
-                    return addresses.length > 0 ? <Tag color="green">{addresses.length} 节点在线</Tag> : <Tag>离线</Tag>;
+                    return addresses.length > 0 ? <Tag color="green">{t.nodeOnline(addresses.length)}</Tag> : <Tag>{t.executorOffline}</Tag>;
                   })()}
-                  {renderOnlineSource(editingGroup)}
+                  {renderOnlineSource(editingGroup, { auto: t.onlineSourceAuto, manual: t.onlineSourceManual, empty: t.noOnlineNode })}
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text>{editingGroup.title || '未配置执行器名称'}</Typography.Text>
-                  <Typography.Text type="secondary">{`AppName: ${editingGroup.appName || '未配置'}`}</Typography.Text>
+                  <Typography.Text>{editingGroup.title || t.unconfiguredExecutorName}</Typography.Text>
+                  <Typography.Text type="secondary">{`AppName: ${editingGroup.appName || t.unconfiguredAppName}`}</Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">
@@ -264,31 +269,31 @@ export function JobGroupsPage() {
                   </Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">注册地址</Typography.Text>
-                  {renderAddressBlock(splitAddresses(editingGroup.registryList), '无注册节点')}
+                  <Typography.Text type="secondary">{t.registryAddress}</Typography.Text>
+                  {renderAddressBlock(splitAddresses(editingGroup.registryList), t.noRegistryNode)}
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">手动地址</Typography.Text>
-                  {renderAddressBlock(splitAddresses(editingGroup.addressList), '无手动地址')}
+                  <Typography.Text type="secondary">{t.manualAddress}</Typography.Text>
+                  {renderAddressBlock(splitAddresses(editingGroup.addressList), t.noManualAddress)}
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">{`创建时间：${editingGroup.createdAt || '-'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`更新时间：${editingGroup.updatedAt || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.createdTime}：${editingGroup.createdAt || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.updatedTime}：${editingGroup.updatedAt || '-'}`}</Typography.Text>
                 </Space>
               </Space>
             </Form.Item>
           ) : null}
-          <Form.Item name="appName" label="AppName" rules={[{ required: true }]}><Input data-testid="group-editor-appname" /></Form.Item>
-          <Form.Item name="title" label="执行器名称" rules={[{ required: true }]}><Input data-testid="group-editor-title" /></Form.Item>
-          <Form.Item name="addressType" label="地址类型" rules={[{ required: true }]}>
+          <Form.Item name="appName" label={t.appNameLabel} rules={[{ required: true }]}><Input data-testid="group-editor-appname" /></Form.Item>
+          <Form.Item name="title" label={t.executorName} rules={[{ required: true }]}><Input data-testid="group-editor-title" /></Form.Item>
+          <Form.Item name="addressType" label={t.addressType} rules={[{ required: true }]}>
             <Select
               options={[
-                { value: 0, label: '自动注册' },
-                { value: 1, label: '手动录入' }
+                { value: 0, label: t.autoRegistry },
+                { value: 1, label: t.manualEntry }
               ]}
             />
           </Form.Item>
-          <Form.Item extra="多个地址使用逗号分隔；当没有注册节点在线时，会回退使用这里的手动地址。" name="addressList" label="手动地址">
+          <Form.Item extra={t.addressListHelp} name="addressList" label={t.manualAddress}>
             <Input.TextArea data-testid="group-editor-address-list" />
           </Form.Item>
         </Form>

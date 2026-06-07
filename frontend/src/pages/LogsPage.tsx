@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { clearLogs, getLog, getRollingLog, killLog, listGroups, listLogs, streamRollingLog, type JobLog, type LogListFilters, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 import { type Dayjs } from 'dayjs';
 
 type LogSearchForm = Omit<LogListFilters, 'filterTime'> & {
@@ -43,6 +44,7 @@ function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
 }
 
 export function LogsPage() {
+  const t = useLocaleText();
   const [clearForm] = Form.useForm();
   const [searchForm] = Form.useForm<LogSearchForm>();
   const queryClient = useQueryClient();
@@ -177,7 +179,7 @@ export function LogsPage() {
   };
   return (
     <>
-      <Typography.Title level={3}>调度日志</Typography.Title>
+      <Typography.Title level={3}>{t.logsPageTitle}</Typography.Title>
       <Card>
         <Form
           name="logSearch"
@@ -186,11 +188,11 @@ export function LogsPage() {
           className="table-toolbar"
           onFinish={(values) => setFilters(toLogListFilters(values))}
         >
-          <Form.Item label="筛选执行器" name="jobGroup">
+          <Form.Item label={t.filterExecutor} name="jobGroup">
             <Select
               allowClear
               showSearch
-              placeholder="全部执行器"
+              placeholder={t.allExecutors}
               style={{ width: 220 }}
               optionFilterProp="label"
               options={groups.map((group) => ({
@@ -199,13 +201,13 @@ export function LogsPage() {
               }))}
             />
           </Form.Item>
-          <Form.Item label="筛选任务" name="jobId">
-            <InputNumber min={1} placeholder="任务 ID" />
+          <Form.Item label={t.filterJob} name="jobId">
+            <InputNumber min={1} placeholder={t.jobId} />
           </Form.Item>
-          <Form.Item label="日志状态" name="logStatus">
+          <Form.Item label={t.logStatus} name="logStatus">
             <Select
               allowClear
-              placeholder="全部"
+              placeholder={t.allOption}
               style={{ width: 140 }}
               options={[
                 { value: 1, label: '成功' },
@@ -214,10 +216,10 @@ export function LogsPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item label="触发码" name="triggerCode">
+          <Form.Item label={t.triggerCode} name="triggerCode">
             <Select
               allowClear
-              placeholder="全部"
+              placeholder={t.allOption}
               style={{ width: 140 }}
               options={[
                 { value: 200, label: '200' },
@@ -225,10 +227,10 @@ export function LogsPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item label="执行码" name="handleCode">
+          <Form.Item label={t.handleCode} name="handleCode">
             <Select
               allowClear
-              placeholder="全部"
+              placeholder={t.allOption}
               style={{ width: 140 }}
               options={[
                 { value: 0, label: '0' },
@@ -237,37 +239,37 @@ export function LogsPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item label="搜索 Handler" name="executorHandler">
+          <Form.Item label={t.searchHandler} name="executorHandler">
             <Input allowClear placeholder="JobHandler" />
           </Form.Item>
-          <Form.Item label="调度时间" name="triggerRange">
+          <Form.Item label={t.scheduleTime} name="triggerRange">
             <DatePicker.RangePicker
               allowClear
               showTime
               format="YYYY-MM-DD HH:mm:ss"
-              placeholder={['开始时间', '结束时间']}
+              placeholder={[t.startTime, t.endTime]}
             />
           </Form.Item>
           <Form.Item>
             <Space>
-              <Button type="primary" htmlType="submit">搜索</Button>
+              <Button type="primary" htmlType="submit">{t.search}</Button>
               <Button onClick={() => {
                 searchForm.resetFields();
                 setFilters({});
-              }}>重置</Button>
+              }}>{t.reset}</Button>
             </Space>
           </Form.Item>
         </Form>
         <Form name="logClear" form={clearForm} layout="inline" initialValues={{ jobGroup: 0, jobId: 0, type: 9 }} onFinish={submitClear} className="table-toolbar">
-          <Form.Item label="执行器 ID" name="jobGroup">
+          <Form.Item label={t.executorId} name="jobGroup">
             <Select
               allowClear
               showSearch
-              placeholder="沿用当前筛选"
+              placeholder={t.inheritCurrentFilter}
               style={{ width: 220 }}
               optionFilterProp="label"
               options={[
-                { value: 0, label: '沿用当前筛选 / 全部执行器' },
+                { value: 0, label: t.inheritCurrentFilterAllExecutors },
                 ...groups.map((group) => ({
                   value: group.id,
                   label: group.id ? `${group.title} (ID ${group.id})` : group.title
@@ -275,10 +277,10 @@ export function LogsPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item label="任务 ID" name="jobId">
+          <Form.Item label={t.jobId} name="jobId">
             <InputNumber min={0} />
           </Form.Item>
-          <Form.Item label="清理类型" name="type" rules={[{ required: true }]}>
+          <Form.Item label={t.clearType} name="type" rules={[{ required: true }]}>
             <Select
               style={{ width: 180 }}
               options={[
@@ -296,7 +298,7 @@ export function LogsPage() {
           </Form.Item>
           <Form.Item>
             <Button icon={<DeleteOutlined />} danger htmlType="submit" loading={clearMutation.isPending}>
-              清理日志
+              {t.clearLogs}
             </Button>
           </Form.Item>
         </Form>
@@ -309,9 +311,9 @@ export function LogsPage() {
           </Typography.Text>
         </Space>
         <Table rowKey="id" dataSource={data} columns={[
-          { title: '日志 ID', dataIndex: 'id', width: 96 },
+          { title: t.logId, dataIndex: 'id', width: 96 },
           {
-            title: '执行器',
+            title: t.executor,
             dataIndex: 'jobGroup',
             width: 180,
             render: (value: number) => (
@@ -321,9 +323,9 @@ export function LogsPage() {
               </Space>
             )
           },
-          { title: '任务 ID', dataIndex: 'jobId', width: 96 },
+          { title: t.jobId, dataIndex: 'jobId', width: 96 },
           {
-            title: '执行器 / Handler',
+            title: t.executorHandlerLabel,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.executorHandler}</Typography.Text>
@@ -332,7 +334,7 @@ export function LogsPage() {
             )
           },
           {
-            title: '触发 / 执行状态',
+            title: t.triggerHandleStatus,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Space wrap>
@@ -347,11 +349,11 @@ export function LogsPage() {
             )
           },
           {
-            title: '触发消息 / 执行消息',
+            title: t.triggerHandleMessage,
             render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
           },
           {
-            title: '触发 / 完成时间',
+            title: t.triggerHandleTime,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
@@ -360,14 +362,14 @@ export function LogsPage() {
             )
           },
           {
-            title: '操作',
+            title: t.actions,
             render: (_, record) => (
               <Space>
-                <Button type="link" onClick={() => openLog(record.id)}>查看日志</Button>
+                <Button type="link" onClick={() => openLog(record.id)}>{t.viewLog}</Button>
                 <Popconfirm
-                  title="终止日志"
-                  okText="终止"
-                  cancelText="取消"
+                  title={t.terminateLog}
+                  okText={t.terminate}
+                  cancelText={t.cancel}
                   okButtonProps={{ 'aria-label': `确认终止 ${record.id}` }}
                   onConfirm={() => killMutation.mutate(record.id)}
                 >
@@ -378,7 +380,7 @@ export function LogsPage() {
                     disabled={record.triggerCode !== 200 || record.handleCode !== 0}
                     loading={killMutation.isPending}
                   >
-                    终止
+                    {t.terminate}
                   </Button>
                 </Popconfirm>
               </Space>
@@ -387,7 +389,7 @@ export function LogsPage() {
         ]} />
       </Card>
       <Drawer
-        title={`Rolling Log #${selectedLogId ?? ''}`}
+        title={t.rollingLogTitle(selectedLogId)}
         open={selectedLogId !== undefined}
         onClose={closeLog}
         width={720}
@@ -397,11 +399,11 @@ export function LogsPage() {
               {latestChunk ? `${latestChunk.fromLineNum}-${latestChunk.toLineNum}` : '1-0'}
             </Typography.Text>
             <Space size={4}>
-              <Typography.Text type="secondary">实时跟随</Typography.Text>
+              <Typography.Text type="secondary">{t.followLive}</Typography.Text>
               <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)} />
             </Space>
             <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
-              加载更多
+              {t.loadMore}
             </Button>
           </Space>
         }
@@ -410,16 +412,16 @@ export function LogsPage() {
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
             <Typography.Text>{`执行器: ${resolveGroupTitle(selectedLog.jobGroup)}`}</Typography.Text>
             <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
-            <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
+            <Typography.Text>{`${t.status}: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
             <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
             <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
             <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
           </Space>
         ) : null}
         <pre className="log-viewer">
-          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? '加载中...' : logContent || '暂无日志内容'}
+          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? t.loading : logContent || t.noLogContent}
         </pre>
       </Drawer>
     </>

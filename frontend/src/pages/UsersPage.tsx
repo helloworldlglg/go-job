@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { User, UserListFilters, currentUser, deleteUser, getUser, listGroups, listUsers, saveUser } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
 
 type UserFormValues = Omit<User, 'permission'> & {
@@ -52,6 +53,7 @@ export function toUserPayload(values: UserFormValues): User {
 }
 
 export function UsersPage() {
+  const t = useLocaleText();
   const [open, setOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User>();
   const [filters, setFilters] = useState<UserListFilters>({});
@@ -132,74 +134,74 @@ export function UsersPage() {
   return (
     <>
       <div className="page-title">
-        <Typography.Title level={3}>用户权限</Typography.Title>
-        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>新增用户</Button>
+        <Typography.Title level={3}>{t.usersPageTitle}</Typography.Title>
+        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createUser}</Button>
       </div>
       <Card>
         <Form form={filterForm} layout="inline" onFinish={applyFilters} className="table-toolbar">
-          <Form.Item name="username" label="用户名">
-            <Input allowClear aria-label="搜索用户" placeholder="用户名" />
+          <Form.Item name="username" label={t.username}>
+            <Input allowClear aria-label={t.username} placeholder={t.username} />
           </Form.Item>
-          <Form.Item name="role" label="角色">
+          <Form.Item name="role" label={t.role}>
             <Select
               allowClear
-              aria-label="筛选用户角色"
-              placeholder="全部角色"
+              aria-label={t.role}
+              placeholder={t.allRoles}
               options={[
-                { value: 1, label: '管理员' },
-                { value: 0, label: '普通用户' }
+                { value: 1, label: t.adminRole },
+                { value: 0, label: t.userRole }
               ]}
               style={{ width: 140 }}
             />
           </Form.Item>
           <Form.Item>
             <Space>
-              <Button icon={<SearchOutlined />} type="primary" htmlType="submit">搜索</Button>
-              <Button icon={<ReloadOutlined />} onClick={resetFilters}>重置</Button>
+              <Button icon={<SearchOutlined />} type="primary" htmlType="submit">{t.search}</Button>
+              <Button icon={<ReloadOutlined />} onClick={resetFilters}>{t.reset}</Button>
             </Space>
           </Form.Item>
         </Form>
         <Table rowKey="username" dataSource={data} columns={[
-          { title: '用户 ID', dataIndex: 'id', width: 96 },
+          { title: t.userId, dataIndex: 'id', width: 96 },
           {
-            title: '账号',
+            title: t.account,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.username}</Typography.Text>
                 <Space wrap>
-                  {record.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
+                  {record.role === 1 ? <Tag color="blue">{t.adminRole}</Tag> : <Tag>{t.userRole}</Tag>}
                   <Tag>{renderPermissionSummary(record.permission)}</Tag>
                 </Space>
               </Space>
             )
           },
           {
-            title: '角色 / 时间',
+            title: t.roleTime,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
-                <Typography.Text>{record.role === 1 ? '管理员账号' : '普通账号'}</Typography.Text>
+                <Typography.Text>{record.role === 1 ? t.adminAccount : t.normalAccount}</Typography.Text>
                 <Typography.Text type="secondary">{`创建：${record.createdAt || '-'}`}</Typography.Text>
                 <Typography.Text type="secondary">{`更新：${record.updatedAt || '-'}`}</Typography.Text>
               </Space>
             )
           },
           {
-            title: '执行器权限',
+            title: t.executorPermission,
             dataIndex: 'permission',
             render: (permission: string) => {
               const ids = splitPermission(permission);
               if (ids.length === 0) {
                 return (
                   <Space direction="vertical" size={4}>
-                    <Tag color="green">全部执行器</Tag>
-                    <Typography.Text type="secondary">当前账号可访问所有执行器。</Typography.Text>
+                    <Tag color="green">{t.allExecutors}</Tag>
+                    <Typography.Text type="secondary">{t.allExecutorsAccess}</Typography.Text>
                   </Space>
                 );
               }
               return (
                 <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">{`指定 ${ids.length} 个执行器`}</Typography.Text>
-                  <Typography.Text type="secondary">当前账号仅可访问下列执行器。</Typography.Text>
+                  <Typography.Text type="secondary">{t.scopedExecutorsAccess}</Typography.Text>
                   <Space wrap>
                     {ids.map((id) => {
                       const group = groups.find((item) => String(item.id) === id);
@@ -212,12 +214,12 @@ export function UsersPage() {
             }
           },
           {
-            title: '操作',
+            title: t.actions,
             render: (_, record) => (
               <Space>
-                <Button type="link" loading={loadUserMutation.isPending && loadUserMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
-                <Popconfirm title="删除用户" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
-                  <Button type="link" danger>删除</Button>
+                <Button type="link" loading={loadUserMutation.isPending && loadUserMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
+                <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
+                  <Button type="link" danger>{t.delete}</Button>
                 </Popconfirm>
               </Space>
             )
@@ -225,7 +227,7 @@ export function UsersPage() {
         ]} />
       </Card>
       <Modal
-        title={editingUser ? '编辑用户' : '新增用户'}
+        title={editingUser ? t.editUser : t.createUser}
         open={open}
         onCancel={closeEditor}
         onOk={() => form.submit()}
@@ -239,18 +241,18 @@ export function UsersPage() {
           initialValues={{ role: 0, permissionIds: [] }}
         >
           <Form.Item name="id" hidden><Input /></Form.Item>
-          <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input data-testid="user-editor-username" disabled={Boolean(editingUser)} /></Form.Item>
+          <Form.Item name="username" label={t.username} rules={[{ required: true }]}><Input data-testid="user-editor-username" disabled={Boolean(editingUser)} /></Form.Item>
           {editingUser ? (
-            <Form.Item label="当前账号概览">
+            <Form.Item label={t.currentAccountOverview}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
-                  {editingUser.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
+                  {editingUser.role === 1 ? <Tag color="blue">{t.adminRole}</Tag> : <Tag>{t.userRole}</Tag>}
                   <Tag>{renderPermissionSummary(editingUser.permission)}</Tag>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text>{editingUser.username}</Typography.Text>
                   <Typography.Text type="secondary">
-                    {editingUser.role === 1 ? '当前账号拥有管理员全局权限。' : '当前账号受执行器权限范围限制。'}
+                    {editingUser.role === 1 ? t.permissionGlobalLabel : t.permissionScopeLabel}
                   </Typography.Text>
                 </Space>
                 <Typography.Text type="secondary">{renderPermissionSummary(editingUser.permission)}</Typography.Text>
@@ -264,28 +266,28 @@ export function UsersPage() {
           ) : null}
           <Form.Item
             name="password"
-            label={editingUser ? '重置密码' : '初始密码'}
+            label={editingUser ? t.resetPassword : t.initialPassword}
             rules={editingUser ? [{ min: 8 }] : [{ required: true, min: 8 }]}
           >
-            <Input.Password placeholder={editingUser ? '留空则不修改密码' : undefined} />
+            <Input.Password placeholder={editingUser ? t.keepPasswordEmpty : undefined} />
           </Form.Item>
           <Form.Item
             name="role"
-            label="角色"
+            label={t.role}
             rules={[{ required: true }]}
           >
             <Select
               options={[
-                { value: 1, label: '管理员' },
-                { value: 0, label: '普通用户' }
+                { value: 1, label: t.adminRole },
+                { value: 0, label: t.userRole }
               ]}
             />
           </Form.Item>
-          <Form.Item name="permissionIds" label="执行器权限">
+          <Form.Item name="permissionIds" label={t.executorPermission}>
             <Select
               mode="multiple"
               allowClear
-              placeholder="空表示不限制"
+              placeholder={t.noRestriction}
               optionFilterProp="label"
               options={groups.map((group) => ({
                 value: String(group.id),
@@ -299,11 +301,11 @@ export function UsersPage() {
               const permissionIds = (getFieldValue('permissionIds') as string[] | undefined) ?? [];
               const summary = permissionIds.length === 0 ? '全部执行器' : `指定 ${permissionIds.length} 个执行器`;
               return (
-                <Form.Item label="权限摘要">
+                <Form.Item label={t.permissionSummary}>
                   <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                    <Typography.Text>{role === 1 ? '管理员账号' : '普通账号'}</Typography.Text>
+                    <Typography.Text>{role === 1 ? t.adminAccount : t.normalAccount}</Typography.Text>
                     <Typography.Text type="secondary">
-                      {role === 1 ? '管理员默认可管理所有执行器与用户配置。' : `当前设置为 ${summary}。`}
+                      {role === 1 ? t.adminManagesAll : `当前设置为 ${summary}。`}
                     </Typography.Text>
                   </Space>
                 </Form.Item>
