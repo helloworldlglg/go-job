@@ -236,10 +236,14 @@ func (h Handler) saveUser(c *fiber.Ctx) error {
 	if req.ID == 0 && req.Password == "" {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "新增用户必须设置密码"})
 	}
+	summary := "用户已更新"
+	if req.ID == 0 {
+		summary = "用户已创建"
+	}
 	if err := h.repo.SaveUser(req.User, req.Password); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": req.ID, "username": req.Username, "summary": summary}, "msg": summary})
 }
 
 func (h Handler) deleteUser(c *fiber.Ctx) error {
@@ -266,7 +270,8 @@ func (h Handler) deleteUserID(c *fiber.Ctx, id int64) error {
 		}
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	summary := "用户已删除"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "msg": summary})
 }
 
 func (h Handler) changePassword(c *fiber.Ctx) error {
@@ -283,7 +288,8 @@ func (h Handler) changePassword(c *fiber.Ctx) error {
 	if err := h.repo.ChangePassword(claims.Username, req.Password); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	summary := "密码已更新"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "username": claims.Username, "summary": summary}, "msg": summary})
 }
 
 func (h Handler) groups(c *fiber.Ctx) error {
@@ -338,10 +344,14 @@ func (h Handler) saveGroup(c *fiber.Ctx) error {
 	if err := c.BodyParser(&group); err != nil {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
 	}
+	summary := "执行器已更新"
+	if group.ID == 0 {
+		summary = "执行器已创建"
+	}
 	if err := h.repo.UpsertGroup(group); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": group.ID, "appName": group.AppName, "title": group.Title, "summary": summary}, "msg": summary})
 }
 
 func (h Handler) deleteGroup(c *fiber.Ctx) error {
@@ -361,7 +371,8 @@ func (h Handler) deleteGroupID(c *fiber.Ctx, id int64) error {
 	if err := h.repo.DeleteGroup(id); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	summary := "执行器已删除"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "msg": summary})
 }
 
 func (h Handler) groupByID(c *fiber.Ctx) error {

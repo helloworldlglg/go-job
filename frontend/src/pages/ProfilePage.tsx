@@ -43,8 +43,8 @@ export function ProfilePage() {
   const permissionSummary = permissionIds.length === 0 ? t.allExecutors : t.scopedExecutors(permissionIds.length);
   const mutation = useMutation({
     mutationFn: changePassword,
-    onSuccess: () => {
-      message.success(t.passwordUpdatedRelogin);
+    onSuccess: (result) => {
+      message.success(result.summary || t.passwordUpdatedRelogin);
       form.resetFields();
       clearSession();
       queryClient.clear();

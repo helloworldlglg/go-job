@@ -77,9 +77,10 @@ export function JobGroupsPage() {
   const { data = [] } = useQuery({ queryKey: ['groups', filters], queryFn: () => listGroups(filters) });
   const mutation = useMutation({
     mutationFn: saveGroup,
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       queryClient.invalidateQueries({ queryKey: ['job-groups', 'permission-options'] });
+      message.success(result.summary || t.saveSuccess);
     },
     onError: (error) => message.error(getErrorMessage(error, t.saveExecutorFailed))
   });
@@ -89,9 +90,10 @@ export function JobGroupsPage() {
   });
   const deleteMutation = useMutation({
     mutationFn: deleteGroup,
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       queryClient.invalidateQueries({ queryKey: ['job-groups', 'permission-options'] });
+      message.success(result.summary || t.deleteSuccess);
     },
     onError: (error) => message.error(getErrorMessage(error, t.deleteExecutorFailed))
   });

@@ -70,8 +70,9 @@ export function UsersPage() {
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'permission-options'], queryFn: () => listGroups() });
   const mutation = useMutation({
     mutationFn: saveUser,
-    onSuccess: async (_, variables) => {
+    onSuccess: async (result, variables) => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      message.success(result.summary || t.saveSuccess);
       if (variables.username === currentUsername) {
         const me = await currentUser();
         setSession(useAuthStore.getState().token, me.csrfToken || csrfToken);
@@ -86,8 +87,9 @@ export function UsersPage() {
   });
   const deleteMutation = useMutation({
     mutationFn: deleteUser,
-    onSuccess: (_, deletedUserId) => {
+    onSuccess: (result, deletedUserId) => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      message.success(result.summary || t.deleteSuccess);
       const deletedUser = data.find((item) => item.id === deletedUserId);
       if (deletedUser?.username === currentUsername) {
         clearSession();

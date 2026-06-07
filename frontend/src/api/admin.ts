@@ -120,6 +120,15 @@ export interface ClearLogsResult {
   affected?: number;
 }
 
+export interface EntityMutationResult {
+  success: boolean;
+  id?: number;
+  username?: string;
+  appName?: string;
+  title?: string;
+  summary?: string;
+}
+
 export interface LogReport {
   id: number;
   triggerDay: string;
@@ -193,11 +202,13 @@ export async function getGroup(id: number): Promise<JobGroup> {
 }
 
 export async function saveGroup(group: JobGroup) {
-  await api.post('/api/job-groups', group);
+  const { data } = await api.post('/api/job-groups', group);
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function deleteGroup(id: number) {
-  await api.delete(`/api/job-groups/${id}`);
+  const { data } = await api.delete(`/api/job-groups/${id}`);
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function listJobs(filters?: JobListFilters): Promise<JobInfo[]> {
@@ -277,15 +288,18 @@ export async function getUser(id: number): Promise<User> {
 }
 
 export async function saveUser(user: User) {
-  await api.post('/api/users', user);
+  const { data } = await api.post('/api/users', user);
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function deleteUser(id: number) {
-  await api.delete(`/api/users/${id}`);
+  const { data } = await api.delete(`/api/users/${id}`);
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function changePassword(password: string) {
-  await api.post('/api/profile/password', { password });
+  const { data } = await api.post('/api/profile/password', { password });
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function listLogs(filters?: LogListFilters): Promise<JobLog[]> {
