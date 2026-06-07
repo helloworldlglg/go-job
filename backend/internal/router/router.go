@@ -55,6 +55,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Delete("/users/:id", h.requireAdmin, h.deleteUser)
 	api.Post("/profile/password", h.changePassword)
 	api.Get("/job-groups", h.groups)
+	api.Get("/job-groups/:id", h.groupByID)
 	api.Post("/job-groups", h.requireAdmin, h.saveGroup)
 	api.Delete("/job-groups/:id", h.requireAdmin, h.deleteGroup)
 	api.Get("/jobs", h.jobs)
@@ -330,6 +331,21 @@ func (h Handler) deleteGroupID(c *fiber.Ctx, id int64) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": true})
+}
+
+func (h Handler) groupByID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	if !canAccessGroup(c.Locals("claims").(*auth.Claims), id) {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
+	}
+	group, err := h.repo.GetGroup(id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": group})
 }
 
 func (h Handler) loadGroupByRequestID(c *fiber.Ctx) error {

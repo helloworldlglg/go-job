@@ -2,7 +2,7 @@ import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGroup, JobGroupListFilters, deleteGroup, listGroups, saveGroup } from '../api/admin';
+import { JobGroup, JobGroupListFilters, deleteGroup, getGroup, listGroups, saveGroup } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 
 function splitAddresses(value?: string) {
@@ -62,6 +62,10 @@ export function JobGroupsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
     onError: (error) => message.error(getErrorMessage(error, '保存执行器失败'))
   });
+  const loadGroupMutation = useMutation({
+    mutationFn: getGroup,
+    onError: (error) => message.error(getErrorMessage(error, '加载执行器详情失败'))
+  });
   const deleteMutation = useMutation({
     mutationFn: deleteGroup,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
@@ -79,6 +83,11 @@ export function JobGroupsPage() {
   };
   const openEditor = (group?: JobGroup) => {
     form.setFieldsValue(group ?? { appName: '', title: '', addressType: 0, addressList: '' });
+    setOpen(true);
+  };
+  const openEditorByID = async (id: number) => {
+    const group = await loadGroupMutation.mutateAsync(id);
+    form.setFieldsValue(group);
     setOpen(true);
   };
   const closeEditor = () => {
@@ -164,7 +173,7 @@ export function JobGroupsPage() {
           },
           { title: '操作', render: (_, record) => (
             <Space>
-              <Button type="link" onClick={() => openEditor(record)}>编辑</Button>
+              <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
               <Popconfirm title="删除执行器" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
                 <Button type="link" danger>删除</Button>
               </Popconfirm>
@@ -177,7 +186,7 @@ export function JobGroupsPage() {
         open={open}
         onCancel={closeEditor}
         onOk={() => form.submit()}
-        confirmLoading={mutation.isPending}
+        confirmLoading={mutation.isPending || loadGroupMutation.isPending}
         okButtonProps={{ 'data-testid': 'group-editor-submit' }}
       >
         <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: () => {

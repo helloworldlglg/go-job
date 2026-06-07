@@ -160,6 +160,11 @@ export async function listGroups(filters?: JobGroupListFilters): Promise<JobGrou
   return unwrapListData<JobGroup>(data);
 }
 
+export async function getGroup(id: number): Promise<JobGroup> {
+  const { data } = await api.get(`/api/job-groups/${id}`);
+  return unwrapItemData<JobGroup>(data);
+}
+
 export async function saveGroup(group: JobGroup) {
   await api.post('/api/job-groups', group);
 }
