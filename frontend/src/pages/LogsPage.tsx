@@ -323,16 +323,34 @@ export function LogsPage() {
               </Space>
             )
           },
-          { title: '触发码', dataIndex: 'triggerCode', width: 96 },
-          { title: '触发结果', render: (_, record) => renderLogStatus(record.triggerCode, record.triggerCode === 200 ? 200 : 0) },
-          { title: '执行码', dataIndex: 'handleCode', width: 96 },
-          { title: '执行结果', render: (_, record) => renderLogStatus(record.triggerCode, record.handleCode) },
+          {
+            title: '触发 / 执行状态',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Space wrap>
+                  <Typography.Text>{`触发码 ${record.triggerCode}`}</Typography.Text>
+                  {renderLogStatus(record.triggerCode, record.triggerCode === 200 ? 200 : 0)}
+                </Space>
+                <Space wrap>
+                  <Typography.Text type="secondary">{`执行码 ${record.handleCode}`}</Typography.Text>
+                  {renderLogStatus(record.triggerCode, record.handleCode)}
+                </Space>
+              </Space>
+            )
+          },
           {
             title: '触发消息 / 执行消息',
             render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
           },
-          { title: '触发时间', dataIndex: 'triggerTime' },
-          { title: '完成时间', dataIndex: 'handleTime' },
+          {
+            title: '触发 / 完成时间',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
+                <Typography.Text type="secondary">{`完成：${record.handleTime || '-'}`}</Typography.Text>
+              </Space>
+            )
+          },
           {
             title: '操作',
             render: (_, record) => (
