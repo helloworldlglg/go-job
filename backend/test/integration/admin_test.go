@@ -1579,6 +1579,28 @@ func TestNormalUserPermissions(t *testing.T) {
 	if triggerForbiddenBody.Code != 403 || triggerForbiddenBody.Msg != "无任务权限" {
 		t.Fatalf("unexpected normal user trigger forbidden job response: %+v", triggerForbiddenBody)
 	}
+	for _, path := range []string{"/api/jobs/2/start", "/api/jobs/2/stop"} {
+		req, _ = http.NewRequest(http.MethodPost, path, strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		setAuthHeaders(req, userToken)
+		resp, err = app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("%s forbidden job: want 403 got %d", path, resp.StatusCode)
+		}
+		var forbiddenBody struct {
+			Code int    `json:"code"`
+			Msg  string `json:"msg"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&forbiddenBody); err != nil {
+			t.Fatal(err)
+		}
+		if forbiddenBody.Code != 403 || forbiddenBody.Msg != "无任务权限" {
+			t.Fatalf("unexpected forbidden response for %s: %+v", path, forbiddenBody)
+		}
+	}
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/trigger", "id=2", http.StatusForbidden, 403, "无任务权限")
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/start", "id=2", http.StatusForbidden, 403, "无任务权限")
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/stop", "id=2", http.StatusForbidden, 403, "无任务权限")
