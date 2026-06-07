@@ -899,7 +899,7 @@ paths:
               $ref: "#/components/schemas/IdleBeatParam"
       responses:
         "200":
-          description: Idle probe result
+          description: Idle probe result. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish idle success (`200`) from busy/request failures (`500`, for example `invalid idleBeat param` or `job is running`).
           content:
             application/json:
               schema:
@@ -1884,7 +1884,7 @@ components:
           type: integer
     HandleCallbackParam:
       type: object
-      required: [logId, handleCode, handleMsg]
+      required: [logId, handleCode]
       properties:
         logId:
           type: integer
@@ -1901,6 +1901,7 @@ components:
           type: integer
         handleMsg:
           type: string
+          description: Optional callback summary. The current admin server accepts an empty or omitted message and persists it as an empty string.
     LogResult:
       type: object
       required: [code, content, fromLineNum, toLineNum, end]
