@@ -1697,6 +1697,92 @@ func TestAdminUserWriteValidation(t *testing.T) {
 	}
 }
 
+func TestAdminJobWriteValidation(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/api/auth/login")
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"job-write-group","title":"Job Write Group","addressType":0}`)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"blocked-job-group","title":"Blocked Job Group","addressType":0}`)
+	postJSON(t, app, token, "/api/users", `{"username":"job-operator","password":"operator123","role":0,"permission":"1"}`)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/jobs", strings.NewReader(`{`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("create job invalid json: want 400 got %d", resp.StatusCode)
+	}
+	var invalidJSONBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidJSONBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidJSONBody.Code != 400 || invalidJSONBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected create job invalid json response: %+v", invalidJSONBody)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/jobs", strings.NewReader(`{"jobGroup":1,"jobDesc":"","author":"tester","scheduleConf":"","executorHandler":""}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("create job missing required fields: want 400 got %d", resp.StatusCode)
+	}
+	var missingFieldsBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&missingFieldsBody); err != nil {
+		t.Fatal(err)
+	}
+	if missingFieldsBody.Code != 400 || missingFieldsBody.Msg != "任务描述、执行器、负责人、调度配置和 JobHandler 必填" {
+		t.Fatalf("unexpected create job missing fields response: %+v", missingFieldsBody)
+	}
+
+	userToken := loginTokenWith(t, app, "job-operator", "operator123")
+	userCSRFValue, ok := csrfByToken.Load(userToken)
+	if !ok {
+		t.Fatal("missing csrf token for job operator")
+	}
+	userCSRF, _ := userCSRFValue.(string)
+	if userCSRF == "" {
+		t.Fatal("empty csrf token for job operator")
+	}
+	req, _ = http.NewRequest(http.MethodPost, "/api/jobs", strings.NewReader(`{"jobGroup":2,"jobDesc":"blocked job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"blockedHandler"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+userToken)
+	req.Header.Set("X-CSRF-Token", userCSRF)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("normal user create blocked job: want 403 got %d", resp.StatusCode)
+	}
+	var forbiddenBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&forbiddenBody); err != nil {
+		t.Fatal(err)
+	}
+	if forbiddenBody.Code != 403 || forbiddenBody.Msg != "无执行器权限" {
+		t.Fatalf("unexpected normal user create blocked job response: %+v", forbiddenBody)
+	}
+}
+
 func TestLegacyPasswordChangeValidation(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
