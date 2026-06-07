@@ -78,6 +78,9 @@ export function ProfilePage() {
         </Space>
         <Descriptions column={1} size="small">
           <Descriptions.Item label={t.userNameLabel}>{user?.username || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t.sessionStatus}>
+            <Tag color={isFetching ? 'processing' : 'green'}>{isFetching ? t.sessionRefreshing : t.sessionReady}</Tag>
+          </Descriptions.Item>
           <Descriptions.Item label={t.role}>
             {user?.role === 1 ? <Tag color="blue">{t.adminRole}</Tag> : <Tag>{t.userRole}</Tag>}
           </Descriptions.Item>
