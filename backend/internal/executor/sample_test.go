@@ -338,6 +338,28 @@ func postExecutorLog(t *testing.T, server *SampleServer, body string) executorLo
 	return ret
 }
 
+func TestSampleServerAcceptsLegacyExecutorTokenHeader(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	req, err := http.NewRequest(http.MethodPost, "/beat", bytes.NewBufferString(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Executor-Token", "token")
+	resp, err := server.app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var ret executorReturn
+	if err := json.NewDecoder(resp.Body).Decode(&ret); err != nil {
+		t.Fatal(err)
+	}
+	if ret.Code != 200 || ret.Msg != "success" {
+		t.Fatalf("unexpected response: %+v", ret)
+	}
+}
+
 func waitForBusy(t *testing.T, server *SampleServer, jobID int64) {
 	t.Helper()
 	body := `{"jobId":` + strconvFormatInt(jobID) + `}`

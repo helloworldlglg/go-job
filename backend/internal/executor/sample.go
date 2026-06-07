@@ -449,7 +449,11 @@ func executorPublicAddress(addr string) string {
 }
 
 func (s *SampleServer) auth(c *fiber.Ctx) error {
-	if s.cfg.Token != "" && c.Get("XXL-JOB-ACCESS-TOKEN") != s.cfg.Token {
+	token := c.Get("XXL-JOB-ACCESS-TOKEN")
+	if token == "" {
+		token = c.Get("X-Executor-Token")
+	}
+	if s.cfg.Token != "" && token != s.cfg.Token {
 		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "执行器鉴权失败"})
 	}
 	return c.Next()
