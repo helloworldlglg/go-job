@@ -8,9 +8,16 @@ export function ProfilePage() {
   const [form] = Form.useForm<{ password: string }>();
   const authUser = useAuthStore((state) => state.user);
   const authCsrfToken = useAuthStore((state) => state.csrfToken);
+  const token = useAuthStore((state) => state.token);
+  const setSession = useAuthStore((state) => state.setSession);
+  const setUser = useAuthStore((state) => state.setUser);
   const { data: me, refetch, isFetching } = useQuery({
     queryKey: ['me'],
-    queryFn: currentUser
+    queryFn: currentUser,
+    onSuccess: (current) => {
+      setSession(token, current.csrfToken);
+      setUser(current);
+    }
   });
   const user = me ?? (authUser ? {
     username: authUser.username,
