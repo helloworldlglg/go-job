@@ -34,7 +34,7 @@ function renderPermissionTags(permission: string, groups: { id?: number; title: 
     <Space wrap>
       {ids.map((id) => {
         const group = groups.find((item) => String(item.id) === id);
-        const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
+        const label = group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`;
         return <Tag key={id}>{label}</Tag>;
       })}
     </Space>
@@ -187,7 +187,7 @@ export function UsersPage() {
                   <Space wrap>
                     {ids.map((id) => {
                       const group = groups.find((item) => String(item.id) === id);
-                      const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
+                      const label = group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`;
                       return <Tag key={id}>{label}</Tag>;
                     })}
                   </Space>
@@ -276,7 +276,7 @@ export function UsersPage() {
               optionFilterProp="label"
               options={groups.map((group) => ({
                 value: String(group.id),
-                label: `${group.title} (#${group.id})`
+                label: `${group.title} (ID ${group.id})`
               }))}
             />
           </Form.Item>
