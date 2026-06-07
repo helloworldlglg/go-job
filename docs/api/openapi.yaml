@@ -500,6 +500,27 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/logs/{id}/stream:
+    get:
+      summary: Stream rolling log chunks over SSE
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+        - in: query
+          name: fromLineNum
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: SSE stream of rolling log chunks and end event
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/reports:
     get:
       summary: List report rows

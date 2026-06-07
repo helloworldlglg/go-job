@@ -44,6 +44,7 @@ func TestOpenAPIDocCoversModernRoutes(t *testing.T) {
 		"/api/jobs/{id}/trigger": {"post"},
 		"/api/logs":              {"get"},
 		"/api/logs/{id}/rolling": {"get"},
+		"/api/logs/{id}/stream":  {"get"},
 		"/api/reports":           {"get"},
 		"/api/executor/registry": {"post"},
 		"/api/executor/callback": {"post"},
