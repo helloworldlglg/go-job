@@ -1297,6 +1297,9 @@ func (h Handler) requireAuth(c *fiber.Ctx) error {
 		token = c.Cookies("go_job_token")
 	}
 	if token == "" {
+		token = strings.TrimSpace(c.Query("token"))
+	}
+	if token == "" {
 		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "未登录或会话已过期"})
 	}
 	claims, err := auth.ParseToken(token, h.cfg.Security.JWTSecret)

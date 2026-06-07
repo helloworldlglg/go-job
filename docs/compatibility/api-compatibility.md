@@ -71,7 +71,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 - 成功响应：`code=200`。
 - 未认证：HTTP 401，业务 `code=401`。
 - 请求错误：HTTP 400，业务 `code=400`。
-- Admin 鉴权：JWT Bearer 或 `go_job_token` HttpOnly Cookie。
+- Admin 鉴权：JWT Bearer、`go_job_token` HttpOnly Cookie，或 SSE 等受限场景下的 `?token=` query 参数。
 - Admin 写保护：登录后不安全方法 `POST`、`PUT`、`PATCH`、`DELETE` 必须携带与 JWT claim 匹配的 `X-CSRF-Token`；登录和 `/api/me` 响应提供当前 token 对应的 CSRF token。
 - Admin 授权：`role=1` 为管理员；普通用户访问 `/api/users` 和执行器写操作返回 403；普通用户的执行器和任务列表按 JWT `permission` 中的执行器 ID 过滤；任务写操作和触发操作按任务所属执行器校验。
 - Executor 鉴权：`XXL-JOB-ACCESS-TOKEN`，兼容 `X-Executor-Token`。
