@@ -78,6 +78,9 @@ export function JobGroupsPage() {
   const [filterForm] = Form.useForm<JobGroupListFilters>();
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['groups', filters], queryFn: () => listGroups(filters) });
+  const onlineCount = data.filter((group) => collectOnlineAddresses(group).length > 0).length;
+  const registryOnlineCount = data.filter((group) => splitAddresses(group.registryList).length > 0).length;
+  const manualFallbackCount = data.filter((group) => splitAddresses(group.registryList).length === 0 && splitAddresses(group.addressList).length > 0).length;
   const mutation = useMutation({
     mutationFn: saveGroup,
     onSuccess: (result) => {
@@ -149,6 +152,17 @@ export function JobGroupsPage() {
             </Space>
           </Form.Item>
         </Form>
+        <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
+          <Typography.Text type="secondary">
+            {data.length > 0 ? t.matchedExecutorsCoverage(data.length) : t.totalExecutors(0)}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {t.onlineExecutorSummary(onlineCount, data.length)}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {t.autoManualSummary(registryOnlineCount, manualFallbackCount)}
+          </Typography.Text>
+        </Space>
         <Table rowKey="id" dataSource={data} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
           { title: t.appNameLabel, dataIndex: 'appName' },
