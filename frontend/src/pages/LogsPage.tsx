@@ -317,6 +317,9 @@ export function LogsPage() {
         {selectedLog ? (
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
             <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
+            <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
             <Typography.Text>{`触发消息: ${selectedLog.triggerMsg || '无触发消息'}`}</Typography.Text>
             <Typography.Text type="secondary">{`执行消息: ${selectedLog.handleMsg || '无执行消息'}`}</Typography.Text>
