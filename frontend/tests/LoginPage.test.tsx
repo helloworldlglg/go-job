@@ -2231,7 +2231,10 @@ describe('JobsPage', () => {
         };
       }
       if (url === '/api/jobs/23/glue') {
-        return { data: { data: { id: 5, jobId: 23, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' } } };
+        const glueCallCount = getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/jobs/23/glue').length;
+        return glueCallCount >= 2
+          ? { data: { data: { id: 6, jobId: 23, glueType: 'GLUE_SHELL', glueSource: 'echo latest saved', glueRemark: 'success save' } } }
+          : { data: { data: { id: 5, jobId: 23, glueType: 'GLUE_SHELL', glueSource: 'echo latest', glueRemark: 'latest' } } };
       }
       if (url === '/api/jobs/23/glue/history') {
         return { data: { data: [] } };
@@ -2261,6 +2264,8 @@ describe('JobsPage', () => {
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('GLUE 源码已保存'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs/23/glue')).toHaveLength(2));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs/23/glue/history')).toHaveLength(2));
+    await waitFor(() => expect(screen.getByDisplayValue('echo latest saved')).toBeInTheDocument());
+    expect(screen.getByLabelText('备注')).toHaveValue('success save');
   }, 10000);
 
   it('shows backend validation message when saving GLUE fails', async () => {
