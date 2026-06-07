@@ -207,6 +207,20 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("legacy chartInfo: want 200 got %d", resp.StatusCode)
 	}
+	var chartBody struct {
+		Code int `json:"code"`
+		Data []struct {
+			RunningCount int `json:"runningCount"`
+			SucCount     int `json:"sucCount"`
+			FailCount    int `json:"failCount"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&chartBody); err != nil {
+		t.Fatal(err)
+	}
+	if chartBody.Code != 200 || len(chartBody.Data) == 0 {
+		t.Fatalf("unexpected legacy chartInfo response: %+v", chartBody)
+	}
 }
 
 func TestLegacyAdminWriteAliases(t *testing.T) {
