@@ -1006,15 +1006,17 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: Primary auth uses `Authorization: Bearer <token>`. The current admin handler also accepts the same JWT via the `go_job_token` cookie or `?token=` query parameter for compatibility.
     csrfToken:
       type: apiKey
       in: header
       name: X-CSRF-Token
+      description: Required on unsafe authenticated methods (`POST`, `PUT`, `PATCH`, `DELETE`).
     executorToken:
       type: apiKey
       in: header
       name: XXL-JOB-ACCESS-TOKEN
-      description: Also accepts X-Executor-Token.
+      description: Primary executor auth header. The current server also accepts `X-Executor-Token` as a compatibility alias.
   schemas:
     EnvelopeHealth:
       type: object
