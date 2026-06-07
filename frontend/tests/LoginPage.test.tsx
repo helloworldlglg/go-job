@@ -2881,7 +2881,7 @@ describe('UsersPage', () => {
   });
 
   it('submits password reset for an existing user while preserving role and executor permissions', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
         return {
           data: {
@@ -2925,6 +2925,8 @@ describe('UsersPage', () => {
       role: 1,
       permission: '2,5'
     }));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '编辑用户' })).not.toBeInTheDocument());
   });
 
   it('submits trimmed username and role filters from the user list toolbar', async () => {
