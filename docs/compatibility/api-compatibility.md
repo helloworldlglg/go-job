@@ -13,7 +13,7 @@
 | 删除用户 | DELETE | `/api/users/{id}` | `id`；不允许删除当前登录用户，用户权限页提供删除入口，写请求携带 CSRF | In Progress |
 | 修改密码 | POST | `/api/profile/password` | `password`；个人信息页提供修改入口，写请求携带 CSRF，并展示当前角色、执行器权限摘要、执行器权限名称 + ID、创建/更新时间与 CSRF Token | In Progress |
 | 执行器详情 | GET | `/api/job-groups/{id}` | `id`, `appName`, `title`, `addressType`, `addressList`, `registryList`, `createdAt`, `updatedAt`；执行器编辑弹窗打开前会按 id 拉取最新详情，并展示当前节点概览与时间信息 | In Progress |
-| 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList`, `registryList`, `createdAt`, `updatedAt`；执行器管理页会展示在线来源、节点摘要与创建/更新时间，概览页的在线执行器统计也会按“自动注册优先、手动地址回退”语义区分来源 | In Progress |
+| 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList`, `registryList`, `createdAt`, `updatedAt`；执行器管理页会在列表和编辑态都展示在线来源、节点摘要与创建/更新时间，概览页的在线执行器统计也会按“自动注册优先、手动地址回退”语义区分来源 | In Progress |
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
 | 任务详情 | GET | `/api/jobs/{id}` | XXL-JOB 任务核心字段，包含 `triggerLastTime`, `triggerNextTime`, `createdAt`, `updatedAt`；任务编辑与 GLUE 抽屉打开前都会按 id 拉取最新详情，任务编辑弹窗会展示当前任务概览、执行器名称 + ID、最近调度和下次调度时间 | In Progress |
 | 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler`, `triggerLastTime`, `triggerNextTime`, `createdAt`, `updatedAt`；支持按 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 搜索，任务列表、手动触发弹窗与 GLUE 抽屉会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID，并展示最近调度与下次调度时间 | In Progress |

@@ -176,6 +176,7 @@ export function JobGroupsPage() {
                     <Tag color="green">{addresses.length} 节点在线</Tag>
                     <Tag>{record.registryList ? '注册节点' : '手动回退'}</Tag>
                   </Space>
+                  {renderOnlineSource(record)}
                   {addresses.map((address) => (
                     <Typography.Text copyable code key={address}>
                       {address}
