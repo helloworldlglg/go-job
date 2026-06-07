@@ -1416,7 +1416,9 @@ components:
             type: integer
             format: int64
         childLogIds:
-          type: array
+          type:
+            - array
+            - "null"
           items:
             type: integer
             format: int64
