@@ -36,6 +36,15 @@ func TestSampleExecutorIdleBeatReflectsRunningJob(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorIdleBeatSuccessEnvelope(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+
+	ret := postExecutor(t, server, "/idleBeat", `{"jobId":999}`)
+	if ret.Code != 200 || ret.Msg != "success" {
+		t.Fatalf("unexpected idleBeat success response: %+v", ret)
+	}
+}
+
 func TestSampleExecutorBeatReturnsSuccess(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 	ret := postExecutor(t, server, "/beat", `{}`)
@@ -106,6 +115,23 @@ func TestSampleExecutorKillIdleJobFails(t *testing.T) {
 	ret := postExecutor(t, server, "/kill", `{"jobId":5}`)
 	if ret.Code != 500 || !strings.Contains(ret.Msg, "not running") {
 		t.Fatalf("unexpected idle kill response: %+v", ret)
+	}
+}
+
+func TestSampleExecutorRunSuccessEnvelope(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+
+	run := postExecutor(t, server, "/run", `{"jobId":12,"logId":1212,"executorBlockStrategy":"SERIAL_EXECUTION"}`)
+	if run.Code != 200 || run.Msg != "sample handler executed" {
+		t.Fatalf("unexpected run response: %+v", run)
+	}
+
+	logResult := postExecutorLog(t, server, `{"logId":1212,"fromLineNum":1}`)
+	if logResult.Code != 200 || logResult.FromLineNum != 1 || logResult.ToLineNum != 2 || !logResult.End {
+		t.Fatalf("unexpected run log envelope: %+v", logResult)
+	}
+	if logResult.Content != "sample handler start\nsample handler executed" {
+		t.Fatalf("unexpected run log content: %q", logResult.Content)
 	}
 }
 
