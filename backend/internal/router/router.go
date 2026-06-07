@@ -1072,7 +1072,15 @@ func (h Handler) killLogByRequestID(c *fiber.Ctx) error {
 	if err := h.repo.UpdateLogHandle(logRow.ID, 500, msg); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true, "content": ret.Msg, "msg": ret.Msg})
+	return c.JSON(fiber.Map{
+		"code": 200,
+		"data": fiber.Map{
+			"success": true,
+			"summary": ret.Msg,
+		},
+		"content": ret.Msg,
+		"msg":     ret.Msg,
+	})
 }
 
 func (h Handler) clearLog(c *fiber.Ctx) error {

@@ -105,6 +105,11 @@ export interface RollingLog {
   end: boolean;
 }
 
+export interface KillLogResult {
+  success: boolean;
+  summary?: string;
+}
+
 export interface LogReport {
   id: number;
   triggerDay: string;
@@ -308,8 +313,12 @@ export function streamRollingLog(id: number, fromLineNum = 1) {
   return new EventSource(url.toString(), { withCredentials: true });
 }
 
-export async function killLog(id: number) {
-  await api.post(`/api/logs/${id}/kill`);
+export async function killLog(id: number): Promise<KillLogResult> {
+  const { data } = await api.post(`/api/logs/${id}/kill`);
+  return {
+    success: Boolean(data.data),
+    summary: typeof data.msg === 'string' && data.msg.trim() ? data.msg.trim() : undefined
+  };
 }
 
 export async function clearLogs(params: { jobGroup: number; jobId: number; type: number }) {

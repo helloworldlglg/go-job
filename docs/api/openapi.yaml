@@ -639,7 +639,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EnvelopeBoolean"
+                $ref: "#/components/schemas/EnvelopeKillLog"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1327,6 +1327,23 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/RollingLogChunk"
+    KillLogResult:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        summary:
+          type: string
+          description: 终止执行器返回的人类可读摘要，通常来自执行器 kill 响应消息。
+    EnvelopeKillLog:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/KillLogResult"
     LogReport:
       type: object
       required: [id, triggerDay, runningCount, sucCount, failCount, updateTime]

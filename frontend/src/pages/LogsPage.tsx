@@ -96,8 +96,9 @@ export function LogsPage() {
   });
   const killMutation = useMutation({
     mutationFn: killLog,
-    onSuccess: () => {
-      message.success(t.terminated);
+    onSuccess: (result) => {
+      const summary = result.summary?.trim();
+      message.success(summary ? `${t.terminated}，${summary}` : t.terminated);
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
