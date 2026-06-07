@@ -1580,7 +1580,32 @@ describe('JobsPage', () => {
   it('submits a new job and closes the editor after refreshing the list', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
-        return { data: { data: [] } };
+        const jobListCallCount = getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/jobs').length;
+        return jobListCallCount >= 2
+          ? {
+              data: {
+                data: [{
+                  id: 18,
+                  jobGroup: 3,
+                  scheduleType: 'CRON',
+                  scheduleConf: '0 0 6 * * ?',
+                  misfireStrategy: 'DO_NOTHING',
+                  executorRouteStrategy: 'FIRST',
+                  executorBlockStrategy: 'SERIAL_EXECUTION',
+                  executorTimeout: 0,
+                  executorFailRetryCount: 0,
+                  glueType: 'BEAN',
+                  jobDesc: 'created job',
+                  author: 'ops',
+                  executorHandler: 'createdHandler',
+                  executorParam: '',
+                  alarmEmail: '',
+                  childJobId: '',
+                  triggerStatus: 0
+                }]
+              }
+            }
+          : { data: { data: [] } };
       }
       throw new Error(`unexpected GET ${url}`);
     });
@@ -1620,6 +1645,10 @@ describe('JobsPage', () => {
     }));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑任务' })).not.toBeInTheDocument());
+    const newRow = await screen.findByRole('row', { name: /created job ops CRON 0 0 6 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 createdHandler 已停止/ });
+    expect(within(newRow).getByText('created job')).toBeInTheDocument();
+    expect(within(newRow).getByText('ops')).toBeInTheDocument();
+    expect(within(newRow).getByText('createdHandler')).toBeInTheDocument();
   });
 
   it('starts a stopped job from the list', async () => {
