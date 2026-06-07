@@ -1,11 +1,15 @@
 package executor
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,11 +22,12 @@ import (
 )
 
 type SampleConfig struct {
-	Addr              string
-	AppName           string
-	Token             string
-	AdminURL          string
-	RegistryInterval  time.Duration
+	Addr               string
+	AppName            string
+	Token              string
+	AdminURL           string
+	LogDir             string
+	RegistryInterval   time.Duration
 	RegistryHTTPClient *http.Client
 }
 
@@ -252,9 +257,7 @@ func (s *SampleServer) log(c *fiber.Ctx) error {
 	if fromLineNum < 1 {
 		fromLineNum = 1
 	}
-	s.mu.Lock()
-	lines := append([]string(nil), s.logs[param.LogID]...)
-	s.mu.Unlock()
+	lines := s.readLogLines(param.LogID)
 	if len(lines) == 0 {
 		lines = []string{"sample log"}
 	}
@@ -280,6 +283,72 @@ func (s *SampleServer) appendLog(logID int64, line string) {
 	s.mu.Lock()
 	s.logs[logID] = append(s.logs[logID], line)
 	s.mu.Unlock()
+	if err := s.appendLogFile(logID, line); err != nil {
+		slog.Default().Warn("示例执行器写入日志文件失败", "logId", logID, "err", err)
+	}
+}
+
+func (s *SampleServer) readLogLines(logID int64) []string {
+	if lines, ok := s.readLogFileLines(logID); ok {
+		return lines
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.logs[logID]...)
+}
+
+func (s *SampleServer) appendLogFile(logID int64, line string) error {
+	logPath := s.logFilePath(logID)
+	if logPath == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	_, err = file.WriteString(line + "\n")
+	return err
+}
+
+func (s *SampleServer) readLogFileLines(logID int64) ([]string, bool) {
+	logPath := s.logFilePath(logID)
+	if logPath == "" {
+		return nil, false
+	}
+	file, err := os.Open(logPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, false
+		}
+		slog.Default().Warn("示例执行器读取日志文件失败", "logId", logID, "err", err)
+		return nil, false
+	}
+	defer file.Close()
+	lines := make([]string, 0, 16)
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		lines = append(lines, scanner.Text())
+	}
+	if err := scanner.Err(); err != nil {
+		slog.Default().Warn("示例执行器扫描日志文件失败", "logId", logID, "err", err)
+		return nil, false
+	}
+	return lines, true
+}
+
+func (s *SampleServer) logFilePath(logID int64) string {
+	if logID <= 0 {
+		return ""
+	}
+	logDir := strings.TrimSpace(s.cfg.LogDir)
+	if logDir == "" {
+		return ""
+	}
+	return filepath.Join(logDir, fmt.Sprintf("%d.log", logID))
 }
 
 func sampleRunDuration(params string) time.Duration {

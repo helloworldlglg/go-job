@@ -15,6 +15,7 @@ func main() {
 		AppName:            env("GO_JOB_EXECUTOR_APP_NAME", "go-job-executor-sample"),
 		Token:              env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
 		AdminURL:           env("GO_JOB_ADMIN_URL", ""),
+		LogDir:             env("GO_JOB_EXECUTOR_LOG_DIR", ""),
 		RegistryInterval:   envDuration("GO_JOB_EXECUTOR_REGISTRY_INTERVAL", 30*time.Second),
 		RegistryHTTPClient: &http.Client{Timeout: 5 * time.Second},
 	})

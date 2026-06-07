@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -123,6 +125,30 @@ func TestSampleExecutorLogRespectsFromLineNum(t *testing.T) {
 	empty := postExecutorLog(t, server, `{"logId":66,"fromLineNum":3}`)
 	if empty.Code != 200 || empty.Content != "" || empty.FromLineNum != 3 || empty.ToLineNum != 2 || !empty.End {
 		t.Fatalf("unexpected empty tail log: %+v", empty)
+	}
+}
+
+func TestSampleExecutorLogPersistsToFile(t *testing.T) {
+	logDir := t.TempDir()
+	server := NewSampleServer(SampleConfig{Token: "token", LogDir: logDir})
+	run := postExecutor(t, server, "/run", `{"jobId":11,"logId":111,"executorBlockStrategy":"SERIAL_EXECUTION"}`)
+	if run.Code != 200 {
+		t.Fatalf("unexpected run response: %+v", run)
+	}
+	logPath := filepath.Join(logDir, "111.log")
+	content, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(content)
+	if !strings.Contains(text, "sample handler start") || !strings.Contains(text, "sample handler executed") {
+		t.Fatalf("unexpected file log content: %q", text)
+	}
+
+	restarted := NewSampleServer(SampleConfig{Token: "token", LogDir: logDir})
+	logResult := postExecutorLog(t, restarted, `{"logId":111,"fromLineNum":2}`)
+	if logResult.Code != 200 || logResult.Content != "sample handler executed" || logResult.FromLineNum != 2 || logResult.ToLineNum != 2 || !logResult.End {
+		t.Fatalf("unexpected persisted log result: %+v", logResult)
 	}
 }
 
