@@ -24,6 +24,22 @@ function renderAddressType(value?: number) {
   return value === 1 ? <Tag color="blue">手动录入</Tag> : <Tag color="green">自动注册</Tag>;
 }
 
+function renderAddressBlock(addresses: string[], emptyText: string, modeLabel?: string) {
+  if (addresses.length === 0) {
+    return <Typography.Text type="secondary">{emptyText}</Typography.Text>;
+  }
+  return (
+    <Space direction="vertical" size={4}>
+      {modeLabel ? <Tag>{modeLabel}</Tag> : null}
+      {addresses.map((address) => (
+        <Typography.Text copyable code key={address}>
+          {address}
+        </Typography.Text>
+      ))}
+    </Space>
+  );
+}
+
 export function toJobGroupPayload(values: JobGroup): JobGroup {
   return {
     id: values.id,
@@ -116,12 +132,18 @@ export function JobGroupsPage() {
             render: (_, record) => {
               const addresses = collectOnlineAddresses(record);
               if (addresses.length === 0) {
-                return <Typography.Text type="secondary">离线</Typography.Text>;
+                return (
+                  <Space direction="vertical" size={4}>
+                    <Tag>离线</Tag>
+                    <Typography.Text type="secondary">当前没有可用在线节点</Typography.Text>
+                  </Space>
+                );
               }
               return (
                 <Space direction="vertical" size={4}>
                   <Space wrap>
                     <Tag color="green">{addresses.length} 节点在线</Tag>
+                    <Tag>{record.registryList ? '注册节点' : '手动回退'}</Tag>
                   </Space>
                   {addresses.map((address) => (
                     <Typography.Text copyable code key={address}>
@@ -134,13 +156,12 @@ export function JobGroupsPage() {
           },
           {
             title: '注册地址',
-            render: (_, record) => (
-              <Typography.Text type={record.registryList ? undefined : 'secondary'}>
-                {record.registryList || '无注册节点'}
-              </Typography.Text>
-            )
+            render: (_, record) => renderAddressBlock(splitAddresses(record.registryList), '无注册节点', '自动注册')
           },
-          { title: '手动地址', dataIndex: 'addressList' },
+          {
+            title: '手动地址',
+            render: (_, record) => renderAddressBlock(splitAddresses(record.addressList), '无手动地址', '手动录入')
+          },
           { title: '操作', render: (_, record) => (
             <Space>
               <Button type="link" onClick={() => openEditor(record)}>编辑</Button>
