@@ -46,10 +46,15 @@ export function ReportsPage() {
       </Card>
       <Card className="section-card" title="报表明细">
         <Table rowKey="id" dataSource={data} columns={[
+          { title: 'ID', dataIndex: 'id', width: 80 },
           { title: '日期', dataIndex: 'triggerDay', render: (value: string | Date) => formatLocalDay(value) },
           { title: '运行中', dataIndex: 'runningCount' },
           { title: '成功', dataIndex: 'sucCount' },
-          { title: '失败', dataIndex: 'failCount' }
+          { title: '失败', dataIndex: 'failCount' },
+          {
+            title: '总量',
+            render: (_, record) => record.runningCount + record.sucCount + record.failCount
+          }
         ]} />
       </Card>
     </>
