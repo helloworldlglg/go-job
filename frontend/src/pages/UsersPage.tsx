@@ -214,8 +214,12 @@ export function UsersPage() {
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input data-testid="user-editor-username" disabled={Boolean(editingUser)} /></Form.Item>
           {editingUser ? (
-            <Form.Item label="当前权限范围">
-              <Space direction="vertical" size={4}>
+            <Form.Item label="当前账号概览">
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  {editingUser.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
+                  <Tag>{renderPermissionSummary(editingUser.permission)}</Tag>
+                </Space>
                 <Typography.Text type="secondary">{renderPermissionSummary(editingUser.permission)}</Typography.Text>
                 {renderPermissionTags(editingUser.permission, groups)}
               </Space>
