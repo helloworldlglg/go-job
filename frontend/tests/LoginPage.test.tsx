@@ -1580,7 +1580,7 @@ describe('JobsPage', () => {
   });
 
   it('shows success message after starting a stopped job', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
         return {
           data: {
@@ -1616,6 +1616,7 @@ describe('JobsPage', () => {
     fireEvent.click(confirm!);
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已启动'));
     expect(postSpy).toHaveBeenCalledWith('/api/jobs/28/start');
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
   }, 10000);
 
   it('shows backend validation message when starting a job fails', async () => {
