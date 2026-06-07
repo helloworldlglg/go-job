@@ -36,6 +36,7 @@ export function ProfilePage() {
   const permissionIds = user?.permission
     ? user.permission.split(',').map((item) => item.trim()).filter(Boolean)
     : [];
+  const permissionSummary = permissionIds.length === 0 ? '全部执行器' : `指定 ${permissionIds.length} 个执行器`;
   const mutation = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
@@ -64,17 +65,18 @@ export function ProfilePage() {
             {user?.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
           </Descriptions.Item>
           <Descriptions.Item label="权限范围">
-            {permissionIds.length === 0 ? (
-              <Tag color="green">全部执行器</Tag>
-            ) : (
-              <Space wrap>
-                {permissionIds.map((id) => {
-                  const group = groups.find((item) => String(item.id) === id);
-                  const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
-                  return <Tag key={id}>{label}</Tag>;
-                })}
-              </Space>
-            )}
+            <Space direction="vertical" size={8}>
+              <Tag color={permissionIds.length === 0 ? 'green' : 'blue'}>{permissionSummary}</Tag>
+              {permissionIds.length > 0 ? (
+                <Space wrap>
+                  {permissionIds.map((id) => {
+                    const group = groups.find((item) => String(item.id) === id);
+                    const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
+                    return <Tag key={id}>{label}</Tag>;
+                  })}
+                </Space>
+              ) : null}
+            </Space>
           </Descriptions.Item>
           <Descriptions.Item label="CSRF Token">
             <Typography.Text copyable code>{user?.csrfToken || '-'}</Typography.Text>
