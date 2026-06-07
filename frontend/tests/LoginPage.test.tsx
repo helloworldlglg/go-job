@@ -2704,9 +2704,11 @@ describe('UsersPage', () => {
       if (url === '/api/users') {
         return {
           data: {
-            data: [
-              { id: 12, username: 'delete-success-user', role: 0, permission: '' }
-            ]
+            data: getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/users').length > 1
+              ? []
+              : [
+                  { id: 12, username: 'delete-success-user', role: 0, permission: '' }
+                ]
           }
         };
       }
@@ -2733,6 +2735,7 @@ describe('UsersPage', () => {
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/users/12'));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('row', { name: /delete-success-user/ })).not.toBeInTheDocument());
   });
 
   it('submits a new user with selected executor permissions', async () => {
