@@ -13,7 +13,12 @@ export function AppLayout() {
   const queryClient = useQueryClient();
   const role = useAuthStore((state) => state.user?.role);
   const username = useAuthStore((state) => state.user?.username);
+  const permission = useAuthStore((state) => state.user?.permission);
   const clearSession = useAuthStore((state) => state.clear);
+  const permissionIds = permission
+    ? permission.split(',').map((item) => item.trim()).filter(Boolean)
+    : [];
+  const permissionSummary = permissionIds.length === 0 ? '全部执行器' : `指定 ${permissionIds.length} 个执行器`;
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSettled: () => {
@@ -49,6 +54,7 @@ export function AppLayout() {
             {role !== undefined ? (
               role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>
             ) : null}
+            {username ? <Tag>{permissionSummary}</Tag> : null}
             <Button
               icon={<LogoutOutlined />}
               loading={logoutMutation.isPending}
