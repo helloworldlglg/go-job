@@ -46,13 +46,13 @@
    - 响应包含 `username`、`role`、`permission`、`csrfToken`
 5. `GET /api/job-groups`
    - 使用 Bearer token 返回 HTTP 200
-   - 当前空库响应为 `{"code":200,"data":null}`
+   - 当前空库响应为 `{"code":200,"data":[]}`
 6. `GET /api/jobs`
    - 使用 Bearer token 返回 HTTP 200
-   - 当前空库响应为 `{"code":200,"data":null}`
+   - 当前空库响应为 `{"code":200,"data":[]}`
 7. `GET /api/logs`
    - 使用 Bearer token 返回 HTTP 200
-   - 当前空库响应为 `{"code":200,"data":null}`
+   - 当前空库响应为 `{"code":200,"data":[]}`
 8. `GET /api/reports`
    - 使用 Bearer token 返回 HTTP 200
    - 当前空库响应包含 `meta.summary`、`meta.range`、`meta.latest`
