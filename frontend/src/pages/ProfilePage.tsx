@@ -70,6 +70,9 @@ export function ProfilePage() {
           <Typography.Text type="secondary">
             {permissionIds.length === 0 ? '当前账号可访问全部执行器。' : `当前账号可访问 ${permissionIds.length} 个指定执行器。`}
           </Typography.Text>
+          <Typography.Text type="secondary">
+            {`创建 ${user?.createdAt || '-'} / 更新 ${user?.updatedAt || '-'} / CSRF ${user?.csrfToken ? `${user.csrfToken.slice(0, 8)}...` : '缺失'}`}
+          </Typography.Text>
         </Space>
         <Descriptions column={1} size="small">
           <Descriptions.Item label="用户名">{user?.username || '-'}</Descriptions.Item>

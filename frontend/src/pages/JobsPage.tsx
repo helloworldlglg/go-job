@@ -458,7 +458,16 @@ export function JobsPage() {
               </Space>
             )
           },
-          { title: '负责人', dataIndex: 'author' },
+          {
+            title: '负责人 / 时间',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.author || '未配置负责人'}</Typography.Text>
+                <Typography.Text type="secondary">{`创建：${record.createdAt || '-'}`}</Typography.Text>
+                <Typography.Text type="secondary">{`更新：${record.updatedAt || '-'}`}</Typography.Text>
+              </Space>
+            )
+          },
           {
             title: '执行器',
             dataIndex: 'jobGroup',
@@ -530,15 +539,6 @@ export function JobsPage() {
                 <Typography.Text type="secondary">
                   {record.childJobId ? `子任务: ${record.childJobId}` : '无子任务'}
                 </Typography.Text>
-              </Space>
-            )
-          },
-          {
-            title: '创建 / 更新',
-            render: (_, record) => (
-              <Space direction="vertical" size={4}>
-                <Typography.Text type="secondary">{record.createdAt || '-'}</Typography.Text>
-                <Typography.Text type="secondary">{record.updatedAt || '-'}</Typography.Text>
               </Space>
             )
           },
