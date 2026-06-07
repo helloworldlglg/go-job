@@ -145,6 +145,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeUser"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -253,6 +255,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeJobGroup"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -374,6 +378,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeJob"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -408,6 +414,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeJobGlue"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -450,6 +458,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeJobGlueList"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -621,6 +631,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeJobLog"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -948,6 +960,12 @@ components:
   responses:
     BadRequest:
       description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: Resource not found
       content:
         application/json:
           schema:
