@@ -322,5 +322,21 @@ export const zhCN = {
   clearFormHint: (type: number | string) => `清理表单留空时会沿用当前执行器和任务筛选范围，当前清理类型默认 ${type}。`,
   totalSharePercent: (percent: number) => `占总量 ${percent}%`,
   latestDailyReportSummary: (date: string, running: number, success: number, fail: number, total: number) => `日期 ${date}，运行中 ${running}，成功 ${success}，失败 ${fail}，总量 ${total}`,
-  reportRunningSuccessFailTotal: (running: number, success: number, fail: number, total: number) => `运行中 ${running}，成功 ${success}，失败 ${fail}，总量 ${total}`
+  reportRunningSuccessFailTotal: (running: number, success: number, fail: number, total: number) => `运行中 ${running}，成功 ${success}，失败 ${fail}，总量 ${total}`,
+  saveUserFailed: '保存用户失败',
+  loadUserDetailFailed: '加载用户详情失败',
+  deleteUserFailed: '删除用户失败',
+  saveExecutorFailed: '保存执行器失败',
+  loadExecutorDetailFailed: '加载执行器详情失败',
+  deleteExecutorFailed: '删除执行器失败',
+  saved: '已保存',
+  executorIdTag: (id: string | number) => `执行器 ID ${id}`,
+  registeredManualCount: (registry: number, manual: number) => `注册 ${registry} / 手动 ${manual}`,
+  availableAutoRegisteredNodes: (count: number) => `当前可用 ${count} 个自动注册节点`,
+  fallbackManualAddresses: (count: number) => `当前回退 ${count} 个手动地址`,
+  manualPrimaryNoOnlineNode: '当前以手动地址为主，但没有可用在线节点',
+  autoPrimaryNoOnlineNode: '当前以自动注册为主，但没有可用在线节点',
+  noAvailableOnlineNodeSummary: (registry: number, manual: number) => `注册 ${registry} / 手动 ${manual}，当前无可用在线节点`,
+  appNameText: (appName: string) => `AppName: ${appName}`,
+  currentSettingSummary: (summary: string) => `当前设置为 ${summary}。`
 };

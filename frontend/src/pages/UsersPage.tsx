@@ -26,16 +26,16 @@ export function normalizePermission(permissionIds?: string[]) {
   return Array.from(new Set(permissionIds.map((value) => value.trim()).filter(Boolean))).join(',');
 }
 
-function renderPermissionTags(permission: string, groups: { id?: number; title: string }[]) {
+function renderPermissionTags(t: ReturnType<typeof useLocaleText>, permission: string, groups: { id?: number; title: string }[]) {
   const ids = splitPermission(permission);
   if (ids.length === 0) {
-    return <Tag color="green">全部执行器</Tag>;
+    return <Tag color="green">{t.allExecutors}</Tag>;
   }
   return (
     <Space wrap>
       {ids.map((id) => {
         const group = groups.find((item) => String(item.id) === id);
-        const label = group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`;
+        const label = group ? `${group.title} (ID ${id})` : t.executorIdTag(id);
         return <Tag key={id}>{label}</Tag>;
       })}
     </Space>
@@ -78,11 +78,11 @@ export function UsersPage() {
         setUser(me);
       }
     },
-    onError: (error) => message.error(getErrorMessage(error, '保存用户失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.saveUserFailed))
   });
   const loadUserMutation = useMutation({
     mutationFn: getUser,
-    onError: (error) => message.error(getErrorMessage(error, '加载用户详情失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.loadUserDetailFailed))
   });
   const deleteMutation = useMutation({
     mutationFn: deleteUser,
@@ -95,7 +95,7 @@ export function UsersPage() {
         navigate('/login', { replace: true });
       }
     },
-    onError: (error) => message.error(getErrorMessage(error, '删除用户失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.deleteUserFailed))
   });
   const applyFilters = (values: UserListFilters) => {
     setFilters({
@@ -127,9 +127,9 @@ export function UsersPage() {
   const renderPermissionSummary = (permission: string) => {
     const ids = splitPermission(permission);
     if (ids.length === 0) {
-      return '全部执行器';
+      return t.allExecutors;
     }
-    return `指定 ${ids.length} 个执行器`;
+    return t.scopedExecutors(ids.length);
   };
   return (
     <>
@@ -180,8 +180,8 @@ export function UsersPage() {
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.role === 1 ? t.adminAccount : t.normalAccount}</Typography.Text>
-                <Typography.Text type="secondary">{`创建：${record.createdAt || '-'}`}</Typography.Text>
-                <Typography.Text type="secondary">{`更新：${record.updatedAt || '-'}`}</Typography.Text>
+                <Typography.Text type="secondary">{t.createdAtText(record.createdAt)}</Typography.Text>
+                <Typography.Text type="secondary">{t.updatedAtText(record.updatedAt)}</Typography.Text>
               </Space>
             )
           },
@@ -200,12 +200,12 @@ export function UsersPage() {
               }
               return (
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">{`指定 ${ids.length} 个执行器`}</Typography.Text>
+                  <Typography.Text type="secondary">{t.scopedExecutors(ids.length)}</Typography.Text>
                   <Typography.Text type="secondary">{t.scopedExecutorsAccess}</Typography.Text>
                   <Space wrap>
                     {ids.map((id) => {
                       const group = groups.find((item) => String(item.id) === id);
-                      const label = group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`;
+                      const label = group ? `${group.title} (ID ${id})` : t.executorIdTag(id);
                       return <Tag key={id}>{label}</Tag>;
                     })}
                   </Space>
@@ -218,7 +218,7 @@ export function UsersPage() {
             render: (_, record) => (
               <Space>
                 <Button type="link" loading={loadUserMutation.isPending && loadUserMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
-                <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
+                <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
                   <Button type="link" danger>{t.delete}</Button>
                 </Popconfirm>
               </Space>
@@ -256,10 +256,10 @@ export function UsersPage() {
                   </Typography.Text>
                 </Space>
                 <Typography.Text type="secondary">{renderPermissionSummary(editingUser.permission)}</Typography.Text>
-                {renderPermissionTags(editingUser.permission, groups)}
+                {renderPermissionTags(t, editingUser.permission, groups)}
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">{`创建时间：${editingUser.createdAt || '-'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`更新时间：${editingUser.updatedAt || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{t.createdTimeText(editingUser.createdAt)}</Typography.Text>
+                  <Typography.Text type="secondary">{t.updatedTimeText(editingUser.updatedAt)}</Typography.Text>
                 </Space>
               </Space>
             </Form.Item>
@@ -299,13 +299,13 @@ export function UsersPage() {
             {({ getFieldValue }) => {
               const role = getFieldValue('role');
               const permissionIds = (getFieldValue('permissionIds') as string[] | undefined) ?? [];
-              const summary = permissionIds.length === 0 ? '全部执行器' : `指定 ${permissionIds.length} 个执行器`;
+              const summary = permissionIds.length === 0 ? t.allExecutors : t.scopedExecutors(permissionIds.length);
               return (
                 <Form.Item label={t.permissionSummary}>
                   <Space direction="vertical" size={4} style={{ width: '100%' }}>
                     <Typography.Text>{role === 1 ? t.adminAccount : t.normalAccount}</Typography.Text>
                     <Typography.Text type="secondary">
-                      {role === 1 ? t.adminManagesAll : `当前设置为 ${summary}。`}
+                      {role === 1 ? t.adminManagesAll : t.currentSettingSummary(summary)}
                     </Typography.Text>
                   </Space>
                 </Form.Item>

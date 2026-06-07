@@ -322,5 +322,21 @@ export const enUS = {
   clearFormHint: (type: number | string) => `If left empty, the clear form uses the current executor and job filter scope. Default clear type is ${type}.`,
   totalSharePercent: (percent: number) => `${percent}% of total`,
   latestDailyReportSummary: (date: string, running: number, success: number, fail: number, total: number) => `Date ${date}, running ${running}, success ${success}, fail ${fail}, total ${total}`,
-  reportRunningSuccessFailTotal: (running: number, success: number, fail: number, total: number) => `Running ${running}, success ${success}, fail ${fail}, total ${total}`
+  reportRunningSuccessFailTotal: (running: number, success: number, fail: number, total: number) => `Running ${running}, success ${success}, fail ${fail}, total ${total}`,
+  saveUserFailed: 'Failed to save user',
+  loadUserDetailFailed: 'Failed to load user details',
+  deleteUserFailed: 'Failed to delete user',
+  saveExecutorFailed: 'Failed to save executor',
+  loadExecutorDetailFailed: 'Failed to load executor details',
+  deleteExecutorFailed: 'Failed to delete executor',
+  saved: 'Saved',
+  executorIdTag: (id: string | number) => `Executor ID ${id}`,
+  registeredManualCount: (registry: number, manual: number) => `Registry ${registry} / Manual ${manual}`,
+  availableAutoRegisteredNodes: (count: number) => `${count} auto-registered nodes available`,
+  fallbackManualAddresses: (count: number) => `Fallback to ${count} manual addresses`,
+  manualPrimaryNoOnlineNode: 'Manual addresses are primary, but no online nodes are available',
+  autoPrimaryNoOnlineNode: 'Auto registry is primary, but no online nodes are available',
+  noAvailableOnlineNodeSummary: (registry: number, manual: number) => `Registry ${registry} / Manual ${manual}, no online nodes available`,
+  appNameText: (appName: string) => `AppName: ${appName}`,
+  currentSettingSummary: (summary: string) => `Current setting is ${summary}.`
 };

@@ -81,11 +81,11 @@ export function JobGroupsPage() {
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       queryClient.invalidateQueries({ queryKey: ['job-groups', 'permission-options'] });
     },
-    onError: (error) => message.error(getErrorMessage(error, '保存执行器失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.saveExecutorFailed))
   });
   const loadGroupMutation = useMutation({
     mutationFn: getGroup,
-    onError: (error) => message.error(getErrorMessage(error, '加载执行器详情失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.loadExecutorDetailFailed))
   });
   const deleteMutation = useMutation({
     mutationFn: deleteGroup,
@@ -93,7 +93,7 @@ export function JobGroupsPage() {
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       queryClient.invalidateQueries({ queryKey: ['job-groups', 'permission-options'] });
     },
-    onError: (error) => message.error(getErrorMessage(error, '删除执行器失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.deleteExecutorFailed))
   });
   const applyFilters = (values: JobGroupListFilters) => {
     setFilters({
@@ -156,15 +156,15 @@ export function JobGroupsPage() {
               const onlineAddresses = collectOnlineAddresses(record);
               return (
                 <Space direction="vertical" size={4}>
-                  <Typography.Text>{`注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}`}</Typography.Text>
+                  <Typography.Text>{t.registeredManualCount(registryAddresses.length, manualAddresses.length)}</Typography.Text>
                   <Typography.Text type="secondary">
                     {onlineAddresses.length > 0
                       ? record.registryList
-                        ? `当前可用 ${onlineAddresses.length} 个自动注册节点`
-                        : `当前回退 ${onlineAddresses.length} 个手动地址`
+                        ? t.availableAutoRegisteredNodes(onlineAddresses.length)
+                        : t.fallbackManualAddresses(onlineAddresses.length)
                       : record.addressType === 1
-                        ? '当前以手动地址为主，但没有可用在线节点'
-                        : '当前以自动注册为主，但没有可用在线节点'}
+                        ? t.manualPrimaryNoOnlineNode
+                        : t.autoPrimaryNoOnlineNode}
                   </Typography.Text>
                 </Space>
               );
@@ -218,7 +218,7 @@ export function JobGroupsPage() {
           { title: t.actions, render: (_, record) => (
             <Space>
               <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
-              <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
+              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
                 <Button type="link" danger>{t.delete}</Button>
               </Popconfirm>
             </Space>
@@ -234,7 +234,7 @@ export function JobGroupsPage() {
         okButtonProps={{ 'data-testid': 'group-editor-submit' }}
       >
         <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: () => {
-          message.success('已保存');
+          message.success(t.saved);
           closeEditor();
         } })}>
           <Form.Item name="id" hidden><Input /></Form.Item>
@@ -251,7 +251,7 @@ export function JobGroupsPage() {
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text>{editingGroup.title || t.unconfiguredExecutorName}</Typography.Text>
-                  <Typography.Text type="secondary">{`AppName: ${editingGroup.appName || t.unconfiguredAppName}`}</Typography.Text>
+                  <Typography.Text type="secondary">{t.appNameText(editingGroup.appName || t.unconfiguredAppName)}</Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">
@@ -261,10 +261,10 @@ export function JobGroupsPage() {
                       const onlineAddresses = collectOnlineAddresses(editingGroup);
                       if (onlineAddresses.length > 0) {
                         return editingGroup.registryList
-                          ? `注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}，当前可用 ${onlineAddresses.length} 个自动注册节点`
-                          : `注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}，当前回退 ${onlineAddresses.length} 个手动地址`;
+                          ? `${t.registeredManualCount(registryAddresses.length, manualAddresses.length)}，${t.availableAutoRegisteredNodes(onlineAddresses.length)}`
+                          : `${t.registeredManualCount(registryAddresses.length, manualAddresses.length)}，${t.fallbackManualAddresses(onlineAddresses.length)}`;
                       }
-                      return `注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}，当前无可用在线节点`;
+                      return t.noAvailableOnlineNodeSummary(registryAddresses.length, manualAddresses.length);
                     })()}
                   </Typography.Text>
                 </Space>
