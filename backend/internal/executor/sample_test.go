@@ -253,6 +253,19 @@ func TestSampleExecutorAcceptsGluePython2Runtime(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorAcceptsGlueGroovyRuntime(t *testing.T) {
+	runtime, ok := glueRuntimeSpec("GLUE_GROOVY")
+	if !ok {
+		t.Fatal("expected GLUE_GROOVY runtime to be supported")
+	}
+	if runtime.command != "groovy" {
+		t.Fatalf("unexpected groovy runtime command: %+v", runtime)
+	}
+	if len(runtime.args) != 1 || runtime.args[0] != "-" {
+		t.Fatalf("unexpected groovy runtime args: %+v", runtime)
+	}
+}
+
 func TestSampleExecutorReportsGlueShellFailure(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 	run := postExecutor(t, server, "/run", `{"jobId":8,"logId":88,"executorBlockStrategy":"SERIAL_EXECUTION","glueType":"GLUE_SHELL","glueSource":"echo before-fail\nexit 3"}`)

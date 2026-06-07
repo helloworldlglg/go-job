@@ -239,6 +239,8 @@ func glueCommand(ctx context.Context, glueType string) (*exec.Cmd, string, bool)
 
 func glueRuntimeSpec(glueType string) (glueRuntime, bool) {
 	switch strings.ToUpper(strings.TrimSpace(glueType)) {
+	case "GLUE_GROOVY":
+		return glueRuntime{glueType: "GLUE_GROOVY", command: "groovy", args: []string{"-"}}, true
 	case "GLUE_SHELL":
 		return glueRuntime{glueType: "GLUE_SHELL", command: "/bin/sh"}, true
 	case "GLUE_PYTHON":
