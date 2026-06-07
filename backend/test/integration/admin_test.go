@@ -847,12 +847,34 @@ func TestGlueSourceIsSavedAndSentToExecutor(t *testing.T) {
 	token := loginToken(t, app)
 	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"glue-executor","title":"Glue Executor","addressType":1,"addressList":%q}`, executor.URL))
 	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"glue job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"glueHandler","glueType":"GLUE_SHELL"}`)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/jobs/1/glue", strings.NewReader(`{`))
+	req.Header.Set("Content-Type", "application/json")
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("save glue invalid payload: want 400 got %d", resp.StatusCode)
+	}
+	var invalidPayloadBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidPayloadBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidPayloadBody.Code != 400 || invalidPayloadBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected save glue invalid payload response: %+v", invalidPayloadBody)
+	}
+
 	postJSON(t, app, token, "/api/jobs/1/glue", `{"glueType":"GLUE_SHELL","glueSource":"echo hello glue","glueRemark":"initial script"}`)
 	postJSON(t, app, token, "/api/jobs/1/glue", `{"glueType":"GLUE_SHELL","glueSource":"echo hello glue v2","glueRemark":"second script"}`)
 
-	req, _ := http.NewRequest(http.MethodGet, "/api/jobs/1/glue", nil)
+	req, _ = http.NewRequest(http.MethodGet, "/api/jobs/1/glue", nil)
 	setAuthHeaders(req, token)
-	resp, err := app.Test(req)
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
