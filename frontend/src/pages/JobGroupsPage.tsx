@@ -7,6 +7,7 @@ import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
 import { PageHeader } from '../components/PageHeader';
+import { buildEmptyTableLocale } from '../components/EmptyTableLocale';
 
 function splitAddresses(value?: string) {
   return (value ?? '')
@@ -165,7 +166,7 @@ export function JobGroupsPage() {
             {t.autoManualSummary(registryOnlineCount, manualFallbackCount)}
           </Typography.Text>
         </Space>
-        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
+        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} locale={buildEmptyTableLocale(t.noExecutorsData)} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
           { title: t.appNameLabel, dataIndex: 'appName' },
           { title: t.nameLabel, dataIndex: 'title' },

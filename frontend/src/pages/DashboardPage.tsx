@@ -2,6 +2,8 @@ import { Button, Card, Col, Drawer, Row, Space, Statistic, Switch, Table, Tag, T
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { getLog, getRollingLog, listGroups, listJobs, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
+import { AsyncState } from '../components/AsyncState';
+import { buildEmptyTableLocale } from '../components/EmptyTableLocale';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
@@ -69,7 +71,7 @@ export function DashboardPage() {
   const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
   const [followLive, setFollowLive] = useState(false);
   const eventSourceRef = useRef<EventSource>();
-  const { data: jobsData } = useQuery({ queryKey: ['jobs'], queryFn: () => listJobs() });
+  const { data: jobsData, isLoading: jobsLoading, error: jobsError } = useQuery({ queryKey: ['jobs'], queryFn: () => listJobs() });
   const { data: groupsData } = useQuery({ queryKey: ['groups'], queryFn: () => listGroups() });
   const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
   const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: () => listLogs() });
@@ -287,7 +289,13 @@ export function DashboardPage() {
             {t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}
           </Typography.Text>
         </Space>
-        <Table rowKey="id" dataSource={logs} columns={[
+        <AsyncState
+          loading={jobsLoading}
+          error={jobsError ? getErrorMessage(jobsError, t.loadDashboardFailed) : null}
+          empty={logs.length === 0}
+          emptyDescription={t.noLogsData}
+        >
+          <Table rowKey="id" dataSource={logs} locale={buildEmptyTableLocale(t.noLogsData)} columns={[
           { title: t.logId, dataIndex: 'id', width: 96 },
           {
             title: t.executor,
@@ -350,7 +358,8 @@ export function DashboardPage() {
               <Button type="link" onClick={() => openLog(record.id)}>{t.viewLog}</Button>
             )
           }
-        ]} />
+          ]} />
+        </AsyncState>
       </Card>
       <Drawer
         title={t.rollingLogTitle(selectedLogId)}

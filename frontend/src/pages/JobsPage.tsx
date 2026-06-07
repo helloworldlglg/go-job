@@ -8,6 +8,7 @@ import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
 import { PageHeader } from '../components/PageHeader';
+import { buildEmptyTableLocale } from '../components/EmptyTableLocale';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -506,7 +507,7 @@ export function JobsPage() {
             {t.runningStoppedSummary(runningCount, stoppedCount)}
           </Typography.Text>
         </Space>
-        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
+        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} locale={buildEmptyTableLocale(t.noJobsData)} columns={[
           { title: t.jobId, dataIndex: 'id', width: 88 },
           {
             title: t.jobDescHandler,

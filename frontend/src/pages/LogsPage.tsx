@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { clearLogs, getLog, getRollingLog, killLog, listGroups, listLogs, streamRollingLog, type JobLog, type LogListFilters, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { PageHeader } from '../components/PageHeader';
+import { buildEmptyTableLocale } from '../components/EmptyTableLocale';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
@@ -426,7 +427,7 @@ export function LogsPage() {
             </Typography.Text>
           ) : null}
         </Space>
-        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
+        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} locale={buildEmptyTableLocale(t.noLogsData)} columns={[
           { title: t.logId, dataIndex: 'id', width: 96 },
           {
             title: t.executor,

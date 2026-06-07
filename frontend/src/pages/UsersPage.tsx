@@ -8,6 +8,7 @@ import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
 import { PageHeader } from '../components/PageHeader';
+import { buildEmptyTableLocale } from '../components/EmptyTableLocale';
 
 type UserFormValues = Omit<User, 'permission'> & {
   permissionIds?: string[];
@@ -181,7 +182,7 @@ export function UsersPage() {
             {t.permissionScopeSummary(globalPermissionCount, scopedPermissionCount)}
           </Typography.Text>
         </Space>
-        <Table rowKey="username" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
+        <Table rowKey="username" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} locale={buildEmptyTableLocale(t.noUsersData)} columns={[
           { title: t.userId, dataIndex: 'id', width: 96 },
           {
             title: t.account,

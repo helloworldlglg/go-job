@@ -2,6 +2,8 @@ import { Button, Card, Col, Drawer, Row, Space, Statistic, Switch, Table, Tag, T
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { getLog, getRollingLog, listGroups, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
+import { AsyncState } from '../components/AsyncState';
+import { buildEmptyTableLocale } from '../components/EmptyTableLocale';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { PageHeader } from '../components/PageHeader';
 import { getErrorMessage } from '../lib/api-error';
@@ -67,7 +69,7 @@ export function ReportsPage() {
   const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
   const [followLive, setFollowLive] = useState(false);
   const eventSourceRef = useRef<EventSource>();
-  const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
+  const { data: reportsData, isLoading: reportsLoading, error: reportsError } = useQuery({ queryKey: ['reports'], queryFn: listReports });
   const { data: groupsData } = useQuery({ queryKey: ['groups'], queryFn: () => listGroups() });
   const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: () => listLogs() });
   const openLogMutation = useMutation({
@@ -306,7 +308,13 @@ export function ReportsPage() {
         </div>
       </Card>
       <Card className="section-card" title={t.reportDetails}>
-        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
+        <AsyncState
+          loading={reportsLoading}
+          error={reportsError ? getErrorMessage(reportsError, t.loadReportsFailed) : null}
+          empty={data.length === 0}
+          emptyDescription={t.noReportsData}
+        >
+          <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} locale={buildEmptyTableLocale(t.noReportsData)} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
           { title: t.date, dataIndex: 'triggerDay', render: (value: string | Date) => formatLocalDay(value) },
           {
@@ -346,7 +354,8 @@ export function ReportsPage() {
               </Button>
             )
           }
-        ]} />
+          ]} />
+        </AsyncState>
       </Card>
       <Drawer
         title={t.dailyLogOverview(selectedDay)}
