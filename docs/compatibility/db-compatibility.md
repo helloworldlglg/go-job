@@ -26,6 +26,7 @@
 ## 升级策略
 
 - 所有 schema 变更进入 `backend/migrations`，按版本号递增。
+- 当前 migration runner 入口为 `backend/cmd/migrate`，支持 `up` / `down`，并在执行前自动创建 `migration_version` 版本表。
 - `up` 必须可重复执行；`down` 用于本地和测试回滚。
 - MySQL 是部署目标；SQLite 用于快速单元测试适配。
 
@@ -33,3 +34,4 @@
 
 - 当前迁移优先验证 SQLite 测试路径，MySQL 运行时方言仍需专门集成测试。
 - 上游 SQL 的完整字段默认值、索引长度和字符集需要继续逐项对照。
+- `backend/config.example.yaml` 已提供 YAML 配置样例，但运行时主路径仍以 `GO_JOB_*` 环境变量加载为准。
