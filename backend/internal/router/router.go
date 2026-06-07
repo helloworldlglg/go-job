@@ -685,7 +685,19 @@ func (h Handler) triggerJobID(c *fiber.Ctx, id int64) error {
 	} else if !ok {
 		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
 	}
-	result, err := trigger.NewRunner(h.cfg, h.repo).Trigger(id)
+	var request struct {
+		ExecutorParam string `json:"executorParam"`
+		AddressList   string `json:"addressList"`
+	}
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&request); err != nil {
+			return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+		}
+	}
+	result, err := trigger.NewRunner(h.cfg, h.repo).TriggerWithOptions(id, trigger.ManualTriggerOptions{
+		ExecutorParam: request.ExecutorParam,
+		AddressList:   request.AddressList,
+	})
 	if err != nil {
 		return err
 	}

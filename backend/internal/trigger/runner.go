@@ -27,6 +27,11 @@ type Runner struct {
 	repo *service.Repository
 }
 
+type ManualTriggerOptions struct {
+	ExecutorParam string
+	AddressList   string
+}
+
 type Result struct {
 	Status      string
 	LogID       int64
@@ -50,17 +55,27 @@ func NewRunner(cfg config.Config, repo *service.Repository) Runner {
 }
 
 func (r Runner) Trigger(jobID int64) (Result, error) {
-	return r.trigger(jobID, 0)
+	return r.trigger(jobID, 0, ManualTriggerOptions{})
 }
 
-func (r Runner) trigger(jobID int64, depth int) (Result, error) {
+func (r Runner) TriggerWithOptions(jobID int64, options ManualTriggerOptions) (Result, error) {
+	return r.trigger(jobID, 0, options)
+}
+
+func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (Result, error) {
 	job, err := r.repo.GetJob(jobID)
 	if err != nil {
 		return Result{}, err
 	}
+	if strings.TrimSpace(options.ExecutorParam) != "" {
+		job.ExecutorParam = strings.TrimSpace(options.ExecutorParam)
+	}
 	addresses, err := r.repo.ExecutorAddresses(job.JobGroup)
 	if err != nil {
 		return Result{}, err
+	}
+	if depth == 0 && strings.TrimSpace(options.AddressList) != "" {
+		addresses = normalizeAddressList(options.AddressList)
 	}
 	selectedAddresses := r.selectAddresses(*job, addresses)
 	if len(selectedAddresses) == 0 {
@@ -112,7 +127,7 @@ func (r Runner) trigger(jobID int64, depth int) (Result, error) {
 	if depth < maxChildDepth {
 		childIDs := parseChildJobIDs(job.ChildJobID)
 		for _, childID := range childIDs {
-			childResult, err := r.trigger(childID, depth+1)
+			childResult, err := r.trigger(childID, depth+1, ManualTriggerOptions{})
 			if err != nil {
 				return result, err
 			}
@@ -383,6 +398,23 @@ func parseChildJobIDs(value string) []int64 {
 		ids = append(ids, id)
 	}
 	return ids
+}
+
+func normalizeAddressList(value string) []string {
+	parts := strings.FieldsFunc(value, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r'
+	})
+	addresses := make([]string, 0, len(parts))
+	seen := map[string]bool{}
+	for _, part := range parts {
+		address := strings.TrimSpace(part)
+		if address == "" || seen[address] {
+			continue
+		}
+		seen[address] = true
+		addresses = append(addresses, address)
+	}
+	return addresses
 }
 
 func splitAlarmEmails(value string) []string {

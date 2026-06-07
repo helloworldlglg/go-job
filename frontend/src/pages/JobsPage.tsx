@@ -122,6 +122,7 @@ function renderJobStatus(value?: number) {
 
 export function JobsPage() {
   const [open, setOpen] = useState(false);
+  const [triggerJobRecord, setTriggerJobRecord] = useState<JobInfo | null>(null);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
   const [editingJob, setEditingJob] = useState<JobInfo | null>(null);
   const [filters, setFilters] = useState<JobListFilters>({});
@@ -132,6 +133,7 @@ export function JobsPage() {
   const [followLive, setFollowLive] = useState(false);
   const [form] = Form.useForm<JobInfo>();
   const [searchForm] = Form.useForm<JobListFilters>();
+  const [triggerForm] = Form.useForm<{ executorParam?: string; addressList?: string }>();
   const [glueForm] = Form.useForm<Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>>();
   const eventSourceRef = useRef<EventSource>();
   const queryClient = useQueryClient();
@@ -173,7 +175,7 @@ export function JobsPage() {
     onError: (error) => message.error(getErrorMessage(error, '停止任务失败'))
   });
   const triggerMutation = useMutation({
-    mutationFn: triggerJob,
+    mutationFn: ({ id, payload }: { id: number; payload?: { executorParam?: string; addressList?: string } }) => triggerJob(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
@@ -233,6 +235,13 @@ export function JobsPage() {
     const latestJob = await loadJobMutation.mutateAsync(job.id);
     setGlueJob(latestJob);
     glueForm.setFieldsValue({ glueType: latestJob.glueType ?? 'BEAN', glueSource: '', glueRemark: 'manual save' });
+  };
+  const openTriggerEditor = (job: JobInfo) => {
+    setTriggerJobRecord(job);
+    triggerForm.setFieldsValue({
+      executorParam: job.executorParam ?? '',
+      addressList: ''
+    });
   };
   useEffect(() => {
     if (!glue) {
@@ -446,7 +455,7 @@ export function JobsPage() {
                   <Button type="link">启动</Button>
                 </Popconfirm>
               )}
-              <Button type="link" onClick={() => record.id && triggerMutation.mutate(record.id, { onSuccess: () => message.success('已触发') })}>触发</Button>
+              <Button type="link" onClick={() => openTriggerEditor(record)}>触发</Button>
               <Button type="link" onClick={() => void openLatestJobLog(record)}>查看日志</Button>
               <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
               <Popconfirm title="删除任务" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
@@ -588,6 +597,62 @@ export function JobsPage() {
               <Form.Item name="alarmEmail" label="告警邮箱"><Input /></Form.Item>
             </>
           ) }]} />
+        </Form>
+      </Modal>
+      <Modal
+        title={triggerJobRecord ? `手动触发 - ${triggerJobRecord.jobDesc}` : '手动触发'}
+        open={Boolean(triggerJobRecord)}
+        onCancel={() => {
+          setTriggerJobRecord(null);
+          triggerForm.resetFields();
+        }}
+        onOk={() => triggerForm.submit()}
+        confirmLoading={triggerMutation.isPending}
+      >
+        <Form
+          form={triggerForm}
+          layout="vertical"
+          onFinish={(values) => {
+            if (!triggerJobRecord?.id) {
+              return;
+            }
+            triggerMutation.mutate({
+              id: triggerJobRecord.id,
+              payload: {
+                executorParam: values.executorParam?.trim() || undefined,
+                addressList: values.addressList?.trim() || undefined
+              }
+            }, {
+              onSuccess: () => {
+                message.success('已触发');
+                setTriggerJobRecord(null);
+                triggerForm.resetFields();
+              }
+            });
+          }}
+        >
+          {triggerJobRecord ? (
+            <Form.Item label="当前触发上下文">
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  {renderJobStatus(triggerJobRecord.triggerStatus)}
+                  <Tag>{`任务 #${triggerJobRecord.id}`}</Tag>
+                  <Tag>{`执行器 #${triggerJobRecord.jobGroup}`}</Tag>
+                  <Tag>{triggerJobRecord.glueType ?? 'BEAN'}</Tag>
+                </Space>
+                <Typography.Text>{`Handler: ${triggerJobRecord.executorHandler || '未配置'}`}</Typography.Text>
+                <Typography.Text type="secondary">
+                  {`默认任务参数: ${triggerJobRecord.executorParam || '无任务参数'}`}
+                </Typography.Text>
+              </Space>
+            </Form.Item>
+          ) : null}
+          <Form.Item name="executorParam" label="本次任务参数">
+            <Input.TextArea rows={4} placeholder="留空则沿用任务默认参数" />
+          </Form.Item>
+          <Form.Item name="addressList" label="指定执行器地址">
+            <Input.TextArea rows={4} placeholder="可选；多个地址使用逗号、分号或换行分隔，留空则按路由策略选择" />
+          </Form.Item>
         </Form>
       </Modal>
       <Drawer

@@ -206,8 +206,13 @@ export async function stopJob(id: number) {
   await api.post(`/api/jobs/${id}/stop`);
 }
 
-export async function triggerJob(id: number) {
-  await api.post(`/api/jobs/${id}/trigger`);
+export interface TriggerJobPayload {
+  executorParam?: string;
+  addressList?: string;
+}
+
+export async function triggerJob(id: number, payload?: TriggerJobPayload) {
+  await api.post(`/api/jobs/${id}/trigger`, payload ?? {});
 }
 
 export async function getJobGlue(id: number): Promise<JobGlue> {
