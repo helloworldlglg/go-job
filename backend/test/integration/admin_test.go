@@ -1436,6 +1436,16 @@ func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("callback: want 200 got %d", resp.StatusCode)
 	}
+	var callbackResp struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&callbackResp); err != nil {
+		t.Fatal(err)
+	}
+	if callbackResp.Code != 200 || callbackResp.Msg != "success" {
+		t.Fatalf("unexpected callback response: %+v", callbackResp)
+	}
 	logs := listLogs(t, app, token)
 	logRow := logByJobID(t, logs, 1)
 	if logRow.HandleCode != 200 || logRow.HandleMsg != "callback success" {
