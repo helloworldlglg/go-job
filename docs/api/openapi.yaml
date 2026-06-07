@@ -1823,7 +1823,7 @@ components:
           description: Optional running log identifier. The sample executor prefers `logId` when provided.
     TriggerParam:
       type: object
-      required: [jobId, executorHandler, executorBlockStrategy, logId, logDateTime]
+      required: [jobId, executorHandler, executorBlockStrategy, logId]
       properties:
         jobId:
           type: integer
@@ -1842,6 +1842,7 @@ components:
         logDateTime:
           type: integer
           format: int64
+          description: Optional trigger timestamp accepted by the sample executor; current implementation can run without it.
         glueType:
           type: string
         glueSource:
