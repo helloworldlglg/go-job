@@ -1194,11 +1194,15 @@ func (h Handler) registry(c *fiber.Ctx) error {
 		return c.Status(401).JSON(fiber.Map{"code": 401, "msg": "执行器鉴权失败"})
 	}
 	var req struct {
+		RegistryGroup string `json:"registryGroup"`
 		RegistryKey   string `json:"registryKey"`
 		RegistryValue string `json:"registryValue"`
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if req.RegistryGroup != "" && !strings.EqualFold(strings.TrimSpace(req.RegistryGroup), "EXECUTOR") {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "仅支持 EXECUTOR 注册组"})
 	}
 	if err := h.repo.RegisterExecutor(req.RegistryKey, req.RegistryValue); err != nil {
 		return err

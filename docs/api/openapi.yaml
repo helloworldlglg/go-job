@@ -731,6 +731,13 @@ paths:
       summary: Executor heartbeat
       security:
         - executorToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Heartbeat payload is currently ignored and may be an empty object.
       responses:
         "200":
           description: Heartbeat success
@@ -1366,10 +1373,15 @@ components:
       type: object
       required: [registryKey, registryValue]
       properties:
+        registryGroup:
+          type: string
+          description: Optional compatibility field. When provided it must be `EXECUTOR`.
         registryKey:
           type: string
+          description: Executor appName.
         registryValue:
           type: string
+          description: Executor address, for example `http://127.0.0.1:9999/`.
     IdleBeatParam:
       type: object
       required: [jobId]
@@ -1430,7 +1442,7 @@ components:
           type: integer
     HandleCallbackParam:
       type: object
-      required: [logId, logDateTim, handleCode, handleMsg]
+      required: [logId, handleCode, handleMsg]
       properties:
         logId:
           type: integer
@@ -1438,6 +1450,11 @@ components:
         logDateTim:
           type: integer
           format: int64
+          description: Legacy callback timestamp field kept for executor compatibility.
+        logDateTime:
+          type: integer
+          format: int64
+          description: Preferred callback timestamp field accepted by the current server.
         handleCode:
           type: integer
         handleMsg:
