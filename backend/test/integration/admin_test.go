@@ -234,10 +234,12 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 
 	assertListCount(t, app, token, "/jobgroup/pageList", 1)
 	assertLegacyLoadGroup(t, app, token, "/jobgroup/loadById?id=1", "legacy-executor")
+	assertLegacyError(t, app, token, http.MethodGet, "/jobgroup/loadById", "", http.StatusBadRequest, 400, "id 必填")
 	assertListCount(t, app, token, "/jobinfo/pageList", 1)
 	assertNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=CRON&scheduleConf=0/5%20*%20*%20*%20*%20%3F", 5)
 	assertFixedRateNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=FIX_RATE&scheduleConf=10")
 	assertNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=NONE&scheduleConf=", 0)
+	assertLegacyError(t, app, token, http.MethodGet, "/jobinfo/nextTriggerTime?scheduleType=CRON&scheduleConf=bad-cron", "", http.StatusBadRequest, 400, "调度配置无效: cron requires 6 or 7 fields")
 	postForm(t, app, token, csrfToken, "/jobinfo/start", "id=1")
 	postForm(t, app, token, csrfToken, "/jobinfo/trigger", "id=1")
 	postForm(t, app, token, csrfToken, "/jobinfo/stop", "id=1")
@@ -1993,6 +1995,34 @@ func assertLegacyWriteOK(t *testing.T, app interface {
 	}
 	if got.Code != 200 || !got.Data {
 		t.Fatalf("%s: unexpected legacy write response: %+v", path, got)
+	}
+}
+
+func assertLegacyError(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, method string, path string, body string, wantStatus int, wantCode int, wantMsg string) {
+	t.Helper()
+	req, _ := http.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != wantStatus {
+		t.Fatalf("%s: want %d got %d", path, wantStatus, resp.StatusCode)
+	}
+	var got struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Code != wantCode || got.Msg != wantMsg {
+		t.Fatalf("%s: unexpected legacy error response: %+v", path, got)
 	}
 }
 
