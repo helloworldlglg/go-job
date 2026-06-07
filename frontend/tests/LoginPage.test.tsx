@@ -2545,7 +2545,7 @@ describe('UsersPage', () => {
   });
 
   it('shows success message after deleting a listed user', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
         return {
           data: {
@@ -2577,6 +2577,7 @@ describe('UsersPage', () => {
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/users/12'));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(2));
   });
 
   it('submits a new user with selected executor permissions', async () => {
