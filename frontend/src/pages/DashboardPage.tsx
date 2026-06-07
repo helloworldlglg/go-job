@@ -277,6 +277,9 @@ export function DashboardPage() {
               {t.runningSuccessFailSummary(recentLogSummary.running, recentLogSummary.success, recentLogSummary.fail)}
             </Typography.Text>
           ) : null}
+          <Typography.Text type="secondary">
+            {t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}
+          </Typography.Text>
         </Space>
         <Table rowKey="id" dataSource={logs} columns={[
           { title: t.logId, dataIndex: 'id', width: 96 },
