@@ -33,6 +33,8 @@ export function DashboardPage() {
   const logs = logsData ?? [];
   const today = formatLocalDay(new Date());
   const todayReport = reports.find((item) => String(item.triggerDay).slice(0, 10) === today) ?? reports[0];
+  const latestReportDay = reports[0]?.triggerDay ? String(reports[0].triggerDay).slice(0, 10) : '-';
+  const earliestReportDay = reports.length > 0 ? String(reports.at(-1)?.triggerDay ?? '').slice(0, 10) || '-' : '-';
   const runningJobs = jobs.filter((job) => job.triggerStatus === 1).length;
   const onlineExecutors = groups.filter((group) => {
     const registryList = group.registryList?.trim();
@@ -50,6 +52,27 @@ export function DashboardPage() {
         <Col span={4}><Card><Statistic title="今日失败" value={todayReport?.failCount ?? 0} /></Card></Col>
         <Col span={4}><Card><Statistic title="今日总量" value={todayDispatches} /></Card></Col>
         <Col span={4}><Card><Statistic title="在线执行器" value={onlineExecutors} /></Card></Col>
+      </Row>
+      <Row gutter={16} style={{ marginTop: 16 }}>
+        <Col span={12}>
+          <Card title="报表范围">
+            <Row gutter={16}>
+              <Col span={12}>
+                <Statistic title="最新报表日期" value={latestReportDay} />
+              </Col>
+              <Col span={12}>
+                <Statistic title="最早报表日期" value={earliestReportDay} />
+              </Col>
+            </Row>
+          </Card>
+        </Col>
+        <Col span={12}>
+          <Card title="今日报表摘要">
+            <Typography.Text>{`运行中 ${todayReport?.runningCount ?? 0} / 成功 ${todayReport?.sucCount ?? 0} / 失败 ${todayReport?.failCount ?? 0}`}</Typography.Text>
+            <br />
+            <Typography.Text type="secondary">{`统计日期 ${String(todayReport?.triggerDay ?? '-').slice(0, 10)}`}</Typography.Text>
+          </Card>
+        </Col>
       </Row>
       <Card className="section-card" title="最近调度日志">
         <Table rowKey="id" dataSource={logs} columns={[
@@ -71,6 +94,20 @@ export function DashboardPage() {
           {
             title: '状态',
             render: (_, record) => renderRecentLogStatus(record.triggerCode, record.handleCode)
+          },
+          {
+            title: '触发消息 / 执行消息',
+            render: (_, record) => (
+              <>
+                <Typography.Text ellipsis={{ tooltip: record.triggerMsg || '无触发消息' }}>
+                  {record.triggerMsg || '无触发消息'}
+                </Typography.Text>
+                <br />
+                <Typography.Text type="secondary" ellipsis={{ tooltip: record.handleMsg || '无执行消息' }}>
+                  {record.handleMsg || '无执行消息'}
+                </Typography.Text>
+              </>
+            )
           },
           { title: '触发时间', dataIndex: 'triggerTime' },
           { title: '完成时间', dataIndex: 'handleTime' }
