@@ -121,6 +121,13 @@ function renderJobStatus(value?: number) {
   return value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag>;
 }
 
+function formatTriggerEpoch(value?: number) {
+  if (!value || value <= 0) {
+    return '-';
+  }
+  return new Date(value).toLocaleString();
+}
+
 function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
   if (!log) {
     return false;
@@ -462,6 +469,15 @@ export function JobsPage() {
             )
           },
           {
+            title: '最近 / 下次调度',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">{formatTriggerEpoch(record.triggerLastTime)}</Typography.Text>
+                <Typography.Text type="secondary">{formatTriggerEpoch(record.triggerNextTime)}</Typography.Text>
+              </Space>
+            )
+          },
+          {
             title: '运行模式 / 告警 / 状态',
             render: (_, record) => (
               <Space direction="vertical" size={4}>
@@ -559,6 +575,8 @@ export function JobsPage() {
                   <Typography.Text type="secondary">
                     {`过期 ${editingJob.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${editingJob.executorFailRetryCount ?? 0} 次 / 超时 ${editingJob.executorTimeout ?? 0} 秒`}
                   </Typography.Text>
+                  <Typography.Text type="secondary">{`最近调度：${formatTriggerEpoch(editingJob.triggerLastTime)}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`下次调度：${formatTriggerEpoch(editingJob.triggerNextTime)}`}</Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text ellipsis={{ tooltip: editingJob.executorParam || '无任务参数' }}>
