@@ -246,7 +246,7 @@ func (h Handler) saveUser(c *fiber.Ctx) error {
 	if err := h.repo.SaveUser(req.User, req.Password); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": req.ID, "username": req.Username, "summary": summary}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": req.ID, "username": req.Username, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) deleteUser(c *fiber.Ctx) error {
@@ -292,7 +292,7 @@ func (h Handler) changePassword(c *fiber.Ctx) error {
 		return err
 	}
 	summary := "密码已更新"
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "username": claims.Username, "summary": summary}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "username": claims.Username, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) groups(c *fiber.Ctx) error {
@@ -354,7 +354,7 @@ func (h Handler) saveGroup(c *fiber.Ctx) error {
 	if err := h.repo.UpsertGroup(group); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": group.ID, "appName": group.AppName, "title": group.Title, "summary": summary}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": group.ID, "appName": group.AppName, "title": group.Title, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) deleteGroup(c *fiber.Ctx) error {
@@ -502,7 +502,7 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 	if err := h.repo.SaveJob(job); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": job.ID, "summary": summary}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": job.ID, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func normalizeJobDefaults(job *model.JobInfo) {
