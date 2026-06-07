@@ -1,16 +1,20 @@
 import { Button, Card, Descriptions, Form, Input, Space, Tag, Typography, message } from 'antd';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { changePassword, currentUser, listGroups } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 import { useAuthStore } from '../stores/auth';
 
 export function ProfilePage() {
   const [form] = Form.useForm<{ password: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const authUser = useAuthStore((state) => state.user);
   const authCsrfToken = useAuthStore((state) => state.csrfToken);
   const token = useAuthStore((state) => state.token);
   const setSession = useAuthStore((state) => state.setSession);
   const setUser = useAuthStore((state) => state.setUser);
+  const clearSession = useAuthStore((state) => state.clear);
   const { data: me, refetch, isFetching } = useQuery({
     queryKey: ['me'],
     queryFn: currentUser,
@@ -35,8 +39,11 @@ export function ProfilePage() {
   const mutation = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
-      message.success('密码已更新');
+      message.success('密码已更新，请重新登录');
       form.resetFields();
+      clearSession();
+      queryClient.clear();
+      navigate('/login', { replace: true });
     },
     onError: (error) => {
       message.error(getErrorMessage(error, '修改密码失败'));
