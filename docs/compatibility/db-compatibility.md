@@ -25,6 +25,7 @@
 
 ## 升级策略
 
+- 仓储层查询统一使用 `sqlx` 参数占位与 `sqlx.In` 组装动态条件，避免字符串拼接 SQL。
 - 所有 schema 变更进入 `backend/migrations`，按版本号递增。
 - 当前 migration runner 入口为 `backend/cmd/migrate`，支持 `up` / `down`，并在执行前自动创建 `migration_version` 版本表。
 - `up` 必须可重复执行；`down` 用于本地和测试回滚。
