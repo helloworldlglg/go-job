@@ -2100,7 +2100,7 @@ describe('JobsPage', () => {
   }, 10000);
 
   it('shows success message after saving GLUE source', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
         return {
           data: {
@@ -2148,6 +2148,8 @@ describe('JobsPage', () => {
       glueRemark: 'success save'
     }));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('GLUE 源码已保存'));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs/23/glue')).toHaveLength(2));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs/23/glue/history')).toHaveLength(2));
   }, 10000);
 
   it('shows backend validation message when saving GLUE fails', async () => {
