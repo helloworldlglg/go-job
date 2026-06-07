@@ -455,7 +455,29 @@ func TestClearLogBoundaries(t *testing.T) {
 	}
 	assertListCount(t, app, token, "/api/logs", 2)
 
-	postForm(t, app, token, csrfToken, "/joblog/clearLog", "jobGroup=1&jobId=1&type=9")
+	req, _ = http.NewRequest(http.MethodPost, "/joblog/clearLog", strings.NewReader("jobGroup=1&jobId=1&type=9"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("clearLog success: want 200 got %d", resp.StatusCode)
+	}
+	var successBody struct {
+		Code    int  `json:"code"`
+		Data    bool `json:"data"`
+		Content int  `json:"content"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&successBody); err != nil {
+		t.Fatal(err)
+	}
+	if successBody.Code != 200 || !successBody.Data || successBody.Content != 1 {
+		t.Fatalf("unexpected clearLog success response: %+v", successBody)
+	}
+
 	assertListCount(t, app, token, "/api/logs", 1)
 	assertListCount(t, app, token, "/api/logs?jobId=1", 0)
 	assertListCount(t, app, token, "/api/logs?jobId=2", 1)
