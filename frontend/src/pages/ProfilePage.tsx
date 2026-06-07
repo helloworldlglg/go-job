@@ -23,7 +23,9 @@ export function ProfilePage() {
           <Form.Item name="password" label="新密码" rules={[{ required: true, min: 8 }]}>
             <Input.Password autoComplete="new-password" />
           </Form.Item>
-          <Button type="primary" htmlType="submit">保存</Button>
+          <Button type="primary" htmlType="submit" loading={mutation.isPending}>
+            保存
+          </Button>
         </Form>
       </Card>
     </>

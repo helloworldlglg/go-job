@@ -3682,6 +3682,28 @@ describe('ProfilePage', () => {
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('密码已更新'));
     await waitFor(() => expect(screen.getByLabelText('新密码')).toHaveValue(''));
   });
+
+  it('shows a pending submit state while saving a password change', async () => {
+    let resolvePost: ((value: { data: { data: boolean } }) => void) | undefined;
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => {
+      resolvePost = resolve;
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ProfilePage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.change(screen.getByLabelText('新密码'), { target: { value: 'pending-pass-123' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /保\s*存/ })).toHaveClass('ant-btn-loading'));
+
+    resolvePost?.({ data: { data: true } });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /保\s*存/ })).not.toHaveClass('ant-btn-loading'));
+  });
 });
 
 describe('AppLayout permissions', () => {
