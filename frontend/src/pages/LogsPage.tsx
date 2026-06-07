@@ -6,6 +6,7 @@ import { clearLogs, getLog, getRollingLog, killLog, listGroups, listLogs, stream
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
+import { useAuthStore } from '../stores/auth';
 import { type Dayjs } from 'dayjs';
 
 type LogSearchForm = Omit<LogListFilters, 'filterTime'> & {
@@ -59,6 +60,8 @@ function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
 
 export function LogsPage() {
   const t = useLocaleText();
+  const role = useAuthStore((state) => state.user?.role);
+  const isAdmin = role === 1;
   const [clearForm] = Form.useForm();
   const [searchForm] = Form.useForm<LogSearchForm>();
   const queryClient = useQueryClient();
@@ -312,48 +315,50 @@ export function LogsPage() {
             </Space>
           </Form.Item>
         </Form>
-        <Form name="logClear" form={clearForm} layout="inline" initialValues={{ jobGroup: 0, jobId: 0, type: 9 }} onFinish={submitClear} className="table-toolbar">
-          <Form.Item label={t.executorId} name="jobGroup">
-            <Select
-              allowClear
-              showSearch
-              placeholder={t.inheritCurrentFilter}
-              style={{ width: 220 }}
-              optionFilterProp="label"
-              options={[
-                { value: 0, label: t.inheritCurrentFilterAllExecutors },
-                ...groups.map((group) => ({
-                  value: group.id,
-                  label: group.id ? `${group.title} (ID ${group.id})` : group.title
-                }))
-              ]}
-            />
-          </Form.Item>
-          <Form.Item label={t.jobId} name="jobId">
-            <InputNumber min={0} />
-          </Form.Item>
-          <Form.Item label={t.clearType} name="type" rules={[{ required: true }]}>
-            <Select
-              style={{ width: 180 }}
-              options={[
-                { value: 1, label: t.oneMonthAgo },
-                { value: 2, label: t.threeMonthsAgo },
-                { value: 3, label: t.sixMonthsAgo },
-                { value: 4, label: t.oneYearAgo },
-                { value: 5, label: t.keepRecentLogs(1000) },
-                { value: 6, label: t.keepRecentLogs(10000) },
-                { value: 7, label: t.keepRecentLogs(30000) },
-                { value: 8, label: t.keepRecentLogs(100000) },
-                { value: 9, label: t.allLogs }
-              ]}
-            />
-          </Form.Item>
-          <Form.Item>
-            <Button icon={<DeleteOutlined />} danger htmlType="submit" loading={clearMutation.isPending}>
-              {t.clearLogs}
-            </Button>
-          </Form.Item>
-        </Form>
+        {isAdmin ? (
+          <Form name="logClear" form={clearForm} layout="inline" initialValues={{ jobGroup: 0, jobId: 0, type: 9 }} onFinish={submitClear} className="table-toolbar">
+            <Form.Item label={t.executorId} name="jobGroup">
+              <Select
+                allowClear
+                showSearch
+                placeholder={t.inheritCurrentFilter}
+                style={{ width: 220 }}
+                optionFilterProp="label"
+                options={[
+                  { value: 0, label: t.inheritCurrentFilterAllExecutors },
+                  ...groups.map((group) => ({
+                    value: group.id,
+                    label: group.id ? `${group.title} (ID ${group.id})` : group.title
+                  }))
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label={t.jobId} name="jobId">
+              <InputNumber min={0} />
+            </Form.Item>
+            <Form.Item label={t.clearType} name="type" rules={[{ required: true }]}>
+              <Select
+                style={{ width: 180 }}
+                options={[
+                  { value: 1, label: t.oneMonthAgo },
+                  { value: 2, label: t.threeMonthsAgo },
+                  { value: 3, label: t.sixMonthsAgo },
+                  { value: 4, label: t.oneYearAgo },
+                  { value: 5, label: t.keepRecentLogs(1000) },
+                  { value: 6, label: t.keepRecentLogs(10000) },
+                  { value: 7, label: t.keepRecentLogs(30000) },
+                  { value: 8, label: t.keepRecentLogs(100000) },
+                  { value: 9, label: t.allLogs }
+                ]}
+              />
+            </Form.Item>
+            <Form.Item>
+              <Button icon={<DeleteOutlined />} danger htmlType="submit" loading={clearMutation.isPending}>
+                {t.clearLogs}
+              </Button>
+            </Form.Item>
+          </Form>
+        ) : null}
         <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
           <Typography.Text type="secondary">
             {t.currentFilterSummary(filters.jobGroup ? `${resolveGroupTitle(filters.jobGroup)} (ID ${filters.jobGroup})` : t.allOption, filters.jobId ? String(filters.jobId) : t.allOption, filters.executorHandler || t.allOption)}
@@ -369,9 +374,11 @@ export function LogsPage() {
           <Typography.Text type="secondary">
             {t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}
           </Typography.Text>
-          <Typography.Text type="secondary">
-            {t.clearFormHint(clearForm.getFieldValue('type') ?? 9)}
-          </Typography.Text>
+          {isAdmin ? (
+            <Typography.Text type="secondary">
+              {t.clearFormHint(clearForm.getFieldValue('type') ?? 9)}
+            </Typography.Text>
+          ) : null}
         </Space>
         <Table rowKey="id" dataSource={data} columns={[
           { title: t.logId, dataIndex: 'id', width: 96 },
@@ -429,23 +436,25 @@ export function LogsPage() {
             render: (_, record) => (
               <Space>
                 <Button type="link" onClick={() => openLog(record.id)}>{t.viewLog}</Button>
-                <Popconfirm
-                  title={t.terminateLog}
-                  okText={t.terminate}
-                  cancelText={t.cancel}
-                  okButtonProps={{ 'aria-label': t.confirmTerminateLogAriaLabel(record.id) }}
-                  onConfirm={() => killMutation.mutate(record.id)}
-                >
-                  <Button
-                    type="link"
-                    danger
-                    icon={<StopOutlined />}
-                    disabled={record.triggerCode !== 200 || record.handleCode !== 0}
-                    loading={killMutation.isPending}
+                {isAdmin ? (
+                  <Popconfirm
+                    title={t.terminateLog}
+                    okText={t.terminate}
+                    cancelText={t.cancel}
+                    okButtonProps={{ 'aria-label': t.confirmTerminateLogAriaLabel(record.id) }}
+                    onConfirm={() => killMutation.mutate(record.id)}
                   >
-                    {t.terminate}
-                  </Button>
-                </Popconfirm>
+                    <Button
+                      type="link"
+                      danger
+                      icon={<StopOutlined />}
+                      disabled={record.triggerCode !== 200 || record.handleCode !== 0}
+                      loading={killMutation.isPending}
+                    >
+                      {t.terminate}
+                    </Button>
+                  </Popconfirm>
+                ) : null}
               </Space>
             )
           }
