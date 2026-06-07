@@ -6,11 +6,11 @@
 | --- | --- |
 | 上游 GitHub URL | https://github.com/xuxueli/xxl-job |
 | 本地只读参考目录 | `/Users/qingfang/Workspace/coding/github/xxl-job` |
-| 兼容 tag | `v3.4.0` |
-| commit hash | `555b48f2edf0e51cd77971565342d80c15c9f18d` |
+| 兼容 tag | `v3.2.0` |
+| commit hash | `cfcd29390179b2d6add8226a8c5b928b3167e5d8` |
 | 许可证 | GPL-3.0 |
 
-说明：本地参考仓库已存在 `v3.4.0` tag。上游官方文档 `doc/XXL-JOB官方文档.md` 的 “7.44 版本 v3.4.0 Release Notes[2026-04-05]” 与 GitHub Releases 的 `v3.4.0` 页面可相互印证该版本为当前稳定兼容基线；本仓库以该 tag 作为默认兼容目标，不直接追踪 `master`。
+说明：当前工作区可读取到的本地只读参考仓库 HEAD 为 `cfcd29390179b2d6add8226a8c5b928b3167e5d8`，最近可解析 tag 为 `v3.2.0`。在尚未把本地参考目录更新到更高稳定 tag 之前，本仓库的本地证据基线按该 tag/commit 记录；后续若切换到更高上游稳定版本，需要同步更新本文件以及相关兼容差异说明。本仓库不直接追踪 `master`。
 
 ## 上游模块清单
 
@@ -45,5 +45,6 @@
 ## 已知版本差异
 
 - 当前 Go 版为第一批可运行骨架，不能声明 100% 兼容。
+- 当前文档基线来自本地只读参考目录而非在线最新 release；若后续需要切换到更新稳定 tag，应先更新参考目录并重写本基线记录。
 - 前端视觉不复刻上游模板，只对齐字段、流程和业务行为。
 - 数据库迁移先覆盖核心表和字段，细节兼容性由 `db-compatibility.md` 持续收敛。
