@@ -1413,6 +1413,7 @@ func TestNormalUserPermissions(t *testing.T) {
 	}
 	assertListCount(t, app, userToken, "/api/job-groups", 1)
 	assertListCount(t, app, userToken, "/api/jobs", 1)
+	assertLegacyError(t, app, userToken, http.MethodGet, "/jobgroup/loadById?id=2", "", http.StatusForbidden, 403, "无执行器权限")
 	postJSON(t, app, userToken, "/api/jobs/1/trigger", `{}`)
 	req, _ = http.NewRequest(http.MethodPost, "/api/jobs/2/trigger", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -1424,6 +1425,9 @@ func TestNormalUserPermissions(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("normal user trigger forbidden job: want 403 got %d", resp.StatusCode)
 	}
+	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/trigger", "id=2", http.StatusForbidden, 403, "无任务权限")
+	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/start", "id=2", http.StatusForbidden, 403, "无任务权限")
+	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/stop", "id=2", http.StatusForbidden, 403, "无任务权限")
 	req, _ = http.NewRequest(http.MethodDelete, "/api/job-groups/1", nil)
 	setAuthHeaders(req, userToken)
 	resp, err = app.Test(req)
