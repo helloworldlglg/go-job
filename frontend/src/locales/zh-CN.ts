@@ -253,6 +253,8 @@ export const zhCN = {
   taskExecutor: '任务 / 执行器',
   unassignedAddress: '未分配地址',
   totalJobs: (count: number) => `任务总数 ${count}`,
+  matchedJobsCoverage: (jobCount: number, groupCount: number) => `共匹配 ${jobCount} 个任务，涉及 ${groupCount} 个执行器`,
+  runningStoppedSummary: (running: number, stopped: number) => `运行中 ${running} / 已停止 ${stopped}`,
   noDispatchToday: '今日暂无调度',
   statsDate: (date: string) => `统计日期 ${date}`,
   currentAccountAccessAll: '当前账号可访问全部执行器。',

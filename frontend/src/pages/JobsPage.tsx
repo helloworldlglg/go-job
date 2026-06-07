@@ -498,10 +498,10 @@ export function JobsPage() {
         </Form>
         <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
           <Typography.Text type="secondary">
-            {data.length > 0 ? t.matchedLogsCoverage(data.length, data.length, matchedGroupCount) : t.totalJobs(0)}
+            {data.length > 0 ? t.matchedJobsCoverage(data.length, matchedGroupCount) : t.totalJobs(0)}
           </Typography.Text>
           <Typography.Text type="secondary">
-            {t.runningSuccessFailSummary(runningCount, stoppedCount, 0)}
+            {t.runningStoppedSummary(runningCount, stoppedCount)}
           </Typography.Text>
         </Space>
         <Table rowKey="id" dataSource={data} columns={[

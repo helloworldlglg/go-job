@@ -253,6 +253,8 @@ export const enUS = {
   taskExecutor: 'Task / Executor',
   unassignedAddress: 'Unassigned address',
   totalJobs: (count: number) => `${count} total jobs`,
+  matchedJobsCoverage: (jobCount: number, groupCount: number) => `${jobCount} matched jobs across ${groupCount} executors`,
+  runningStoppedSummary: (running: number, stopped: number) => `Running ${running} / Stopped ${stopped}`,
   noDispatchToday: 'No dispatches today',
   statsDate: (date: string) => `Stats date ${date}`,
   currentAccountAccessAll: 'This account can access all executors.',
