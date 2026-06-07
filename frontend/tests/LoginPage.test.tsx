@@ -1722,17 +1722,29 @@ describe('JobsPage', () => {
       if (url === '/api/jobs') {
         return {
           data: {
-            data: [{
-              id: 9,
-              jobGroup: 1,
-              jobDesc: 'running import',
-              author: 'ops',
-              scheduleType: 'CRON',
-              scheduleConf: '0 0 2 * * ?',
-              executorRouteStrategy: 'FIRST',
-              executorHandler: 'runningHandler',
-              triggerStatus: 1
-            }]
+            data: getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/jobs').length > 1
+              ? [{
+                  id: 9,
+                  jobGroup: 1,
+                  jobDesc: 'running import',
+                  author: 'ops',
+                  scheduleType: 'CRON',
+                  scheduleConf: '0 0 2 * * ?',
+                  executorRouteStrategy: 'FIRST',
+                  executorHandler: 'runningHandler',
+                  triggerStatus: 0
+                }]
+              : [{
+                  id: 9,
+                  jobGroup: 1,
+                  jobDesc: 'running import',
+                  author: 'ops',
+                  scheduleType: 'CRON',
+                  scheduleConf: '0 0 2 * * ?',
+                  executorRouteStrategy: 'FIRST',
+                  executorHandler: 'runningHandler',
+                  triggerStatus: 1
+                }]
           }
         };
       }
@@ -1756,6 +1768,9 @@ describe('JobsPage', () => {
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs/9/stop'));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已停止'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
+    const refreshedRow = await screen.findByRole('row', { name: /running import ops CRON 0 0 2 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 runningHandler 已停止/ });
+    expect(within(refreshedRow).queryByRole('button', { name: '停止' })).not.toBeInTheDocument();
+    expect(within(refreshedRow).getByRole('button', { name: '启动' })).toBeInTheDocument();
   });
 
   it('shows backend validation message when stopping a job fails', async () => {
