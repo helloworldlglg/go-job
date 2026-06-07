@@ -4,6 +4,7 @@ export const zhCN = {
   login: '登录',
   logout: '退出',
   dashboard: '运行概览',
+  breadcrumbHome: '首页',
   jobs: '任务管理',
   executors: '执行器管理',
   logs: '调度日志',

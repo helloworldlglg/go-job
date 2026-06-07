@@ -31,11 +31,15 @@ body {
   padding: 24px;
 }
 
+.page-header {
+  margin-bottom: 16px;
+}
+
 .page-title {
   align-items: center;
   display: flex;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
 
 .section-card {

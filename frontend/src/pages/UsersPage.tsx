@@ -7,6 +7,7 @@ import { User, UserListFilters, currentUser, deleteUser, getUser, listGroups, li
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
+import { PageHeader } from '../components/PageHeader';
 
 type UserFormValues = Omit<User, 'permission'> & {
   permissionIds?: string[];
@@ -140,10 +141,11 @@ export function UsersPage() {
   };
   return (
     <>
-      <div className="page-title">
-        <Typography.Title level={3}>{t.usersPageTitle}</Typography.Title>
-        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createUser}</Button>
-      </div>
+      <PageHeader
+        title={t.usersPageTitle}
+        breadcrumbs={[{ key: 'home', title: t.breadcrumbHome }, { key: 'users', title: t.usersPageTitle }]}
+        extra={<Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createUser}</Button>}
+      />
       <Card>
         <Form form={filterForm} layout="inline" onFinish={applyFilters} className="table-toolbar">
           <Form.Item name="username" label={t.username}>
@@ -179,7 +181,7 @@ export function UsersPage() {
             {t.permissionScopeSummary(globalPermissionCount, scopedPermissionCount)}
           </Typography.Text>
         </Space>
-        <Table rowKey="username" dataSource={data} columns={[
+        <Table rowKey="username" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
           { title: t.userId, dataIndex: 'id', width: 96 },
           {
             title: t.account,

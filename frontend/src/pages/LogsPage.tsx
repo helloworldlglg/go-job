@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { clearLogs, getLog, getRollingLog, killLog, listGroups, listLogs, streamRollingLog, type JobLog, type LogListFilters, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
+import { PageHeader } from '../components/PageHeader';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
@@ -273,7 +274,10 @@ export function LogsPage() {
   };
   return (
     <>
-      <Typography.Title level={3}>{t.logsPageTitle}</Typography.Title>
+      <PageHeader
+        title={t.logsPageTitle}
+        breadcrumbs={[{ key: 'home', title: t.breadcrumbHome }, { key: 'logs', title: t.logsPageTitle }]}
+      />
       <Card>
         <Form
           name="logSearch"
@@ -422,7 +426,7 @@ export function LogsPage() {
             </Typography.Text>
           ) : null}
         </Space>
-        <Table rowKey="id" dataSource={data} columns={[
+        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
           { title: t.logId, dataIndex: 'id', width: 96 },
           {
             title: t.executor,

@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { getLog, getRollingLog, listGroups, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
+import { PageHeader } from '../components/PageHeader';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 
@@ -212,7 +213,10 @@ export function ReportsPage() {
   }, [followLive, selectedLogId, logChunks]);
   return (
     <>
-      <Typography.Title level={3}>{t.reportsPageTitle}</Typography.Title>
+      <PageHeader
+        title={t.reportsPageTitle}
+        breadcrumbs={[{ key: 'home', title: t.breadcrumbHome }, { key: 'reports', title: t.reportsPageTitle }]}
+      />
       <Row gutter={16}>
         <Col span={6}>
           <Card>
@@ -302,7 +306,7 @@ export function ReportsPage() {
         </div>
       </Card>
       <Card className="section-card" title={t.reportDetails}>
-        <Table rowKey="id" dataSource={data} columns={[
+        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
           { title: t.date, dataIndex: 'triggerDay', render: (value: string | Date) => formatLocalDay(value) },
           {

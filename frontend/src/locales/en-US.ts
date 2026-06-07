@@ -4,6 +4,7 @@ export const enUS = {
   login: 'Login',
   logout: 'Logout',
   dashboard: 'Overview',
+  breadcrumbHome: 'Home',
   jobs: 'Jobs',
   executors: 'Executors',
   logs: 'Logs',

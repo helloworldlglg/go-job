@@ -6,6 +6,7 @@ import { JobGroup, JobGroupListFilters, deleteGroup, getGroup, listGroups, saveG
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
+import { PageHeader } from '../components/PageHeader';
 
 function splitAddresses(value?: string) {
   return (value ?? '')
@@ -133,10 +134,11 @@ export function JobGroupsPage() {
 
   return (
     <>
-      <div className="page-title">
-        <Typography.Title level={3}>{t.executorsPageTitle}</Typography.Title>
-        {isAdmin ? <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createExecutor}</Button> : null}
-      </div>
+      <PageHeader
+        title={t.executorsPageTitle}
+        breadcrumbs={[{ key: 'home', title: t.breadcrumbHome }, { key: 'executors', title: t.executorsPageTitle }]}
+        extra={isAdmin ? <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createExecutor}</Button> : null}
+      />
       <Card>
         <Form form={filterForm} layout="inline" onFinish={applyFilters} className="table-toolbar">
           <Form.Item name="appName" label={t.appNameLabel}>
@@ -163,7 +165,7 @@ export function JobGroupsPage() {
             {t.autoManualSummary(registryOnlineCount, manualFallbackCount)}
           </Typography.Text>
         </Space>
-        <Table rowKey="id" dataSource={data} columns={[
+        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
           { title: t.appNameLabel, dataIndex: 'appName' },
           { title: t.nameLabel, dataIndex: 'title' },

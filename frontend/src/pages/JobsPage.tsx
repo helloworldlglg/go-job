@@ -7,6 +7,7 @@ import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
+import { PageHeader } from '../components/PageHeader';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -444,10 +445,11 @@ export function JobsPage() {
   }, [followLive, selectedLogId, logChunks]);
   return (
     <>
-      <div className="page-title">
-        <Typography.Title level={3}>{t.jobsPageTitle}</Typography.Title>
-        {isAdmin ? <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createJob}</Button> : null}
-      </div>
+      <PageHeader
+        title={t.jobsPageTitle}
+        breadcrumbs={[{ key: 'home', title: t.breadcrumbHome }, { key: 'jobs', title: t.jobsPageTitle }]}
+        extra={isAdmin ? <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createJob}</Button> : null}
+      />
       <Card>
         <Form
           name="jobSearch"
@@ -504,7 +506,7 @@ export function JobsPage() {
             {t.runningStoppedSummary(runningCount, stoppedCount)}
           </Typography.Text>
         </Space>
-        <Table rowKey="id" dataSource={data} columns={[
+        <Table rowKey="id" dataSource={data} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
           { title: t.jobId, dataIndex: 'id', width: 88 },
           {
             title: t.jobDescHandler,
