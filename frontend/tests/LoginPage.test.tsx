@@ -1109,7 +1109,7 @@ describe('LogsPage', () => {
   });
 
   it('shows success message after clearing logs', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
         return { data: { data: [] } };
       }
@@ -1128,6 +1128,7 @@ describe('LogsPage', () => {
 
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/joblog/clearLog', expect.any(URLSearchParams)));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已清理'));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/logs')).toHaveLength(2));
   });
 
   it('clears logs with the currently selected executor and job scope', async () => {
