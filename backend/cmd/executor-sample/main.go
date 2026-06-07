@@ -1,17 +1,22 @@
 package main
 
 import (
+	"net/http"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/qingfang/go-job/backend/internal/executor"
 )
 
 func main() {
 	srv := executor.NewSampleServer(executor.SampleConfig{
-		Addr:    env("GO_JOB_EXECUTOR_ADDR", ":9999"),
-		AppName: env("GO_JOB_EXECUTOR_APP_NAME", "go-job-executor-sample"),
-		Token:   env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
+		Addr:               env("GO_JOB_EXECUTOR_ADDR", ":9999"),
+		AppName:            env("GO_JOB_EXECUTOR_APP_NAME", "go-job-executor-sample"),
+		Token:              env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
+		AdminURL:           env("GO_JOB_ADMIN_URL", ""),
+		RegistryInterval:   envDuration("GO_JOB_EXECUTOR_REGISTRY_INTERVAL", 30*time.Second),
+		RegistryHTTPClient: &http.Client{Timeout: 5 * time.Second},
 	})
 	slog.Info("启动示例执行器", "addr", srv.Addr())
 	if err := srv.Listen(); err != nil {
@@ -25,4 +30,16 @@ func env(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func envDuration(key string, fallback time.Duration) time.Duration {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return fallback
+	}
+	return duration
 }

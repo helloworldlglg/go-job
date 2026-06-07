@@ -3,6 +3,8 @@ package executor
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"net/http"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -11,13 +13,17 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	executorclient "github.com/qingfang/go-job/backend/pkg/client"
 	"github.com/qingfang/go-job/backend/pkg/protocol"
 )
 
 type SampleConfig struct {
-	Addr    string
-	AppName string
-	Token   string
+	Addr              string
+	AppName           string
+	Token             string
+	AdminURL          string
+	RegistryInterval  time.Duration
+	RegistryHTTPClient *http.Client
 }
 
 type SampleServer struct {
@@ -297,7 +303,80 @@ func (s *SampleServer) Addr() string {
 }
 
 func (s *SampleServer) Listen() error {
+	s.startRegistryLoop()
 	return s.app.Listen(s.cfg.Addr)
+}
+
+func (s *SampleServer) StartRegistryLoop(ctx context.Context, logger *slog.Logger) {
+	s.startRegistryLoopWithContext(ctx, logger)
+}
+
+func (s *SampleServer) startRegistryLoop() {
+	s.startRegistryLoopWithContext(context.Background(), slog.Default())
+}
+
+func (s *SampleServer) startRegistryLoopWithContext(ctx context.Context, logger *slog.Logger) {
+	if strings.TrimSpace(s.cfg.AdminURL) == "" || strings.TrimSpace(s.cfg.AppName) == "" {
+		return
+	}
+	interval := s.cfg.RegistryInterval
+	if interval <= 0 {
+		interval = 30 * time.Second
+	}
+	go func() {
+		s.registerOnce(logger)
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				s.registerOnce(logger)
+			}
+		}
+	}()
+}
+
+func (s *SampleServer) registerOnce(logger *slog.Logger) {
+	address := executorPublicAddress(s.cfg.Addr)
+	if address == "" {
+		return
+	}
+	client := executorclient.ExecutorClient{
+		BaseURL: strings.TrimRight(s.cfg.AdminURL, "/"),
+		Token:   s.cfg.Token,
+		Client:  s.cfg.RegistryHTTPClient,
+	}
+	ret, err := client.Registry(protocol.RegistryParam{
+		RegistryGroup: "EXECUTOR",
+		RegistryKey:   s.cfg.AppName,
+		RegistryValue: address,
+	})
+	if err != nil {
+		logger.Warn("示例执行器注册失败", "err", err, "adminURL", s.cfg.AdminURL, "appName", s.cfg.AppName, "address", address)
+		return
+	}
+	if ret.Code != 200 {
+		logger.Warn("示例执行器注册返回非成功", "code", ret.Code, "msg", ret.Msg, "adminURL", s.cfg.AdminURL, "appName", s.cfg.AppName, "address", address)
+	}
+}
+
+func executorPublicAddress(addr string) string {
+	trimmed := strings.TrimSpace(addr)
+	if trimmed == "" {
+		return ""
+	}
+	if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") {
+		return trimmed
+	}
+	if strings.HasPrefix(trimmed, ":") {
+		return "http://127.0.0.1" + trimmed
+	}
+	if strings.Contains(trimmed, "://") {
+		return trimmed
+	}
+	return "http://" + trimmed
 }
 
 func (s *SampleServer) auth(c *fiber.Ctx) error {

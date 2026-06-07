@@ -2,13 +2,19 @@ package executor
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/qingfang/go-job/backend/pkg/protocol"
 )
 
 func TestSampleExecutorIdleBeatReflectsRunningJob(t *testing.T) {
@@ -165,6 +171,56 @@ func TestSampleExecutorGlueRespectsExecutorTimeout(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorRegistersToAdmin(t *testing.T) {
+	var calls atomic.Int32
+	done := make(chan protocol.RegistryParam, 1)
+	admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/executor/registry" {
+			t.Fatalf("unexpected registry path: %s", r.URL.Path)
+		}
+		if r.Header.Get("XXL-JOB-ACCESS-TOKEN") != "token" {
+			t.Fatalf("unexpected registry token: %s", r.Header.Get("XXL-JOB-ACCESS-TOKEN"))
+		}
+		var req protocol.RegistryParam
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		calls.Add(1)
+		select {
+		case done <- req:
+		default:
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"success"}`))
+	}))
+	defer admin.Close()
+
+	server := NewSampleServer(SampleConfig{
+		Addr:             ":9999",
+		AppName:          "sample-executor",
+		Token:            "token",
+		AdminURL:         admin.URL,
+		RegistryInterval: 20 * time.Millisecond,
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	server.StartRegistryLoop(ctx, slogDiscard())
+
+	var req protocol.RegistryParam
+	select {
+	case req = <-done:
+	case <-time.After(time.Second):
+		t.Fatal("expected registry call")
+	}
+	if req.RegistryGroup != "EXECUTOR" || req.RegistryKey != "sample-executor" || req.RegistryValue != "http://127.0.0.1:9999" {
+		t.Fatalf("unexpected registry payload: %+v", req)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if calls.Load() < 2 {
+		t.Fatalf("expected periodic registry refresh, got %d call(s)", calls.Load())
+	}
+}
+
 type executorReturn struct {
 	Code int    `json:"code"`
 	Msg  string `json:"msg"`
@@ -238,4 +294,8 @@ func waitForBusy(t *testing.T, server *SampleServer, jobID int64) {
 
 func strconvFormatInt(value int64) string {
 	return strconv.FormatInt(value, 10)
+}
+
+func slogDiscard() *slog.Logger {
+	return slog.New(slog.NewTextHandler(bytes.NewBuffer(nil), nil))
 }

@@ -19,4 +19,4 @@ docker compose up -d
 - Admin API：http://localhost:8080
 - 示例执行器：http://localhost:9999
 
-当前部署文件已包含 MySQL、Admin、Frontend、Executor sample。`admin` 启动时会用 `GO_JOB_ADMIN_USER` / `GO_JOB_ADMIN_PASSWORD` 初始化默认管理员，生产部署前必须替换这些默认值，并更换 JWT secret 与执行器 token。
+当前部署文件已包含 MySQL、Admin、Frontend、Executor sample。`admin` 启动时会用 `GO_JOB_ADMIN_USER` / `GO_JOB_ADMIN_PASSWORD` 初始化默认管理员；`executor-sample` 启动后会按 `GO_JOB_EXECUTOR_REGISTRY_INTERVAL` 定时向 `GO_JOB_ADMIN_URL/api/executor/registry` 自动注册和续约自己的地址。生产部署前必须替换默认管理员、JWT secret 与执行器 token。

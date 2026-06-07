@@ -22,6 +22,10 @@ func (c ExecutorClient) Beat() (*protocol.ReturnT, error) {
 	return c.post("/beat", map[string]string{})
 }
 
+func (c ExecutorClient) Registry(param protocol.RegistryParam) (*protocol.ReturnT, error) {
+	return c.post("/api/executor/registry", param)
+}
+
 func (c ExecutorClient) IdleBeat(param protocol.IdleBeatParam) (*protocol.ReturnT, error) {
 	return c.post("/idleBeat", param)
 }
