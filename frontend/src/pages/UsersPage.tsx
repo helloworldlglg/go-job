@@ -2,8 +2,9 @@ import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { User, UserListFilters, deleteUser, getUser, listGroups, listUsers, saveUser } from '../api/admin';
+import { User, UserListFilters, currentUser, deleteUser, getUser, listGroups, listUsers, saveUser } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
+import { useAuthStore } from '../stores/auth';
 
 type UserFormValues = Omit<User, 'permission'> & {
   permissionIds?: string[];
@@ -40,11 +41,22 @@ export function UsersPage() {
   const [form] = Form.useForm<UserFormValues>();
   const [filterForm] = Form.useForm<UserListFilters>();
   const queryClient = useQueryClient();
+  const currentUsername = useAuthStore((state) => state.user?.username);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
+  const setSession = useAuthStore((state) => state.setSession);
+  const setUser = useAuthStore((state) => state.setUser);
   const { data = [] } = useQuery({ queryKey: ['users', filters], queryFn: () => listUsers(filters) });
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'permission-options'], queryFn: () => listGroups() });
   const mutation = useMutation({
     mutationFn: saveUser,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onSuccess: async (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      if (variables.username === currentUsername) {
+        const me = await currentUser();
+        setSession(useAuthStore.getState().token, me.csrfToken || csrfToken);
+        setUser(me);
+      }
+    },
     onError: (error) => message.error(getErrorMessage(error, '保存用户失败'))
   });
   const loadUserMutation = useMutation({
