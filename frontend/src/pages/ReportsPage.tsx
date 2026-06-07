@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getLog, getRollingLog, listGroups, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 
 function formatLocalDay(value: string | Date) {
   const date = value instanceof Date ? value : new Date(value);
@@ -31,6 +32,7 @@ function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
 }
 
 export function ReportsPage() {
+  const t = useLocaleText();
   const [selectedDay, setSelectedDay] = useState<string>();
   const [selectedLogId, setSelectedLogId] = useState<number>();
   const [selectedLog, setSelectedLog] = useState<JobLog>();
@@ -167,35 +169,35 @@ export function ReportsPage() {
   }, [followLive, selectedLogId, logChunks]);
   return (
     <>
-      <Typography.Title level={3}>运行报表</Typography.Title>
+      <Typography.Title level={3}>{t.reportsPageTitle}</Typography.Title>
       <Row gutter={16}>
         <Col span={6}>
           <Card>
-            <Statistic title="运行中" value={totals.running} />
+            <Statistic title={t.running} value={totals.running} />
             <Typography.Text type="secondary">
-              {totalDispatches > 0 ? `占总量 ${Math.round((totals.running / totalDispatches) * 100)}%` : '暂无调度总量'}
+              {totalDispatches > 0 ? `占总量 ${Math.round((totals.running / totalDispatches) * 100)}%` : t.noDispatchTotal}
             </Typography.Text>
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="成功" value={totals.success} />
+            <Statistic title={t.success} value={totals.success} />
             <Typography.Text type="secondary">
-              {totalDispatches > 0 ? `占总量 ${Math.round((totals.success / totalDispatches) * 100)}%` : '暂无调度总量'}
+              {totalDispatches > 0 ? `占总量 ${Math.round((totals.success / totalDispatches) * 100)}%` : t.noDispatchTotal}
             </Typography.Text>
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="失败" value={totals.fail} />
+            <Statistic title={t.fail} value={totals.fail} />
             <Typography.Text type="secondary">
-              {totalDispatches > 0 ? `占总量 ${Math.round((totals.fail / totalDispatches) * 100)}%` : '暂无调度总量'}
+              {totalDispatches > 0 ? `占总量 ${Math.round((totals.fail / totalDispatches) * 100)}%` : t.noDispatchTotal}
             </Typography.Text>
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="累计调度总量" value={totalDispatches} />
+            <Statistic title={t.totalDispatches} value={totalDispatches} />
             <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
           </Card>
         </Col>
@@ -203,43 +205,43 @@ export function ReportsPage() {
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col span={12}>
           <Card>
-            <Statistic title="最新报表日期" value={latestDay} />
+            <Statistic title={t.latestReportDate} value={latestDay} />
             <Typography.Text type="secondary">
               {latestReport
                 ? `运行中 ${latestReport.runningCount} / 成功 ${latestReport.sucCount} / 失败 ${latestReport.failCount}`
-                : '暂无最新日报'}
+                : t.noLatestReport}
             </Typography.Text>
           </Card>
         </Col>
         <Col span={12}>
           <Card>
-            <Statistic title="最早报表日期" value={earliestDay} />
+            <Statistic title={t.earliestReportDate} value={earliestDay} />
             <Typography.Text type="secondary">
               {data.length > 0 && data.at(-1)
-                ? `累计 ${data.length} 天报表`
-                : '暂无最早日报'}
+                ? t.totalReportDays(data.length)
+                : t.noEarliestReport}
             </Typography.Text>
           </Card>
         </Col>
       </Row>
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col span={24}>
-          <Card title="最新日报摘要">
+          <Card title={t.latestDailySummary}>
             <Space direction="vertical" size={4}>
               <Typography.Text>
                 {latestReport
                   ? `日期 ${formatLocalDay(latestReport.triggerDay)}，运行中 ${latestReport.runningCount}，成功 ${latestReport.sucCount}，失败 ${latestReport.failCount}，总量 ${latestReport.runningCount + latestReport.sucCount + latestReport.failCount}`
-                  : '暂无报表数据'}
+                  : t.noReportData}
               </Typography.Text>
               <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，其中自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
             </Space>
           </Card>
         </Col>
       </Row>
-      <Card className="section-card" title="调度趋势">
+      <Card className="section-card" title={t.dispatchTrend}>
         <div className="report-chart" aria-label="调度趋势图">
           {data.length === 0 ? (
-            <div className="report-chart-empty">暂无报表数据</div>
+            <div className="report-chart-empty">{t.noReportData}</div>
           ) : data.map((item) => (
             <div className="report-chart-row" key={item.id}>
               <span className="report-chart-date">{formatLocalDay(item.triggerDay)}</span>
@@ -250,12 +252,12 @@ export function ReportsPage() {
           ))}
         </div>
       </Card>
-      <Card className="section-card" title="报表明细">
+      <Card className="section-card" title={t.reportDetails}>
         <Table rowKey="id" dataSource={data} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
-          { title: '日期', dataIndex: 'triggerDay', render: (value: string | Date) => formatLocalDay(value) },
+          { title: t.date, dataIndex: 'triggerDay', render: (value: string | Date) => formatLocalDay(value) },
           {
-            title: '日统计',
+            title: t.dailyStats,
             render: (_, record) => (
               <>
                 <Typography.Text>{`运行中 ${record.runningCount} / 成功 ${record.sucCount} / 失败 ${record.failCount}`}</Typography.Text>
@@ -263,7 +265,7 @@ export function ReportsPage() {
             )
           },
           {
-            title: '执行器来源',
+            title: t.executorSource,
             render: () => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{`在线执行器 ${onlineExecutors}`}</Typography.Text>
@@ -272,7 +274,7 @@ export function ReportsPage() {
             )
           },
           {
-            title: '总量',
+            title: t.total,
             render: (_, record) => {
               const total = record.runningCount + record.sucCount + record.failCount;
               return (
@@ -284,17 +286,17 @@ export function ReportsPage() {
             }
           },
           {
-            title: '操作',
+            title: t.actions,
             render: (_, record) => (
               <Button type="link" onClick={() => openReportDay(formatLocalDay(record.triggerDay))}>
-                查看当日日志
+                {t.viewDayLogs}
               </Button>
             )
           }
         ]} />
       </Card>
       <Drawer
-        title={selectedDay ? `${selectedDay} 日志概览` : '日报日志'}
+        title={t.dailyLogOverview(selectedDay)}
         open={Boolean(selectedDay)}
         onClose={() => {
           setSelectedDay(undefined);
@@ -304,7 +306,7 @@ export function ReportsPage() {
       >
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Typography.Text type="secondary">
-            {selectedDayLogs.length > 0 ? `共匹配 ${selectedDayLogs.length} 条日志` : '当前日期暂无日志明细'}
+            {selectedDayLogs.length > 0 ? t.matchedLogs(selectedDayLogs.length) : t.noDailyLogs}
           </Typography.Text>
           <Table
             rowKey="id"
@@ -312,10 +314,10 @@ export function ReportsPage() {
             pagination={{ pageSize: 5 }}
             dataSource={selectedDayLogs}
             columns={[
-              { title: '日志 ID', dataIndex: 'id', width: 96 },
-              { title: '任务 ID', dataIndex: 'jobId', width: 96 },
+              { title: t.logId, dataIndex: 'id', width: 96 },
+              { title: t.jobId, dataIndex: 'jobId', width: 96 },
               {
-                title: '执行器',
+                title: t.executor,
                 render: (_, record) => (
                   <Space direction="vertical" size={4}>
                     <Typography.Text>{resolveGroupTitle(record.jobGroup)}</Typography.Text>
@@ -324,7 +326,7 @@ export function ReportsPage() {
                 )
               },
               {
-                title: 'Handler / 地址',
+                title: t.handlerAddress,
                 render: (_, record) => (
                   <Space direction="vertical" size={4}>
                     <Typography.Text>{record.executorHandler}</Typography.Text>
@@ -333,16 +335,16 @@ export function ReportsPage() {
                 )
               },
               {
-                title: '调度备注 / 执行备注',
+                title: t.scheduleRemarkExecuteRemark,
                 render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
               },
               {
-                title: '触发 / 执行状态',
+                title: t.triggerHandleStatus,
                 render: (_, record) => (
                   <Space direction="vertical" size={4}>
                     <Space wrap>
                       <Typography.Text>{`触发码 ${record.triggerCode}`}</Typography.Text>
-                      {record.triggerCode !== 200 ? <Tag>待触发</Tag> : <Tag color="green">已触发</Tag>}
+                      {record.triggerCode !== 200 ? <Tag>待触发</Tag> : <Tag color="green">{t.triggered}</Tag>}
                     </Space>
                     <Space wrap>
                       <Typography.Text type="secondary">{`执行码 ${record.handleCode}`}</Typography.Text>
@@ -358,7 +360,7 @@ export function ReportsPage() {
                 )
               },
               {
-                title: '触发 / 完成时间',
+                title: t.triggerHandleTime,
                 render: (_, record) => (
                   <Space direction="vertical" size={4}>
                     <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
@@ -367,9 +369,9 @@ export function ReportsPage() {
                 )
               },
               {
-                title: '操作',
+                title: t.actions,
                 render: (_, record) => (
-                  <Button type="link" onClick={() => openLog(record.id)}>查看日志</Button>
+                  <Button type="link" onClick={() => openLog(record.id)}>{t.viewLog}</Button>
                 )
               }
             ]}
@@ -377,18 +379,18 @@ export function ReportsPage() {
           {selectedLogId !== undefined ? (
             <Card
               size="small"
-              title={`Rolling Log #${selectedLogId}`}
+              title={t.rollingLogCardTitle(selectedLogId)}
               extra={(
                 <Space>
                   <Typography.Text type="secondary">
                     {latestChunk ? `${latestChunk.fromLineNum}-${latestChunk.toLineNum}` : '1-0'}
                   </Typography.Text>
                   <Space size={4}>
-                    <Typography.Text type="secondary">实时跟随</Typography.Text>
+                    <Typography.Text type="secondary">{t.followLive}</Typography.Text>
                     <Switch checked={followLive} onChange={setFollowLive} disabled={openLogMutation.isPending || isLogFinished(selectedLog)} />
                   </Space>
                   <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
-                    加载更多
+                    {t.loadMore}
                   </Button>
                 </Space>
               )}
@@ -406,7 +408,7 @@ export function ReportsPage() {
                 </Space>
               ) : null}
               <pre className="log-viewer">
-                {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? '加载中...' : logContent || '暂无日志内容'}
+                {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? t.loading : logContent || t.noLogContent}
               </pre>
             </Card>
           ) : null}

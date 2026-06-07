@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, getLog, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, streamRollingLog, triggerJob, type JobLog, type RollingLog, type TriggerJobResult } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -160,6 +161,7 @@ function renderTriggerStatus(status?: string) {
 }
 
 export function JobsPage() {
+  const t = useLocaleText();
   const [open, setOpen] = useState(false);
   const [triggerJobRecord, setTriggerJobRecord] = useState<JobInfo | null>(null);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
@@ -394,8 +396,8 @@ export function JobsPage() {
   return (
     <>
       <div className="page-title">
-        <Typography.Title level={3}>任务管理</Typography.Title>
-        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>新增任务</Button>
+        <Typography.Title level={3}>{t.jobsPageTitle}</Typography.Title>
+        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createJob}</Button>
       </div>
       <Card>
         <Form
@@ -405,11 +407,11 @@ export function JobsPage() {
           style={{ marginBottom: 16 }}
           onFinish={(values) => setFilters(values)}
         >
-          <Form.Item name="jobGroup" label="执行器">
+          <Form.Item name="jobGroup" label={t.executor}>
             <Select
               allowClear
               showSearch
-              placeholder="全部执行器"
+              placeholder={t.allExecutors}
               style={{ width: 220 }}
               optionFilterProp="label"
               options={groups.map((group) => ({
@@ -418,37 +420,37 @@ export function JobsPage() {
               }))}
             />
           </Form.Item>
-          <Form.Item name="triggerStatus" label="筛选状态">
+          <Form.Item name="triggerStatus" label={t.filterStatus}>
             <Select
               allowClear
-              placeholder="全部"
+              placeholder={t.allOption}
               style={{ width: 120 }}
-              options={[{ value: 1, label: '运行中' }, { value: 0, label: '已停止' }]}
+              options={[{ value: 1, label: t.running }, { value: 0, label: t.stop }]}
             />
           </Form.Item>
-          <Form.Item name="jobDesc" label="搜索任务">
-            <Input allowClear placeholder="关键词" />
+          <Form.Item name="jobDesc" label={t.searchJob}>
+            <Input allowClear placeholder={t.keyword} />
           </Form.Item>
-          <Form.Item name="executorHandler" label="搜索 Handler">
+          <Form.Item name="executorHandler" label={t.searchHandler}>
             <Input allowClear placeholder="JobHandler" />
           </Form.Item>
-          <Form.Item name="author" label="搜索负责人">
-            <Input allowClear placeholder="负责人" />
+          <Form.Item name="author" label={t.searchOwner}>
+            <Input allowClear placeholder={t.owner} />
           </Form.Item>
           <Form.Item>
             <Space>
-              <Button type="primary" htmlType="submit">搜索</Button>
+              <Button type="primary" htmlType="submit">{t.search}</Button>
               <Button onClick={() => {
                 searchForm.resetFields();
                 setFilters({});
-              }}>重置</Button>
+              }}>{t.reset}</Button>
             </Space>
           </Form.Item>
         </Form>
         <Table rowKey="id" dataSource={data} columns={[
-          { title: '任务 ID', dataIndex: 'id', width: 88 },
+          { title: t.jobId, dataIndex: 'id', width: 88 },
           {
-            title: '任务描述 / Handler',
+            title: t.jobDescHandler,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.jobDesc}</Typography.Text>
@@ -459,17 +461,17 @@ export function JobsPage() {
             )
           },
           {
-            title: '负责人 / 时间',
+            title: t.ownerTime,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
-                <Typography.Text>{record.author || '未配置负责人'}</Typography.Text>
+                <Typography.Text>{record.author || t.unconfiguredOwner}</Typography.Text>
                 <Typography.Text type="secondary">{`创建：${record.createdAt || '-'}`}</Typography.Text>
                 <Typography.Text type="secondary">{`更新：${record.updatedAt || '-'}`}</Typography.Text>
               </Space>
             )
           },
           {
-            title: '执行器',
+            title: t.executor,
             dataIndex: 'jobGroup',
             width: 180,
             render: (value: number) => (
@@ -480,12 +482,12 @@ export function JobsPage() {
             )
           },
           {
-            title: '调度配置',
+            title: t.scheduleConfig,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.scheduleType}</Typography.Text>
-                <Typography.Text type="secondary" ellipsis={{ tooltip: record.scheduleConf || '无配置' }}>
-                  {record.scheduleConf || '无配置'}
+                <Typography.Text type="secondary" ellipsis={{ tooltip: record.scheduleConf || t.noConfig }}>
+                  {record.scheduleConf || t.noConfig}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {`最近：${formatTriggerEpoch(record.triggerLastTime)} / 下次：${formatTriggerEpoch(record.triggerNextTime)}`}
@@ -494,7 +496,7 @@ export function JobsPage() {
             )
           },
           {
-            title: '路由 / 阻塞',
+            title: t.routeBlock,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.executorRouteStrategy ?? 'FIRST'}</Typography.Text>
@@ -503,7 +505,7 @@ export function JobsPage() {
             )
           },
           {
-            title: '失败 / 超时策略',
+            title: t.retryTimeoutStrategy,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.misfireStrategy ?? 'DO_NOTHING'}</Typography.Text>
@@ -514,29 +516,29 @@ export function JobsPage() {
             )
           },
           {
-            title: '运行模式 / 告警 / 状态',
+            title: t.runModeAlertStatus,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
-                <Typography.Text>{`${record.glueType ?? 'BEAN'} / ${record.executorHandler || '未配置 Handler'}`}</Typography.Text>
+                <Typography.Text>{`${record.glueType ?? 'BEAN'} / ${record.executorHandler || t.unconfiguredHandler}`}</Typography.Text>
                 <Typography.Text type="secondary">
-                  {record.alarmEmail ? `告警邮箱 ${record.alarmEmail}` : '未配置告警邮箱'}
+                  {record.alarmEmail ? `告警邮箱 ${record.alarmEmail}` : t.unconfiguredAlarmEmail}
                 </Typography.Text>
                 <Space size={8} wrap>
                   {renderJobStatus(record.triggerStatus)}
-                  <Typography.Text type="secondary">{record.triggerStatus === 1 ? '调度器已启用' : '调度器已停止'}</Typography.Text>
+                  <Typography.Text type="secondary">{record.triggerStatus === 1 ? t.schedulerEnabled : t.schedulerStopped}</Typography.Text>
                 </Space>
               </Space>
             )
           },
           {
-            title: '任务参数 / 子任务',
+            title: t.jobParamChildJob,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
-                <Typography.Text ellipsis={{ tooltip: record.executorParam || '无任务参数' }}>
-                  {record.executorParam || '无任务参数'}
+                <Typography.Text ellipsis={{ tooltip: record.executorParam || t.noJobParam }}>
+                  {record.executorParam || t.noJobParam}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {record.childJobId ? `子任务: ${record.childJobId}` : '无子任务'}
+                  {record.childJobId ? `子任务: ${record.childJobId}` : t.noChildJob}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {`重试 ${record.executorFailRetryCount ?? 0} 次 / 超时 ${record.executorTimeout ?? 0} 秒`}
@@ -544,30 +546,30 @@ export function JobsPage() {
               </Space>
             )
           },
-          { title: '操作', render: (_, record) => (
+          { title: t.actions, render: (_, record) => (
             <Space wrap>
-              <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
+              <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
               {record.triggerStatus === 1 ? (
-                <Popconfirm title="停止任务" onConfirm={() => record.id && stopMutation.mutate(record.id, { onSuccess: () => message.success('已停止') })}>
-                  <Button type="link">停止</Button>
+                <Popconfirm title={t.stop} onConfirm={() => record.id && stopMutation.mutate(record.id, { onSuccess: () => message.success('已停止') })}>
+                  <Button type="link">{t.stop}</Button>
                 </Popconfirm>
               ) : (
-                <Popconfirm title="启动任务" onConfirm={() => record.id && startMutation.mutate(record.id, { onSuccess: () => message.success('已启动') })}>
-                  <Button type="link">启动</Button>
+                <Popconfirm title={t.start} onConfirm={() => record.id && startMutation.mutate(record.id, { onSuccess: () => message.success('已启动') })}>
+                  <Button type="link">{t.start}</Button>
                 </Popconfirm>
               )}
-              <Button type="link" onClick={() => openTriggerEditor(record)}>触发</Button>
-              <Button type="link" onClick={() => void openLatestJobLog(record)}>查看日志</Button>
+              <Button type="link" onClick={() => openTriggerEditor(record)}>{t.trigger}</Button>
+              <Button type="link" onClick={() => void openLatestJobLog(record)}>{t.viewLog}</Button>
               <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
-              <Popconfirm title="删除任务" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
-                <Button type="link" danger>删除</Button>
+              <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
+                <Button type="link" danger>{t.delete}</Button>
               </Popconfirm>
             </Space>
           ) }
         ]} />
       </Card>
       <Modal
-        title="新增 / 编辑任务"
+        title={t.jobEditorTitle}
         open={open}
         width={760}
         confirmLoading={mutation.isPending || loadJobMutation.isPending}
@@ -591,7 +593,7 @@ export function JobsPage() {
         >
           <Form.Item name="id" hidden><Input /></Form.Item>
           {editingJob?.id ? (
-            <Form.Item label="当前任务概览">
+            <Form.Item label={t.currentJobOverview}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
                   {renderJobStatus(editingJob.triggerStatus)}
@@ -629,8 +631,8 @@ export function JobsPage() {
               </Space>
             </Form.Item>
           ) : null}
-          <Form.Item name="jobDesc" label="任务描述" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="jobGroup" label="执行器" rules={[{ required: true }]}>
+          <Form.Item name="jobDesc" label={t.jobDescription} rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="jobGroup" label={t.executor} rules={[{ required: true }]}>
             <Select
               showSearch
               optionFilterProp="label"
@@ -640,10 +642,10 @@ export function JobsPage() {
               }))}
             />
           </Form.Item>
-          <Form.Item name="author" label="负责人" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="scheduleType" label="调度类型"><Select options={[{ value: 'CRON' }, { value: 'FIX_RATE' }, { value: 'FIX_DELAY' }]} /></Form.Item>
-          <Form.Item name="scheduleConf" label="Cron / 间隔配置" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item label="触发时间预览">
+          <Form.Item name="author" label={t.owner} rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="scheduleType" label={t.scheduleType}><Select options={[{ value: 'CRON' }, { value: 'FIX_RATE' }, { value: 'FIX_DELAY' }]} /></Form.Item>
+          <Form.Item name="scheduleConf" label={t.cronIntervalConfig} rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item label={t.triggerTimePreview}>
             <Space direction="vertical" size={8} style={{ width: '100%' }}>
               <Button
                 onClick={async () => {
@@ -655,7 +657,7 @@ export function JobsPage() {
                 }}
                 loading={previewMutation.isPending}
               >
-                预览未来 5 次触发时间
+                {t.previewNextFiveTriggers}
               </Button>
               {nextTriggerTimes.length > 0 ? (
                 <Space direction="vertical" size={4}>
@@ -664,19 +666,19 @@ export function JobsPage() {
                   ))}
                 </Space>
               ) : (
-                <Typography.Text type="secondary">填写调度类型和配置后可预览未来 5 次触发时间</Typography.Text>
+                <Typography.Text type="secondary">{t.previewScheduleHint}</Typography.Text>
               )}
             </Space>
           </Form.Item>
           <Form.Item name="executorHandler" label="JobHandler" rules={[{ required: true }]}><Input /></Form.Item>
-          <Collapse items={[{ key: 'advanced', label: '高级配置', children: (
+          <Collapse items={[{ key: 'advanced', label: t.advancedSettings, children: (
             <>
-              <Form.Item name="misfireStrategy" label="调度过期策略"><Select options={[{ value: 'DO_NOTHING' }, { value: 'FIRE_ONCE_NOW' }]} /></Form.Item>
-              <Form.Item name="executorRouteStrategy" label="路由策略"><Select options={[{ value: 'FIRST' }, { value: 'LAST' }, { value: 'ROUND' }, { value: 'RANDOM' }, { value: 'CONSISTENT_HASH' }, { value: 'LEAST_FREQUENTLY_USED' }, { value: 'LEAST_RECENTLY_USED' }, { value: 'FAILOVER' }, { value: 'BUSYOVER' }, { value: 'SHARDING_BROADCAST' }]} /></Form.Item>
-              <Form.Item name="executorBlockStrategy" label="阻塞处理策略"><Select options={[{ value: 'SERIAL_EXECUTION' }, { value: 'DISCARD_LATER' }, { value: 'COVER_EARLY' }]} /></Form.Item>
-              <Form.Item name="executorTimeout" label="任务超时时间（秒）"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
-              <Form.Item name="executorFailRetryCount" label="失败重试次数"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
-              <Form.Item name="glueType" label="运行模式">
+              <Form.Item name="misfireStrategy" label={t.misfireStrategy}><Select options={[{ value: 'DO_NOTHING' }, { value: 'FIRE_ONCE_NOW' }]} /></Form.Item>
+              <Form.Item name="executorRouteStrategy" label={t.routeStrategy}><Select options={[{ value: 'FIRST' }, { value: 'LAST' }, { value: 'ROUND' }, { value: 'RANDOM' }, { value: 'CONSISTENT_HASH' }, { value: 'LEAST_FREQUENTLY_USED' }, { value: 'LEAST_RECENTLY_USED' }, { value: 'FAILOVER' }, { value: 'BUSYOVER' }, { value: 'SHARDING_BROADCAST' }]} /></Form.Item>
+              <Form.Item name="executorBlockStrategy" label={t.blockStrategy}><Select options={[{ value: 'SERIAL_EXECUTION' }, { value: 'DISCARD_LATER' }, { value: 'COVER_EARLY' }]} /></Form.Item>
+              <Form.Item name="executorTimeout" label={t.timeoutSeconds}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+              <Form.Item name="executorFailRetryCount" label={t.failRetryCount}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+              <Form.Item name="glueType" label={t.runMode}>
                 <Select
                   options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PYTHON2' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]}
                   onChange={(value) => {
@@ -699,25 +701,25 @@ export function JobsPage() {
                   }
                   return (
                     <>
-                      <Form.Item name="glueRemark" label="GLUE 初始化备注">
-                        <Input placeholder="首次保存脚本时的版本备注" />
+                      <Form.Item name="glueRemark" label={t.glueInitRemark}>
+                        <Input placeholder={t.glueInitRemarkPlaceholder} />
                       </Form.Item>
-                      <Form.Item name="glueSource" label="GLUE 初始化脚本">
-                        <Input.TextArea rows={10} placeholder="切换运行模式后会自动填充默认脚本模板" />
+                      <Form.Item name="glueSource" label={t.glueInitSource}>
+                        <Input.TextArea rows={10} placeholder={t.glueInitSourcePlaceholder} />
                       </Form.Item>
                     </>
                   );
                 }}
               </Form.Item>
-              <Form.Item name="executorParam" label="任务参数"><Input.TextArea /></Form.Item>
-              <Form.Item name="childJobId" label="子任务 ID"><Input placeholder="多个 ID 使用逗号分隔" /></Form.Item>
-              <Form.Item name="alarmEmail" label="告警邮箱"><Input /></Form.Item>
+              <Form.Item name="executorParam" label={t.jobParam}><Input.TextArea /></Form.Item>
+              <Form.Item name="childJobId" label={t.childJobIdLabel}><Input placeholder={t.multipleIdsComma} /></Form.Item>
+              <Form.Item name="alarmEmail" label={t.alarmEmailLabel}><Input /></Form.Item>
             </>
           ) }]} />
         </Form>
       </Modal>
       <Modal
-        title={triggerJobRecord ? `手动触发 - ${triggerJobRecord.jobDesc}` : '手动触发'}
+        title={triggerJobRecord ? `${t.manualTrigger} - ${triggerJobRecord.jobDesc}` : t.manualTrigger}
         open={Boolean(triggerJobRecord)}
         onCancel={() => {
           setTriggerJobRecord(null);
@@ -749,11 +751,11 @@ export function JobsPage() {
           }}
         >
           {triggerJobRecord ? (
-            <Form.Item label="当前触发上下文">
+            <Form.Item label={t.currentTriggerContext}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
                   {renderJobStatus(triggerJobRecord.triggerStatus)}
-                  <Tag>{`任务 #${triggerJobRecord.id}`}</Tag>
+                  <Tag>{t.taskNumber(triggerJobRecord.id)}</Tag>
                   <Tag>{resolveGroupTitle(triggerJobRecord.jobGroup)}</Tag>
                   <Tag>{triggerJobRecord.glueType ?? 'BEAN'}</Tag>
                 </Space>
