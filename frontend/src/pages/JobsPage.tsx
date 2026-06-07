@@ -864,6 +864,12 @@ export function JobsPage() {
                   <Typography.Text type="secondary">
                     {`路由 ${glueJob.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${glueJob.executorBlockStrategy ?? 'SERIAL_EXECUTION'}`}
                   </Typography.Text>
+                  <Typography.Text type="secondary">
+                    {`失败策略 ${glueJob.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${glueJob.executorFailRetryCount ?? 0} 次 / 超时 ${glueJob.executorTimeout ?? 0} 秒`}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">
+                    {glueJob.alarmEmail ? `告警邮箱 ${glueJob.alarmEmail}` : '未配置告警邮箱'}
+                  </Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text ellipsis={{ tooltip: glueJob.executorParam || '无任务参数' }}>
@@ -872,6 +878,8 @@ export function JobsPage() {
                   <Typography.Text type="secondary">
                     {glueJob.childJobId ? `当前子任务: ${glueJob.childJobId}` : '当前无子任务'}
                   </Typography.Text>
+                  <Typography.Text type="secondary">{`最近调度：${formatTriggerEpoch(glueJob.triggerLastTime)}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`下次调度：${formatTriggerEpoch(glueJob.triggerNextTime)}`}</Typography.Text>
                   <Typography.Text type="secondary">{`当前版本时间: ${glue?.updateTime || '未保存'}`}</Typography.Text>
                   <Typography.Text type="secondary">{`首个版本时间: ${glue?.addTime || '未保存'}`}</Typography.Text>
                 </Space>
