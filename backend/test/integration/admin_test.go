@@ -1447,6 +1447,16 @@ func TestNormalUserPermissions(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("normal user list users: want 403 got %d", resp.StatusCode)
 	}
+	var listUsersForbiddenBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&listUsersForbiddenBody); err != nil {
+		t.Fatal(err)
+	}
+	if listUsersForbiddenBody.Code != 403 || listUsersForbiddenBody.Msg != "需要管理员权限" {
+		t.Fatalf("unexpected normal user list users response: %+v", listUsersForbiddenBody)
+	}
 	assertListCount(t, app, userToken, "/api/job-groups", 1)
 	assertListCount(t, app, userToken, "/api/jobs", 1)
 	assertLegacyError(t, app, userToken, http.MethodGet, "/jobgroup/loadById?id=2", "", http.StatusForbidden, 403, "无执行器权限")
@@ -1461,6 +1471,16 @@ func TestNormalUserPermissions(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("normal user trigger forbidden job: want 403 got %d", resp.StatusCode)
 	}
+	var triggerForbiddenBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&triggerForbiddenBody); err != nil {
+		t.Fatal(err)
+	}
+	if triggerForbiddenBody.Code != 403 || triggerForbiddenBody.Msg != "无任务权限" {
+		t.Fatalf("unexpected normal user trigger forbidden job response: %+v", triggerForbiddenBody)
+	}
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/trigger", "id=2", http.StatusForbidden, 403, "无任务权限")
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/start", "id=2", http.StatusForbidden, 403, "无任务权限")
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/stop", "id=2", http.StatusForbidden, 403, "无任务权限")
@@ -1474,6 +1494,16 @@ func TestNormalUserPermissions(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("normal user delete group: want 403 got %d", resp.StatusCode)
+	}
+	var deleteGroupForbiddenBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&deleteGroupForbiddenBody); err != nil {
+		t.Fatal(err)
+	}
+	if deleteGroupForbiddenBody.Code != 403 || deleteGroupForbiddenBody.Msg != "需要管理员权限" {
+		t.Fatalf("unexpected normal user delete group response: %+v", deleteGroupForbiddenBody)
 	}
 	assertLegacyError(t, app, userToken, http.MethodPost, "/joblog/clearLog", "jobGroup=2&jobId=2&type=9", http.StatusForbidden, 403, "无执行器权限")
 }
@@ -1620,6 +1650,16 @@ func TestAuthenticatedWritesRequireCSRFToken(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("write without csrf: want 403 got %d", resp.StatusCode)
 	}
+	var csrfBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&csrfBody); err != nil {
+		t.Fatal(err)
+	}
+	if csrfBody.Code != 403 || csrfBody.Msg != "CSRF 校验失败" {
+		t.Fatalf("unexpected csrf rejection response: %+v", csrfBody)
+	}
 
 	postJSON(t, app, token, "/api/job-groups", `{"appName":"demo-executor","title":"Demo Executor","addressType":0}`)
 }
@@ -1650,6 +1690,16 @@ func TestAuthenticatedWritesRejectTokenWithoutCSRFClaim(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("legacy token without csrf claim: want 403 got %d", resp.StatusCode)
+	}
+	var missingClaimBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&missingClaimBody); err != nil {
+		t.Fatal(err)
+	}
+	if missingClaimBody.Code != 403 || missingClaimBody.Msg != "CSRF 校验失败" {
+		t.Fatalf("unexpected missing csrf claim response: %+v", missingClaimBody)
 	}
 }
 
