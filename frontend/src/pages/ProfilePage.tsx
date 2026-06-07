@@ -84,6 +84,9 @@ export function ProfilePage() {
           <Descriptions.Item label={t.permissionScope}>
             <Space direction="vertical" size={8}>
               <Tag color={permissionIds.length === 0 ? 'green' : 'blue'}>{permissionSummary}</Tag>
+              <Typography.Text type="secondary">
+                {user?.role === 1 ? t.permissionGlobalLabel : t.permissionScopeLabel}
+              </Typography.Text>
               {permissionIds.length > 0 ? (
                 <Space wrap>
                   {permissionIds.map((id) => {
