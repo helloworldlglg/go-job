@@ -704,7 +704,7 @@ func (h Handler) triggerJobID(c *fiber.Ctx, id int64) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status}})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status, "summary": result.Summary}})
 }
 
 func (h Handler) nextTriggerTime(c *fiber.Ctx) error {

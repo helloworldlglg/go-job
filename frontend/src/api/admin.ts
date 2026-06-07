@@ -227,6 +227,7 @@ export interface TriggerJobResult {
   logIds: number[];
   childLogIds: number[];
   status: string;
+  summary?: string;
 }
 
 export async function triggerJob(id: number, payload?: TriggerJobPayload): Promise<TriggerJobResult> {

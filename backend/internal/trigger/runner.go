@@ -38,6 +38,7 @@ type Result struct {
 	LogID       int64
 	LogIDs      []int64
 	ChildLogIDs []int64
+	Summary     string
 }
 
 type AlertPayload struct {
@@ -84,7 +85,7 @@ func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (R
 		if err != nil {
 			return Result{}, err
 		}
-		result := Result{Status: "no_executor", LogID: logRow.ID, LogIDs: []int64{logRow.ID}}
+		result := Result{Status: "no_executor", LogID: logRow.ID, LogIDs: []int64{logRow.ID}, Summary: "未找到可用执行器地址"}
 		if err := r.repo.UpdateLogHandle(logRow.ID, 500, "未找到可用执行器地址"); err != nil {
 			return result, err
 		}
@@ -127,6 +128,7 @@ func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (R
 	result.Status = "handled"
 	if len(messages) > 1 {
 		broadcastSummary := formatBroadcastSummary(messages)
+		result.Summary = broadcastSummary
 		for _, logID := range result.LogIDs {
 			logRow, err := r.repo.GetLog(logID)
 			if err != nil {
@@ -154,6 +156,11 @@ func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (R
 	}
 	if depth == 0 && len(result.ChildLogIDs) > 0 {
 		childSummary := formatChildTriggerSummary(parseChildJobIDs(job.ChildJobID), result.ChildLogIDs)
+		if strings.TrimSpace(result.Summary) != "" {
+			result.Summary += "\n\n" + childSummary
+		} else {
+			result.Summary = childSummary
+		}
 		for _, logID := range result.LogIDs {
 			logRow, err := r.repo.GetLog(logID)
 			if err != nil {

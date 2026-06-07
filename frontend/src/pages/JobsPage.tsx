@@ -350,6 +350,9 @@ export function JobsPage() {
     if (childCount > 0) {
       parts.push(t.childLogCount(childCount));
     }
+    if (result.summary?.trim()) {
+      parts.push(result.summary.trim());
+    }
     message.success(parts.join('，'));
     if (logCount === 1 && result.logId > 0) {
       openLog(result.logId);
