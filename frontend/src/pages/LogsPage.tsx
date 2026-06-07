@@ -236,6 +236,7 @@ export function LogsPage() {
         </Form>
         <Table rowKey="id" dataSource={data} columns={[
           { title: '日志 ID', dataIndex: 'id', width: 96 },
+          { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
           { title: '任务 ID', dataIndex: 'jobId', width: 96 },
           { title: '执行器地址', dataIndex: 'executorAddress' },
           { title: 'Handler', dataIndex: 'executorHandler' },
@@ -244,6 +245,7 @@ export function LogsPage() {
           { title: '执行码', dataIndex: 'handleCode', width: 96 },
           { title: '执行结果', render: (_, record) => renderLogStatus(record.triggerCode, record.handleCode) },
           { title: '触发时间', dataIndex: 'triggerTime' },
+          { title: '完成时间', dataIndex: 'handleTime' },
           {
             title: '操作',
             render: (_, record) => (
