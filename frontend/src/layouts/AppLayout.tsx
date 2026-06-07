@@ -14,6 +14,7 @@ export function AppLayout() {
   const role = useAuthStore((state) => state.user?.role);
   const username = useAuthStore((state) => state.user?.username);
   const permission = useAuthStore((state) => state.user?.permission);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
   const clearSession = useAuthStore((state) => state.clear);
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'layout-permission-options'], queryFn: () => listGroups() });
   const permissionIds = permission
@@ -56,6 +57,7 @@ export function AppLayout() {
               role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>
             ) : null}
             {username ? <Tag>{permissionSummary}</Tag> : null}
+            {username ? <Tag color={csrfToken ? 'processing' : 'default'}>{csrfToken ? 'CSRF 已就绪' : 'CSRF 缺失'}</Tag> : null}
             {username && permissionIds.length > 0 ? (
               <Space size={4} wrap>
                 {permissionIds.map((id) => {
@@ -63,6 +65,11 @@ export function AppLayout() {
                   return <Tag key={id}>{group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`}</Tag>;
                 })}
               </Space>
+            ) : null}
+            {username && csrfToken ? (
+              <Typography.Text type="secondary" copyable={{ text: csrfToken }}>
+                {`CSRF ${csrfToken.slice(0, 8)}...`}
+              </Typography.Text>
             ) : null}
             <Button
               icon={<LogoutOutlined />}
