@@ -1,4 +1,4 @@
-import { DeleteOutlined, StopOutlined } from '@ant-design/icons';
+import { CopyOutlined, DeleteOutlined, DownloadOutlined, PauseCircleOutlined, PlayCircleOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Card, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -189,6 +189,42 @@ export function LogsPage() {
     setFollowLive(false);
     openLogMutation.reset();
     rollingLog.reset();
+  };
+  const toggleFollowLive = (checked: boolean) => {
+    setFollowLive(checked);
+    if (checked) {
+      return;
+    }
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+  };
+  const copyLogContent = async () => {
+    if (!logContent.trim()) {
+      message.warning(t.noLogContent);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(logContent);
+      message.success(t.logCopied);
+    } catch {
+      message.error(t.copyLogFailed);
+    }
+  };
+  const downloadLogContent = () => {
+    if (!logContent.trim()) {
+      message.warning(t.noLogContent);
+      return;
+    }
+    const blob = new Blob([logContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rolling-log-${selectedLogId ?? 'unknown'}.log`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    message.success(t.logDownloaded);
   };
   useEffect(() => {
     eventSourceRef.current?.close();
@@ -478,8 +514,17 @@ export function LogsPage() {
             </Typography.Text>
             <Space size={4}>
               <Typography.Text type="secondary">{t.followLive}</Typography.Text>
-              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)} />
+              <Switch checked={followLive} onChange={toggleFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)} />
             </Space>
+            <Button icon={followLive ? <PauseCircleOutlined /> : <PlayCircleOutlined />} onClick={() => toggleFollowLive(!followLive)} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)}>
+              {followLive ? t.pauseLive : t.resumeLive}
+            </Button>
+            <Button icon={<CopyOutlined />} onClick={copyLogContent} disabled={!logContent.trim()}>
+              {t.copyLog}
+            </Button>
+            <Button icon={<DownloadOutlined />} onClick={downloadLogContent} disabled={!logContent.trim()}>
+              {t.downloadLog}
+            </Button>
             <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
               {t.loadMore}
             </Button>
