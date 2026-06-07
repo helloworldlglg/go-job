@@ -148,11 +148,18 @@ export function JobGroupsPage() {
             render: (_, record) => {
               const registryAddresses = splitAddresses(record.registryList);
               const manualAddresses = splitAddresses(record.addressList);
+              const onlineAddresses = collectOnlineAddresses(record);
               return (
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">{`注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}`}</Typography.Text>
+                  <Typography.Text>{`注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}`}</Typography.Text>
                   <Typography.Text type="secondary">
-                    {record.addressType === 1 ? '当前以手动地址为主' : '当前以自动注册为主'}
+                    {onlineAddresses.length > 0
+                      ? record.registryList
+                        ? `当前可用 ${onlineAddresses.length} 个自动注册节点`
+                        : `当前回退 ${onlineAddresses.length} 个手动地址`
+                      : record.addressType === 1
+                        ? '当前以手动地址为主，但没有可用在线节点'
+                        : '当前以自动注册为主，但没有可用在线节点'}
                   </Typography.Text>
                 </Space>
               );
