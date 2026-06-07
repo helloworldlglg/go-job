@@ -1852,11 +1852,33 @@ func TestLegacyPasswordChangeValidation(t *testing.T) {
 	}
 	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
 
-	req, _ := http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{"password":"short"}`))
+	req, _ := http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-CSRF-Token", csrfToken)
 	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("change password invalid payload: want 400 got %d", resp.StatusCode)
+	}
+	var invalidPayloadBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidPayloadBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidPayloadBody.Code != 400 || invalidPayloadBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected invalid password payload response: %+v", invalidPayloadBody)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{"password":"short"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2007,6 +2029,27 @@ func TestExecutorRegistryRequiresToken(t *testing.T) {
 	if body.Code != 401 || body.Msg != "执行器鉴权失败" {
 		t.Fatalf("unexpected registry unauthorized response: %+v", body)
 	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/executor/registry", strings.NewReader(`{`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Executor-Token", "test-token")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("registry invalid payload: want 400 got %d", resp.StatusCode)
+	}
+	var invalidPayloadBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidPayloadBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidPayloadBody.Code != 400 || invalidPayloadBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected registry invalid payload response: %+v", invalidPayloadBody)
+	}
 }
 
 func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
@@ -2073,10 +2116,31 @@ func TestExecutorCallbackRejectsEmptyBatchAndInvalidLogID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req, _ := http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(`[]`))
+	req, _ := http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(`{`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "test-token")
 	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("invalid callback payload: want 400 got %d", resp.StatusCode)
+	}
+	var invalidPayloadBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidPayloadBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidPayloadBody.Code != 400 || invalidPayloadBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected invalid callback payload response: %+v", invalidPayloadBody)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(`[]`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "test-token")
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
