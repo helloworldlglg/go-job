@@ -366,6 +366,9 @@ export function LogsPage() {
           <Typography.Text type="secondary">
             {t.currentFilterSummary(filters.jobGroup ? `${resolveGroupTitle(filters.jobGroup)} (ID ${filters.jobGroup})` : t.allOption, filters.jobId ? String(filters.jobId) : t.allOption, filters.executorHandler || t.allOption)}
           </Typography.Text>
+          <Typography.Text type="secondary">
+            {t.currentTimeRangeSummary(filters.filterTime || t.allOption)}
+          </Typography.Text>
           <Typography.Text>
             {data.length > 0 ? t.matchedLogsCoverage(data.length, matchedJobCount, matchedGroupCount) : t.noLogData}
           </Typography.Text>

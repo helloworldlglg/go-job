@@ -336,6 +336,7 @@ export const zhCN = {
   keepRecentLogs: (count: number) => `保留最近 ${count} 条`,
   allLogs: '全部日志',
   currentFilterSummary: (executor: string, job: string, handler: string) => `当前筛选继承：执行器 ${executor} / 任务 ${job} / Handler ${handler}`,
+  currentTimeRangeSummary: (range: string) => `当前时间范围：${range}`,
   clearFormHint: (type: number | string) => `清理表单留空时会沿用当前执行器和任务筛选范围，当前清理类型默认 ${type}。`,
   totalSharePercent: (percent: number) => `占总量 ${percent}%`,
   latestDailyReportSummary: (date: string, running: number, success: number, fail: number, total: number) => `日期 ${date}，运行中 ${running}，成功 ${success}，失败 ${fail}，总量 ${total}`,

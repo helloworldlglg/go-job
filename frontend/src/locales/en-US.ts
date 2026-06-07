@@ -336,6 +336,7 @@ export const enUS = {
   keepRecentLogs: (count: number) => `Keep latest ${count}`,
   allLogs: 'All logs',
   currentFilterSummary: (executor: string, job: string, handler: string) => `Current inherited filter: executor ${executor} / job ${job} / handler ${handler}`,
+  currentTimeRangeSummary: (range: string) => `Current time range: ${range}`,
   clearFormHint: (type: number | string) => `If left empty, the clear form uses the current executor and job filter scope. Default clear type is ${type}.`,
   totalSharePercent: (percent: number) => `${percent}% of total`,
   latestDailyReportSummary: (date: string, running: number, success: number, fail: number, total: number) => `Date ${date}, running ${running}, success ${success}, fail ${fail}, total ${total}`,
