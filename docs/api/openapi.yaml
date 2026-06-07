@@ -1380,6 +1380,9 @@ components:
         affected:
           type: integer
           description: 本次清理影响的日志条数。
+        summary:
+          type: string
+          description: 本次日志清理的人类可读摘要。
     EnvelopeClearLogs:
       type: object
       required: [code, data]

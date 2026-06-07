@@ -1126,13 +1126,16 @@ func (h Handler) clearLog(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	summary := fmt.Sprintf("已清理 %d 条日志", affected)
 	return c.JSON(fiber.Map{
 		"code": 200,
 		"data": fiber.Map{
 			"success":  true,
 			"affected": affected,
+			"summary":  summary,
 		},
 		"content": affected,
+		"msg":     summary,
 	})
 }
 

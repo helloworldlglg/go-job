@@ -147,7 +147,8 @@ export function LogsPage() {
   const clearMutation = useMutation({
     mutationFn: clearLogs,
     onSuccess: (result) => {
-      message.success(result.affected !== undefined ? `${t.cleared}，${result.affected}` : t.cleared);
+      const summary = result.summary?.trim();
+      message.success(summary ? summary : (result.affected !== undefined ? `${t.cleared}，${result.affected}` : t.cleared));
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
     },

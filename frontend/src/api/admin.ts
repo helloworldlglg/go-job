@@ -118,6 +118,7 @@ export interface JobStatusResult {
 export interface ClearLogsResult {
   success: boolean;
   affected?: number;
+  summary?: string;
 }
 
 export interface EntityMutationResult {
@@ -353,9 +354,11 @@ export async function killLog(id: number): Promise<KillLogResult> {
 
 export async function clearLogs(params: { jobGroup: number; jobId: number; type: number }): Promise<ClearLogsResult> {
   const { data } = await api.post('/api/logs/clear', params);
+  const payload = data.data ?? {};
   return {
     success: Boolean(data.data),
-    affected: typeof data.content === 'number' ? data.content : undefined
+    affected: typeof payload.affected === 'number' ? payload.affected : (typeof data.content === 'number' ? data.content : undefined),
+    summary: typeof payload.summary === 'string' && payload.summary.trim() ? payload.summary.trim() : undefined
   };
 }
 
