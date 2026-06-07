@@ -300,6 +300,14 @@ export function LogsPage() {
             </Button>
           </Form.Item>
         </Form>
+        <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
+          <Typography.Text type="secondary">
+            {`当前筛选继承：执行器 ${filters.jobGroup ? `${resolveGroupTitle(filters.jobGroup)} (ID ${filters.jobGroup})` : '全部'} / 任务 ${filters.jobId ?? '全部'} / Handler ${filters.executorHandler || '全部'}`}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {`清理表单留空时会沿用当前执行器和任务筛选范围，当前清理类型默认 ${clearForm.getFieldValue('type') ?? 9}。`}
+          </Typography.Text>
+        </Space>
         <Table rowKey="id" dataSource={data} columns={[
           { title: '日志 ID', dataIndex: 'id', width: 96 },
           {

@@ -247,6 +247,12 @@ export function UsersPage() {
                   {editingUser.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
                   <Tag>{renderPermissionSummary(editingUser.permission)}</Tag>
                 </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text>{editingUser.username}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {editingUser.role === 1 ? '当前账号拥有管理员全局权限。' : '当前账号受执行器权限范围限制。'}
+                  </Typography.Text>
+                </Space>
                 <Typography.Text type="secondary">{renderPermissionSummary(editingUser.permission)}</Typography.Text>
                 {renderPermissionTags(editingUser.permission, groups)}
                 <Space direction="vertical" size={4}>
@@ -286,6 +292,23 @@ export function UsersPage() {
                 label: `${group.title} (ID ${group.id})`
               }))}
             />
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(prev, next) => prev.role !== next.role || prev.permissionIds !== next.permissionIds}>
+            {({ getFieldValue }) => {
+              const role = getFieldValue('role');
+              const permissionIds = (getFieldValue('permissionIds') as string[] | undefined) ?? [];
+              const summary = permissionIds.length === 0 ? '全部执行器' : `指定 ${permissionIds.length} 个执行器`;
+              return (
+                <Form.Item label="权限摘要">
+                  <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                    <Typography.Text>{role === 1 ? '管理员账号' : '普通账号'}</Typography.Text>
+                    <Typography.Text type="secondary">
+                      {role === 1 ? '管理员默认可管理所有执行器与用户配置。' : `当前设置为 ${summary}。`}
+                    </Typography.Text>
+                  </Space>
+                </Form.Item>
+              );
+            }}
           </Form.Item>
         </Form>
       </Modal>
