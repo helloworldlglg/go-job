@@ -1168,6 +1168,34 @@ describe('LogsPage', () => {
     await waitFor(() => expect(screen.queryByRole('row', { name: /31 9 http:\/\/127.0.0.1:9999 demoHandler/ })).not.toBeInTheDocument());
   });
 
+  it('shows a pending submit state while clearing logs', async () => {
+    let resolvePost: ((value: { data: { data: boolean } }) => void) | undefined;
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => {
+      resolvePost = resolve;
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const clearButton = await screen.findByRole('button', { name: /清理日志/ });
+    fireEvent.click(clearButton);
+
+    await waitFor(() => expect(clearButton).toHaveClass('ant-btn-loading'));
+
+    resolvePost?.({ data: { data: true } });
+
+    await waitFor(() => expect(clearButton).not.toHaveClass('ant-btn-loading'));
+  });
+
   it('clears logs with the currently selected executor and job scope', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
