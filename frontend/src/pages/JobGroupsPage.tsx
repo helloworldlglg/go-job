@@ -92,6 +92,7 @@ export function JobGroupsPage() {
           </Form.Item>
         </Form>
         <Table rowKey="id" dataSource={data} columns={[
+          { title: 'ID', dataIndex: 'id', width: 80 },
           { title: 'AppName', dataIndex: 'appName' },
           { title: '名称', dataIndex: 'title' },
           { title: '地址类型', dataIndex: 'addressType', render: (value: number) => renderAddressType(value) },
@@ -115,6 +116,14 @@ export function JobGroupsPage() {
                 </Space>
               );
             }
+          },
+          {
+            title: '注册地址',
+            render: (_, record) => (
+              <Typography.Text type={record.registryList ? undefined : 'secondary'}>
+                {record.registryList || '无注册节点'}
+              </Typography.Text>
+            )
           },
           { title: '手动地址', dataIndex: 'addressList' },
           { title: '操作', render: (_, record) => (
