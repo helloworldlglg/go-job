@@ -3376,6 +3376,35 @@ describe('JobGroupsPage', () => {
     expect(within(newRow).getAllByText('http://10.0.0.1:9999')).toHaveLength(2);
   });
 
+  it('shows a pending submit state while saving a new executor', async () => {
+    let resolvePost: ((value: { data: { data: boolean } }) => void) | undefined;
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { data: [] } });
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => {
+      resolvePost = resolve;
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobGroupsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增执行器/ }));
+    fireEvent.change(screen.getByTestId('group-editor-appname'), { target: { value: 'pending-executor' } });
+    fireEvent.change(screen.getByTestId('group-editor-title'), { target: { value: 'Pending Executor' } });
+    await screen.findByRole('dialog', { name: '新增 / 编辑执行器' });
+
+    const confirmButton = () => document.body.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirmButton()).not.toBeNull();
+    fireEvent.click(confirmButton()!);
+
+    await waitFor(() => expect(confirmButton()).toHaveClass('ant-btn-loading'));
+
+    resolvePost?.({ data: { data: true } });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑执行器' })).not.toBeInTheDocument());
+  });
+
   it('shows backend validation message when saving an executor fails', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({
       data: {

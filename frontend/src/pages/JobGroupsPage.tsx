@@ -132,6 +132,7 @@ export function JobGroupsPage() {
         open={open}
         onCancel={closeEditor}
         onOk={() => form.submit()}
+        confirmLoading={mutation.isPending}
         okButtonProps={{ 'data-testid': 'group-editor-submit' }}
       >
         <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: () => {
