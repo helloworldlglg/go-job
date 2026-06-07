@@ -169,7 +169,29 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("legacy rolling log: want 200 got %d", resp.StatusCode)
 	}
-	postForm(t, app, token, csrfToken, "/joblog/logKill", fmt.Sprintf("id=%d", logID))
+	req, _ = http.NewRequest(http.MethodPost, "/joblog/logKill", strings.NewReader(fmt.Sprintf("id=%d", logID)))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("legacy logKill success: want 200 got %d", resp.StatusCode)
+	}
+	var killBody struct {
+		Code    int    `json:"code"`
+		Data    bool   `json:"data"`
+		Content string `json:"content"`
+		Msg     string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&killBody); err != nil {
+		t.Fatal(err)
+	}
+	if killBody.Code != 200 || !killBody.Data || killBody.Content != "legacy kill ok" || killBody.Msg != "legacy kill ok" {
+		t.Fatalf("unexpected legacy logKill response: %+v", killBody)
+	}
 	if killCalled.Load() != 1 {
 		t.Fatalf("legacy logKill should call executor once, got %d", killCalled.Load())
 	}
