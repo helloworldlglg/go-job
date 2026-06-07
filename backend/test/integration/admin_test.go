@@ -1385,6 +1385,35 @@ func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
 	}
 }
 
+func TestExecutorCallbackRejectsEmptyBatchAndInvalidLogID(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(`[]`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "test-token")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("empty callback batch: want 400 got %d", resp.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(`[{"logId":0,"logDateTim":1710000000000,"handleCode":500,"handleMsg":"invalid"}]`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("XXL-JOB-ACCESS-TOKEN", "test-token")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("callback invalid log id: want 400 got %d", resp.StatusCode)
+	}
+}
+
 func TestExecutorBeatRequiresTokenAndReturnsSuccess(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
