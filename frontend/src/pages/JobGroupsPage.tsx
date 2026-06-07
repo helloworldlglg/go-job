@@ -194,8 +194,15 @@ export function JobGroupsPage() {
             title: '手动地址',
             render: (_, record) => renderAddressBlock(splitAddresses(record.addressList), '无手动地址', '手动录入')
           },
-          { title: '创建时间', dataIndex: 'createdAt', render: (value?: string) => value || '-' },
-          { title: '更新时间', dataIndex: 'updatedAt', render: (value?: string) => value || '-' },
+          {
+            title: '创建 / 更新',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">{record.createdAt || '-'}</Typography.Text>
+                <Typography.Text type="secondary">{record.updatedAt || '-'}</Typography.Text>
+              </Space>
+            )
+          },
           { title: '操作', render: (_, record) => (
             <Space>
               <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
