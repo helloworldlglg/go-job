@@ -240,6 +240,9 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	assertFixedRateNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=FIX_RATE&scheduleConf=10")
 	assertNextTriggerTimes(t, app, token, "/jobinfo/nextTriggerTime?scheduleType=NONE&scheduleConf=", 0)
 	assertLegacyError(t, app, token, http.MethodGet, "/jobinfo/nextTriggerTime?scheduleType=CRON&scheduleConf=bad-cron", "", http.StatusBadRequest, 400, "调度配置无效: cron requires 6 or 7 fields")
+	assertLegacyError(t, app, token, http.MethodPost, "/jobinfo/start", "", http.StatusBadRequest, 400, "id 必填")
+	assertLegacyError(t, app, token, http.MethodPost, "/jobinfo/trigger", "", http.StatusBadRequest, 400, "id 必填")
+	assertLegacyError(t, app, token, http.MethodPost, "/jobinfo/stop", "", http.StatusBadRequest, 400, "id 必填")
 	postForm(t, app, token, csrfToken, "/jobinfo/start", "id=1")
 	postForm(t, app, token, csrfToken, "/jobinfo/trigger", "id=1")
 	postForm(t, app, token, csrfToken, "/jobinfo/stop", "id=1")
@@ -381,6 +384,7 @@ func TestLegacyAdminWriteAliases(t *testing.T) {
 	if glueSaveBody.Code != 200 || !glueSaveBody.Data {
 		t.Fatalf("unexpected legacy jobcode save response: %+v", glueSaveBody)
 	}
+	assertLegacyError(t, app, token, http.MethodPost, "/jobcode/save", "glueType=GLUE_SHELL&glueSource=echo+missing+id", http.StatusBadRequest, 400, "id 必填")
 	assertGlueLatest(t, app, token, 1, "GLUE_SHELL", "echo legacy glue", "legacy save")
 
 	assertLegacyWriteOK(t, app, token, csrfToken, "/user/add", "username=legacy-user&password=legacy123&role=0&permission=1")
