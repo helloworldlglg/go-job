@@ -1829,7 +1829,7 @@ describe('JobsPage', () => {
   });
 
   it('deletes a job from the list', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
         return {
           data: {
@@ -1866,6 +1866,7 @@ describe('JobsPage', () => {
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/jobs/11'));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
   });
 
   it('backfills advanced job fields when opening the editor for an existing job', async () => {
