@@ -1385,6 +1385,44 @@ func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
 	}
 }
 
+func TestExecutorBeatRequiresTokenAndReturnsSuccess(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/executor/beat", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("beat without executor token: want 401 got %d", resp.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/executor/beat", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Executor-Token", "test-token")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("beat: want 200 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 200 || body.Msg != "success" {
+		t.Fatalf("unexpected beat response: %+v", body)
+	}
+}
+
 func TestRollingLogStreamReturnsSSEChunks(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
