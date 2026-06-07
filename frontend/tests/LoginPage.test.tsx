@@ -977,17 +977,29 @@ describe('LogsPage', () => {
       if (url === '/api/logs') {
         return {
           data: {
-            data: [{
-              id: 9,
-              jobGroup: 1,
-              jobId: 3,
-              executorAddress: 'http://executor',
-              executorHandler: 'demoHandler',
-              triggerCode: 200,
-              triggerMsg: '',
-              handleCode: 0,
-              handleMsg: ''
-            }]
+            data: getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/logs').length > 1
+              ? [{
+                  id: 9,
+                  jobGroup: 1,
+                  jobId: 3,
+                  executorAddress: 'http://executor',
+                  executorHandler: 'demoHandler',
+                  triggerCode: 200,
+                  triggerMsg: '',
+                  handleCode: 200,
+                  handleMsg: 'killed'
+                }]
+              : [{
+                  id: 9,
+                  jobGroup: 1,
+                  jobId: 3,
+                  executorAddress: 'http://executor',
+                  executorHandler: 'demoHandler',
+                  triggerCode: 200,
+                  triggerMsg: '',
+                  handleCode: 0,
+                  handleMsg: ''
+                }]
           }
         };
       }
@@ -1009,6 +1021,8 @@ describe('LogsPage', () => {
     expect((postSpy.mock.calls[0][1] as URLSearchParams).get('id')).toBe('9');
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已终止'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/logs')).toHaveLength(2));
+    const refreshedRow = await screen.findByRole('row', { name: /9 3 http:\/\/executor demoHandler 成功 成功/ }, { timeout: 5000 });
+    expect(within(refreshedRow).getByRole('button', { name: /终止/ })).toBeDisabled();
   });
 
   it('shows backend validation message when killing a log fails', async () => {
