@@ -74,9 +74,12 @@ func (s *SampleServer) idleBeat(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 500, "msg": "invalid idleBeat param"})
 	}
 	s.mu.Lock()
-	_, busy := s.running[runningKey(param.JobID, 0)]
+	current := s.running[runningKey(param.JobID, param.LogID)]
+	if current == nil {
+		current = s.running[runningKey(param.JobID, 0)]
+	}
 	s.mu.Unlock()
-	if busy {
+	if current != nil {
 		return c.JSON(fiber.Map{"code": 500, "msg": "job is running"})
 	}
 	return c.JSON(fiber.Map{"code": 200, "msg": "success"})

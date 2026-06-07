@@ -36,6 +36,29 @@ func TestSampleExecutorIdleBeatReflectsRunningJob(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorIdleBeatTargetsSpecificLogID(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	done := make(chan executorReturn, 1)
+	go func() {
+		done <- postExecutor(t, server, "/run", `{"jobId":15,"logId":1515,"executorBlockStrategy":"SERIAL_EXECUTION","executorParams":"sleepMillis=120"}`)
+	}()
+	waitForBusy(t, server, 15)
+
+	ret := postExecutor(t, server, "/idleBeat", `{"jobId":15,"logId":1515}`)
+	if ret.Code != 500 || !strings.Contains(ret.Msg, "running") {
+		t.Fatalf("unexpected busy idleBeat response: %+v", ret)
+	}
+
+	idle := postExecutor(t, server, "/idleBeat", `{"jobId":15,"logId":9999}`)
+	if idle.Code != 500 || !strings.Contains(idle.Msg, "running") {
+		t.Fatalf("unexpected fallback idleBeat response: %+v", idle)
+	}
+
+	if ret := <-done; ret.Code != 200 {
+		t.Fatalf("unexpected run response: %+v", ret)
+	}
+}
+
 func TestSampleExecutorIdleBeatSuccessEnvelope(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 

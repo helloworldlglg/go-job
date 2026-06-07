@@ -44,6 +44,7 @@ type HandleCallbackParam struct {
 
 type IdleBeatParam struct {
 	JobID int64 `json:"jobId"`
+	LogID int64 `json:"logId,omitempty"`
 }
 
 type KillParam struct {

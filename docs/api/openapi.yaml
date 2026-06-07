@@ -1389,6 +1389,10 @@ components:
         jobId:
           type: integer
           format: int64
+        logId:
+          type: integer
+          format: int64
+          description: Optional running log identifier. The sample executor prefers `logId` when provided.
     TriggerParam:
       type: object
       required: [jobId, executorHandler, executorBlockStrategy, logId, logDateTime]
