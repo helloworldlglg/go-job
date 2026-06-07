@@ -671,6 +671,7 @@ export function JobsPage() {
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
                   {renderJobStatus(t, editingJob.triggerStatus)}
+                  <Tag>{t.taskNumber(editingJob.id)}</Tag>
                   <Tag>{editingJob.glueType ?? 'BEAN'}</Tag>
                   <Tag>{resolveGroupTitle(editingJob.jobGroup)}</Tag>
                 </Space>
