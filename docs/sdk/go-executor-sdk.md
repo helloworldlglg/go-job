@@ -63,7 +63,7 @@ func main() {
 2. 启动时调用 `Registry`
 3. 本地暴露 `/run`、`/kill`、`/log`、`/idleBeat`、`/beat`
 4. 任务执行完成后调用 `Callback`
-5. 进程退出前调用 `RegistryRemove`
+5. 进程退出前停止续约循环，并等待当前任务收口；当前 SDK 未提供显式 `RegistryRemove` / 注销接口，管理端会依赖注册 TTL 自然摘除离线节点
 
 如果只想先完成最小接入，建议优先跑通：
 
@@ -90,6 +90,13 @@ func main() {
 - 优雅停机
 
 如果要在业务项目中落地，通常做法是复用 `backend/pkg/executor` 的协议 client，同时参考 `backend/internal/executor/sample.go` 实现自己的 handler 注册、日志管理和运行时控制。
+
+当前示例执行器的离线语义是：
+
+- 停机时停止续约循环
+- 已注册节点在 `GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS` 窗口过后被管理端清理
+
+也就是说，当前仓库并没有实现一个单独的“主动注销”协议端点。
 
 ## 当前边界
 
