@@ -49,6 +49,7 @@ export function JobsPage() {
   const glueMutation = useMutation({
     mutationFn: (values: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) => saveJobGlue(glueJobID, values),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
       queryClient.invalidateQueries({ queryKey: ['jobGlue', glueJobID] });
       queryClient.invalidateQueries({ queryKey: ['jobGlueHistory', glueJobID] });
     },
@@ -97,9 +98,13 @@ export function JobsPage() {
     previewMutation.reset();
     setOpen(true);
   };
-  const openGlueEditor = (job: JobInfo) => {
-    setGlueJob(job);
-    glueForm.setFieldsValue({ glueType: job.glueType ?? 'BEAN', glueSource: '', glueRemark: 'manual save' });
+  const openGlueEditor = async (job: JobInfo) => {
+    if (!job.id) {
+      return;
+    }
+    const latestJob = await loadJobMutation.mutateAsync(job.id);
+    setGlueJob(latestJob);
+    glueForm.setFieldsValue({ glueType: latestJob.glueType ?? 'BEAN', glueSource: '', glueRemark: 'manual save' });
   };
   useEffect(() => {
     if (!glue) {
@@ -237,7 +242,7 @@ export function JobsPage() {
                 </Popconfirm>
               )}
               <Button type="link" onClick={() => record.id && triggerMutation.mutate(record.id, { onSuccess: () => message.success('已触发') })}>触发</Button>
-              <Button type="link" icon={<CodeOutlined />} onClick={() => openGlueEditor(record)}>GLUE</Button>
+              <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
               <Popconfirm title="删除任务" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
                 <Button type="link" danger>删除</Button>
               </Popconfirm>
