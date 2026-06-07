@@ -144,13 +144,24 @@ export function JobsPage() {
           </Form.Item>
         </Form>
         <Table rowKey="id" dataSource={data} columns={[
+          { title: '任务 ID', dataIndex: 'id', width: 88 },
           { title: '任务描述', dataIndex: 'jobDesc' },
           { title: '负责人', dataIndex: 'author' },
           { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
           { title: '调度类型', dataIndex: 'scheduleType' },
           { title: '调度配置', dataIndex: 'scheduleConf' },
           { title: '路由 / 阻塞', render: (_, record) => `${record.executorRouteStrategy ?? 'FIRST'} / ${record.executorBlockStrategy ?? 'SERIAL_EXECUTION'}` },
-          { title: '失败策略', render: (_, record) => `${record.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${record.executorFailRetryCount ?? 0}` },
+          {
+            title: '失败 / 超时策略',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.misfireStrategy ?? 'DO_NOTHING'}</Typography.Text>
+                <Typography.Text type="secondary">
+                  {`重试 ${record.executorFailRetryCount ?? 0} 次 / 超时 ${record.executorTimeout ?? 0} 秒`}
+                </Typography.Text>
+              </Space>
+            )
+          },
           { title: 'Handler', dataIndex: 'executorHandler' },
           {
             title: '运行模式 / 告警',
