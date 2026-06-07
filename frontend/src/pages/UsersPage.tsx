@@ -175,6 +175,11 @@ export function UsersPage() {
         >
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input data-testid="user-editor-username" disabled={Boolean(editingUser)} /></Form.Item>
+          {editingUser ? (
+            <Form.Item label="当前权限范围">
+              <Typography.Text>{renderPermissionSummary(editingUser.permission)}</Typography.Text>
+            </Form.Item>
+          ) : null}
           <Form.Item
             name="password"
             label={editingUser ? '重置密码' : '初始密码'}
