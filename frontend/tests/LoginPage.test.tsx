@@ -3018,13 +3018,22 @@ describe('UsersPage', () => {
   it('submits password reset for an existing user while preserving role and executor permissions', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
-        return {
-          data: {
-            data: [
-              { id: 10, username: 'ops-admin', role: 1, permission: '2,5' }
-            ]
-          }
-        };
+        const userListCallCount = getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/users').length;
+        return userListCallCount >= 2
+          ? {
+              data: {
+                data: [
+                  { id: 10, username: 'ops-admin', role: 1, permission: '2,5' }
+                ]
+              }
+            }
+          : {
+              data: {
+                data: [
+                  { id: 10, username: 'ops-admin', role: 1, permission: '2,5' }
+                ]
+              }
+            };
       }
       if (url === '/api/job-groups') {
         return {
@@ -3062,6 +3071,10 @@ describe('UsersPage', () => {
     }));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '编辑用户' })).not.toBeInTheDocument());
+    const refreshedRow = await screen.findByRole('row', { name: /ops-admin/ });
+    expect(within(refreshedRow).getByText('管理员')).toBeInTheDocument();
+    expect(within(refreshedRow).getByText('执行器 A (#2)')).toBeInTheDocument();
+    expect(within(refreshedRow).getByText('执行器 B (#5)')).toBeInTheDocument();
   });
 
   it('submits trimmed username and role filters from the user list toolbar', async () => {
