@@ -24,6 +24,22 @@ export function normalizePermission(permissionIds?: string[]) {
   return Array.from(new Set(permissionIds.map((value) => value.trim()).filter(Boolean))).join(',');
 }
 
+function renderPermissionTags(permission: string, groups: { id?: number; title: string }[]) {
+  const ids = splitPermission(permission);
+  if (ids.length === 0) {
+    return <Tag color="green">全部执行器</Tag>;
+  }
+  return (
+    <Space wrap>
+      {ids.map((id) => {
+        const group = groups.find((item) => String(item.id) === id);
+        const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
+        return <Tag key={id}>{label}</Tag>;
+      })}
+    </Space>
+  );
+}
+
 export function toUserPayload(values: UserFormValues): User {
   return {
     id: values.id,
@@ -199,7 +215,10 @@ export function UsersPage() {
           <Form.Item name="username" label="用户名" rules={[{ required: true }]}><Input data-testid="user-editor-username" disabled={Boolean(editingUser)} /></Form.Item>
           {editingUser ? (
             <Form.Item label="当前权限范围">
-              <Typography.Text>{renderPermissionSummary(editingUser.permission)}</Typography.Text>
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">{renderPermissionSummary(editingUser.permission)}</Typography.Text>
+                {renderPermissionTags(editingUser.permission, groups)}
+              </Space>
             </Form.Item>
           ) : null}
           <Form.Item
