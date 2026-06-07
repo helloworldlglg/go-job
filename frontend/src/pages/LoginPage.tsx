@@ -3,18 +3,20 @@ import { Button, Form, Input, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { login } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const setUser = useAuthStore((state) => state.setUser);
+  const t = useLocaleText();
   return (
     <main className="login-page">
       <section className="login-panel">
         <Typography.Title level={2}>Go Job</Typography.Title>
         <Typography.Paragraph type="secondary">
-          XXL-JOB 兼容调度中心
+          {t.appTagline}
         </Typography.Paragraph>
         <Form
           layout="vertical"
@@ -29,13 +31,13 @@ export function LoginPage() {
             }
           }}
         >
-          <Form.Item name="username" label="用户名" rules={[{ required: true }]}>
+          <Form.Item name="username" label="Username" rules={[{ required: true }]}>
             <Input prefix={<UserOutlined />} autoComplete="username" />
           </Form.Item>
-          <Form.Item name="password" label="密码" rules={[{ required: true }]}>
+          <Form.Item name="password" label="Password" rules={[{ required: true }]}>
             <Input.Password prefix={<LockOutlined />} autoComplete="current-password" />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>登录</Button>
+          <Button type="primary" htmlType="submit" block>{t.login}</Button>
         </Form>
       </section>
     </main>

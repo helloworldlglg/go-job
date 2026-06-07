@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getLog, getRollingLog, listGroups, listJobs, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 
 function formatLocalDay(value: Date) {
   const year = value.getFullYear();
@@ -48,6 +49,7 @@ function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
 }
 
 export function DashboardPage() {
+  const t = useLocaleText();
   const [selectedLogId, setSelectedLogId] = useState<number>();
   const [selectedLog, setSelectedLog] = useState<JobLog>();
   const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
@@ -165,17 +167,17 @@ export function DashboardPage() {
   }, [followLive, selectedLogId, logChunks]);
   return (
     <>
-      <Typography.Title level={3}>运行概览</Typography.Title>
+      <Typography.Title level={3}>{t.dashboard}</Typography.Title>
       <Row gutter={16}>
         <Col span={4}>
           <Card>
-            <Statistic title="运行中任务" value={runningJobs} />
+            <Statistic title={t.runningJobs} value={runningJobs} />
             <Typography.Text type="secondary">{`任务总数 ${jobs.length}`}</Typography.Text>
           </Card>
         </Col>
         <Col span={4}>
           <Card>
-            <Statistic title="今日运行中" value={todayReport?.runningCount ?? 0} />
+            <Statistic title={t.todayRunning} value={todayReport?.runningCount ?? 0} />
             <Typography.Text type="secondary">
               {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.runningCount ?? 0) / todayDispatches) * 100)}%` : '今日暂无调度'}
             </Typography.Text>
@@ -183,7 +185,7 @@ export function DashboardPage() {
         </Col>
         <Col span={4}>
           <Card>
-            <Statistic title="今日成功" value={todayReport?.sucCount ?? 0} />
+            <Statistic title={t.todaySuccess} value={todayReport?.sucCount ?? 0} />
             <Typography.Text type="secondary">
               {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.sucCount ?? 0) / todayDispatches) * 100)}%` : '今日暂无调度'}
             </Typography.Text>
@@ -191,7 +193,7 @@ export function DashboardPage() {
         </Col>
         <Col span={4}>
           <Card>
-            <Statistic title="今日失败" value={todayReport?.failCount ?? 0} />
+            <Statistic title={t.todayFail} value={todayReport?.failCount ?? 0} />
             <Typography.Text type="secondary">
               {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.failCount ?? 0) / todayDispatches) * 100)}%` : '今日暂无调度'}
             </Typography.Text>
@@ -199,13 +201,13 @@ export function DashboardPage() {
         </Col>
         <Col span={4}>
           <Card>
-            <Statistic title="今日总量" value={todayDispatches} />
+            <Statistic title={t.todayTotal} value={todayDispatches} />
             <Typography.Text type="secondary">{`统计日期 ${String(todayReport?.triggerDay ?? '-').slice(0, 10)}`}</Typography.Text>
           </Card>
         </Col>
         <Col span={4}>
           <Card>
-            <Statistic title="在线执行器" value={onlineExecutors} />
+            <Statistic title={t.onlineExecutors} value={onlineExecutors} />
             <Typography.Text type="secondary">{`自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
           </Card>
         </Col>

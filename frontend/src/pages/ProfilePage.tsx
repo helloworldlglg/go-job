@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { changePassword, currentUser, listGroups } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
+import { useLocaleText } from '../locales';
 import { useAuthStore } from '../stores/auth';
 
 export function ProfilePage() {
+  const t = useLocaleText();
   const [form] = Form.useForm<{ password: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -38,7 +40,7 @@ export function ProfilePage() {
   const permissionIds = user?.permission
     ? user.permission.split(',').map((item) => item.trim()).filter(Boolean)
     : [];
-  const permissionSummary = permissionIds.length === 0 ? '全部执行器' : `指定 ${permissionIds.length} 个执行器`;
+  const permissionSummary = permissionIds.length === 0 ? t.allExecutors : t.scopedExecutors(permissionIds.length);
   const mutation = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
@@ -54,18 +56,18 @@ export function ProfilePage() {
   });
   return (
     <>
-      <Typography.Title level={3}>个人信息</Typography.Title>
-      <Card title="当前账号" className="profile-card">
+      <Typography.Title level={3}>{t.profile}</Typography.Title>
+      <Card title={t.currentAccount} className="profile-card">
         <Space style={{ marginBottom: 16 }}>
           <Button onClick={() => void refetch()} loading={isFetching}>
-            刷新资料
+            {t.refreshProfile}
           </Button>
         </Space>
         <Space direction="vertical" size={8} style={{ marginBottom: 16, width: '100%' }}>
           <Space wrap>
-            <Tag color={user?.role === 1 ? 'blue' : 'default'}>{user?.role === 1 ? '管理员账号' : '普通账号'}</Tag>
+            <Tag color={user?.role === 1 ? 'blue' : 'default'}>{user?.role === 1 ? t.adminRole : t.userRole}</Tag>
             <Tag color={permissionIds.length === 0 ? 'green' : 'blue'}>{permissionSummary}</Tag>
-            <Tag color={user?.csrfToken ? 'processing' : 'default'}>{user?.csrfToken ? 'CSRF 已就绪' : 'CSRF 缺失'}</Tag>
+            <Tag color={user?.csrfToken ? 'processing' : 'default'}>{user?.csrfToken ? t.csrfReady : t.csrfMissing}</Tag>
           </Space>
           <Typography.Text type="secondary">
             {permissionIds.length === 0 ? '当前账号可访问全部执行器。' : `当前账号可访问 ${permissionIds.length} 个指定执行器。`}
@@ -100,9 +102,9 @@ export function ProfilePage() {
           </Descriptions.Item>
         </Descriptions>
       </Card>
-      <Card title="修改密码" className="profile-card">
+      <Card title={t.changePassword} className="profile-card">
         <Form form={form} layout="vertical" onFinish={({ password }) => mutation.mutate(password)}>
-          <Form.Item name="password" label="新密码" rules={[{ required: true, min: 8 }]}>
+          <Form.Item name="password" label={t.newPassword} rules={[{ required: true, min: 8 }]}>
             <Input.Password autoComplete="new-password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={mutation.isPending}>
