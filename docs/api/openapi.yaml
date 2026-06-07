@@ -229,7 +229,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/JobGroup"
+              $ref: "#/components/schemas/JobGroupSaveRequest"
       responses:
         "200":
           description: Executor group saved
@@ -329,7 +329,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/JobInfo"
+              $ref: "#/components/schemas/JobSaveRequest"
       responses:
         "200":
           description: Job saved
@@ -1234,6 +1234,22 @@ components:
         updatedAt:
           type: string
           format: date-time
+    JobGroupSaveRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        appName:
+          type: string
+        title:
+          type: string
+        addressType:
+          type: integer
+        addressList:
+          type: string
+        registryList:
+          type: string
     EnvelopeJobGroupList:
       type: object
       required: [code, data]
@@ -1305,6 +1321,49 @@ components:
         updatedAt:
           type: string
           format: date-time
+    JobSaveRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        jobGroup:
+          type: integer
+          format: int64
+        jobDesc:
+          type: string
+        author:
+          type: string
+        alarmEmail:
+          type: string
+        scheduleType:
+          type: string
+          description: Optional. Defaults to `CRON` when omitted.
+        scheduleConf:
+          type: string
+          description: Required when the effective `scheduleType` is neither empty nor `NONE`.
+        misfireStrategy:
+          type: string
+          description: Optional. Defaults to `DO_NOTHING` when omitted.
+        executorRouteStrategy:
+          type: string
+          description: Optional. Defaults to `FIRST` when omitted.
+        executorHandler:
+          type: string
+        executorParam:
+          type: string
+        executorBlockStrategy:
+          type: string
+          description: Optional. Defaults to `SERIAL_EXECUTION` when omitted.
+        executorTimeout:
+          type: integer
+        executorFailRetryCount:
+          type: integer
+        glueType:
+          type: string
+          description: Optional. Defaults to `BEAN` when omitted.
+        childJobId:
+          type: string
     EnvelopeJobList:
       type: object
       required: [code, data]
