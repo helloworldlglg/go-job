@@ -1555,6 +1555,16 @@ func TestExecutorRegistryUpdatesGroupOnlineAddress(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("registry: want 200 got %d", resp.StatusCode)
 	}
+	var registryResp struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&registryResp); err != nil {
+		t.Fatal(err)
+	}
+	if registryResp.Code != 200 || registryResp.Msg != "success" {
+		t.Fatalf("unexpected registry response: %+v", registryResp)
+	}
 
 	req, _ = http.NewRequest(http.MethodGet, "/api/job-groups", nil)
 	setAuthHeaders(req, token)
