@@ -187,6 +187,41 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	}
 }
 
+func TestLegacyAdminWriteAliases(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
+
+	postForm(t, app, token, csrfToken, "/jobgroup/save", "appName=legacy-form-group&title=Legacy+Form+Group&addressType=0")
+	assertListCount(t, app, token, "/api/job-groups", 1)
+
+	postForm(t, app, token, csrfToken, "/jobgroup/update", "id=1&appName=legacy-form-group-updated&title=Legacy+Form+Group+Updated&addressType=1&addressList=http%3A%2F%2F127.0.0.1%3A9999")
+	assertLegacyLoadGroup(t, app, token, "/jobgroup/loadById?id=1", "legacy-form-group-updated")
+
+	postForm(t, app, token, csrfToken, "/jobinfo/add", "jobGroup=1&jobDesc=legacy+form+job&author=tester&scheduleType=CRON&scheduleConf=0%2F5+*+*+*+*+%3F&executorRouteStrategy=FIRST&executorHandler=legacyFormHandler")
+	assertListCount(t, app, token, "/api/jobs", 1)
+
+	postForm(t, app, token, csrfToken, "/jobinfo/update", "id=1&jobGroup=1&jobDesc=legacy+form+job+updated&author=tester2&scheduleType=CRON&scheduleConf=0%2F10+*+*+*+*+%3F&executorRouteStrategy=LAST&executorHandler=legacyFormHandlerUpdated")
+	assertLegacyPage(t, app, token, "/jobinfo/pageList?jobDesc=updated&author=tester2&executorHandler=Updated&start=0&length=10", 1, 1)
+
+	postForm(t, app, token, csrfToken, "/jobcode/save", "id=1&glueType=GLUE_SHELL&glueSource=echo+legacy+glue&glueRemark=legacy+save")
+	assertGlueLatest(t, app, token, 1, "GLUE_SHELL", "echo legacy glue", "legacy save")
+
+	postForm(t, app, token, csrfToken, "/user/add", "username=legacy-user&password=legacy123&role=0&permission=1")
+	assertListCount(t, app, token, "/api/users", 2)
+
+	postForm(t, app, token, csrfToken, "/user/update", "id=2&username=legacy-user&role=1&permission=")
+	assertLegacyPage(t, app, token, "/user/pageList?username=legacy-user&role=1&start=0&length=10", 1, 1)
+
+	postForm(t, app, token, csrfToken, "/jobinfo/remove", "id=1")
+	assertListCount(t, app, token, "/api/jobs", 0)
+
+	postForm(t, app, token, csrfToken, "/jobgroup/remove", "id=1")
+	assertListCount(t, app, token, "/api/job-groups", 0)
+}
+
 func TestRollingLogFallsBackToLocalLineWindow(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -1647,6 +1682,34 @@ func listLogs(t *testing.T, app interface {
 		t.Fatal(err)
 	}
 	return body.Data
+}
+
+func assertGlueLatest(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, jobID int64, wantType string, wantSource string, wantRemark string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/api/jobs/%d/glue", jobID), nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("get glue: want 200 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Data struct {
+			GlueType   string `json:"glueType"`
+			GlueSource string `json:"glueSource"`
+			GlueRemark string `json:"glueRemark"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Data.GlueType != wantType || body.Data.GlueSource != wantSource || body.Data.GlueRemark != wantRemark {
+		t.Fatalf("unexpected latest glue: %+v", body.Data)
+	}
 }
 
 func logByJobID(t *testing.T, logs []testLogRow, jobID int64) testLogRow {
