@@ -698,6 +698,35 @@ func TestJobAdvancedFieldsPersistAndDefault(t *testing.T) {
 	}
 }
 
+func TestDeleteMissingJobReturnsNotFound(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRF(t, app)
+
+	req, _ := http.NewRequest(http.MethodDelete, "/api/jobs/999", nil)
+	setAuthHeaders(req, token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("delete missing job: want 404 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 404 || body.Msg != "资源不存在" {
+		t.Fatalf("unexpected delete missing job body: %+v", body)
+	}
+}
+
 func TestJobListFilters(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

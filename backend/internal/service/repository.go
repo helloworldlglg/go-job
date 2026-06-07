@@ -349,8 +349,18 @@ func (r *Repository) DeleteJob(id int64) error {
 			}
 		}
 	}
-	_, err := r.db.Exec(`DELETE FROM xxl_job_info WHERE id = ?`, id)
-	return err
+	result, err := r.db.Exec(`DELETE FROM xxl_job_info WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *Repository) SetJobTriggerStatus(id int64, status int) error {
