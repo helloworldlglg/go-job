@@ -219,6 +219,15 @@ export function ReportsPage() {
             )
           },
           {
+            title: '执行器来源',
+            render: () => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{`在线执行器 ${onlineExecutors}`}</Typography.Text>
+                <Typography.Text type="secondary">{`自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+              </Space>
+            )
+          },
+          {
             title: '总量',
             render: (_, record) => record.runningCount + record.sucCount + record.failCount
           },

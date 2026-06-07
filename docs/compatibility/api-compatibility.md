@@ -30,7 +30,7 @@
 | 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | 清理日志 | POST | `/joblog/clearLog` | `jobGroup`, `jobId`, `type`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
-| 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计，概览页和报表页顶部摘要都会同时展示在线执行器总数及自动注册/手动回退来源摘要；报表页与概览中的日志列表会直接展示调度备注 / 执行备注摘要，Rolling Log 详情也会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID | In Progress |
+| 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计，概览页和报表页顶部摘要及日报明细都会同时展示在线执行器总数及自动注册/手动回退来源摘要；报表页与概览中的日志列表会直接展示调度备注 / 执行备注摘要，Rolling Log 详情也会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
 
 ## 上游旧路径别名
