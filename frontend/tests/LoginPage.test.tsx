@@ -1626,6 +1626,7 @@ describe('JobsPage', () => {
   });
 
   it('shows success message after starting a stopped job', async () => {
+    let jobStatus = 0;
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
         return {
@@ -1639,14 +1640,17 @@ describe('JobsPage', () => {
               scheduleConf: '0 0 1 * * ?',
               executorRouteStrategy: 'FIRST',
               executorHandler: 'startSuccessHandler',
-              triggerStatus: 0
+              triggerStatus: jobStatus
             }]
           }
         };
       }
       throw new Error(`unexpected GET ${url}`);
     });
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const postSpy = vi.spyOn(api, 'post').mockImplementation(async () => {
+      jobStatus = 1;
+      return { data: { data: true } };
+    });
     const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -1663,6 +1667,9 @@ describe('JobsPage', () => {
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已启动'));
     expect(postSpy).toHaveBeenCalledWith('/api/jobs/28/start');
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
+    const refreshedRow = await screen.findByRole('row', { name: /start success job ops CRON 0 0 1 \* \* \? FIRST \/ SERIAL_EXECUTION DO_NOTHING \/ 重试 0 startSuccessHandler 运行中/ });
+    expect(within(refreshedRow).queryByRole('button', { name: '启动' })).not.toBeInTheDocument();
+    expect(within(refreshedRow).getByRole('button', { name: '停止' })).toBeInTheDocument();
   }, 10000);
 
   it('shows backend validation message when starting a job fails', async () => {
