@@ -6,6 +6,7 @@ interface AuthState {
   user?: {
     username: string;
     role: number;
+    permission: string;
   };
   setSession: (token: string, csrfToken: string) => void;
   setUser: (user: AuthState['user']) => void;
