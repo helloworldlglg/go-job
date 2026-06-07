@@ -270,6 +270,7 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	if rollingBody.Code != 200 || rollingBody.Content != "legacy remote log" || rollingBody.FromLineNum != 1 || rollingBody.ToLineNum != 1 || !rollingBody.End {
 		t.Fatalf("unexpected legacy rolling log response: %+v", rollingBody)
 	}
+	assertLegacyError(t, app, token, http.MethodPost, "/joblog/logKill", "", http.StatusBadRequest, 400, "logId 必填")
 	req, _ = http.NewRequest(http.MethodPost, "/joblog/logKill", strings.NewReader(fmt.Sprintf("id=%d", logID)))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -1428,6 +1429,7 @@ func TestNormalUserPermissions(t *testing.T) {
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/trigger", "id=2", http.StatusForbidden, 403, "无任务权限")
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/start", "id=2", http.StatusForbidden, 403, "无任务权限")
 	assertLegacyError(t, app, userToken, http.MethodPost, "/jobinfo/stop", "id=2", http.StatusForbidden, 403, "无任务权限")
+	assertLegacyError(t, app, userToken, http.MethodPost, "/jobcode/save", "id=2&glueType=GLUE_SHELL&glueSource=echo+blocked&glueRemark=blocked", http.StatusForbidden, 403, "无任务权限")
 	req, _ = http.NewRequest(http.MethodDelete, "/api/job-groups/1", nil)
 	setAuthHeaders(req, userToken)
 	resp, err = app.Test(req)
