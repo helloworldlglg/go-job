@@ -1,5 +1,5 @@
 import { BarChartOutlined, CalendarOutlined, ClusterOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Layout, Menu, Segmented, Space, Tag, Typography } from 'antd';
+import { Button, Layout, Menu, Segmented, Space, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { listGroups, logout } from '../api/admin';
@@ -28,6 +28,9 @@ export function AppLayout() {
   const permissionSummary = permissionIds.length === 0 ? t.allExecutors : t.scopedExecutors(permissionIds.length);
   const logoutMutation = useMutation({
     mutationFn: logout,
+    onSuccess: (result) => {
+      message.success(result.summary || t.logout);
+    },
     onSettled: () => {
       clearSession();
       queryClient.clear();

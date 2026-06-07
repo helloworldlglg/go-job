@@ -183,7 +183,8 @@ export async function login(username: string, password: string) {
 }
 
 export async function logout() {
-  await api.post('/api/auth/logout');
+  const { data } = await api.post('/api/auth/logout');
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function currentUser(): Promise<CurrentUser> {

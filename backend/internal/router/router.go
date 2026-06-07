@@ -146,7 +146,10 @@ func (h Handler) login(c *fiber.Ctx) error {
 
 func (h Handler) logout(c *fiber.Ctx) error {
 	c.Cookie(&fiber.Cookie{Name: "go_job_token", Value: "", MaxAge: -1, HTTPOnly: true, SameSite: "Lax"})
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{
+		"success": true,
+		"summary": "已退出登录",
+	}})
 }
 
 func (h Handler) me(c *fiber.Ctx) error {
