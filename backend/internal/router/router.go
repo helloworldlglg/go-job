@@ -146,10 +146,11 @@ func (h Handler) login(c *fiber.Ctx) error {
 
 func (h Handler) logout(c *fiber.Ctx) error {
 	c.Cookie(&fiber.Cookie{Name: "go_job_token", Value: "", MaxAge: -1, HTTPOnly: true, SameSite: "Lax"})
+	summary := "已退出登录"
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{
 		"success": true,
-		"summary": "已退出登录",
-	}})
+		"summary": summary,
+	}, "content": summary, "msg": summary})
 }
 
 func (h Handler) me(c *fiber.Ctx) error {
@@ -642,7 +643,7 @@ func (h Handler) saveGlueID(c *fiber.Ctx, id int64) error {
 		return err
 	}
 	summary := "GLUE 已保存"
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary, "title": glue.GlueType}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary, "title": glue.GlueType}, "content": summary, "msg": summary})
 }
 
 func (h Handler) startJob(c *fiber.Ctx) error {
@@ -667,7 +668,8 @@ func (h Handler) startJobID(c *fiber.Ctx, id int64) error {
 	if err := h.repo.SetJobTriggerStatus(id, 1); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "status": "started"}})
+	summary := "任务已启动"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "status": "started", "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) stopJob(c *fiber.Ctx) error {
@@ -692,7 +694,8 @@ func (h Handler) stopJobID(c *fiber.Ctx, id int64) error {
 	if err := h.repo.SetJobTriggerStatus(id, 0); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "status": "stopped"}})
+	summary := "任务已停止"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "status": "stopped", "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) triggerJob(c *fiber.Ctx) error {
@@ -730,7 +733,7 @@ func (h Handler) triggerJobID(c *fiber.Ctx, id int64) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status, "summary": result.Summary}})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"id": id, "logId": result.LogID, "logIds": result.LogIDs, "childLogIds": result.ChildLogIDs, "status": result.Status, "summary": result.Summary}, "content": result.Summary, "msg": result.Summary})
 }
 
 func (h Handler) nextTriggerTime(c *fiber.Ctx) error {
@@ -1102,10 +1105,10 @@ func (h Handler) killLogByRequestID(c *fiber.Ctx) error {
 		"code": 200,
 		"data": fiber.Map{
 			"success": true,
-			"summary": ret.Msg,
+			"summary": msg,
 		},
-		"content": ret.Msg,
-		"msg":     ret.Msg,
+		"content": msg,
+		"msg":     msg,
 	})
 }
 
@@ -1140,7 +1143,7 @@ func (h Handler) clearLog(c *fiber.Ctx) error {
 			"affected": affected,
 			"summary":  summary,
 		},
-		"content": affected,
+		"content": summary,
 		"msg":     summary,
 	})
 }

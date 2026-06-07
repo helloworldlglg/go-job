@@ -85,6 +85,6 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 
 ## 兼容性差异
 
-- Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览、`/jobgroup/loadById` 执行器读取和日志列表筛选、终止、清理旧路径；上游响应 envelope golden 和更多页面级旧流程对照仍待补。
+- Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览、`/jobgroup/loadById` 执行器读取和日志列表筛选、终止、清理旧路径；旧 Admin 写接口中的登出、GLUE 保存、启停任务、手动触发、日志终止/清理成功响应也开始统一回填 `msg` 与 `content` 摘要，便于旧页面脚本继续直接消费上游风格 envelope；上游响应 envelope golden 和更多页面级旧流程对照仍待补。
 - 错误消息优先中文，需继续与上游 i18n key 对照。
 - OpenAPI 现已覆盖现代 `/healthz`、`/readyz`、`/api/auth/*`、`/api/me`、`/api/users*`、`/api/profile/password`、`/api/job-groups*`、`/api/jobs*`、`/api/logs*`、`/api/reports`、`/api/executor/{registry,callback,beat}` 以及 sample executor `/idleBeat`、`/run`、`/kill`、`/log`；其中 `/api/reports` 已同步声明 `meta.summary / meta.range / meta.latest` 聚合字段，并由后端单测直接校验这些现代路由都存在于 `docs/api/openapi.yaml`。旧 Admin 兼容别名仍以本节“上游旧路径别名”为准。
