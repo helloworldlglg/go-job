@@ -81,6 +81,7 @@ export function JobGroupsPage() {
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       queryClient.invalidateQueries({ queryKey: ['job-groups', 'permission-options'] });
       message.success(result.summary || t.saveSuccess);
+      closeEditor();
     },
     onError: (error) => message.error(getErrorMessage(error, t.saveExecutorFailed))
   });
@@ -235,7 +236,7 @@ export function JobGroupsPage() {
         confirmLoading={mutation.isPending || loadGroupMutation.isPending}
         okButtonProps={{ 'data-testid': 'group-editor-submit' }}
       >
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: closeEditor })}>
+        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values))}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           {editingGroup?.id ? (
             <Form.Item label={t.currentNodeOverview}>

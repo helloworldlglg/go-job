@@ -73,6 +73,7 @@ export function UsersPage() {
     onSuccess: async (result, variables) => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       message.success(result.summary || t.saveSuccess);
+      closeEditor();
       if (variables.username === currentUsername) {
         const me = await currentUser();
         setSession(useAuthStore.getState().token, me.csrfToken || csrfToken);
@@ -239,7 +240,7 @@ export function UsersPage() {
         <Form
           form={form}
           layout="vertical"
-          onFinish={(values) => mutation.mutate(toUserPayload(values), { onSuccess: closeEditor })}
+          onFinish={(values) => mutation.mutate(toUserPayload(values))}
           initialValues={{ role: 0, permissionIds: [] }}
         >
           <Form.Item name="id" hidden><Input /></Form.Item>
