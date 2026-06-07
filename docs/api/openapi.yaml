@@ -732,7 +732,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AlertHistory"
+              $ref: "#/components/schemas/AlertMockRequest"
       responses:
         "200":
           description: Mock alert inserted
@@ -1677,6 +1677,33 @@ components:
         createdAt:
           type: string
           format: date-time
+    AlertMockRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+          description: Optional. Defaults to `mock` when omitted or blank.
+        target:
+          type: string
+        jobId:
+          type: integer
+          format: int64
+        jobDesc:
+          type: string
+        logId:
+          type: integer
+          format: int64
+        executorAddress:
+          type: string
+        handleCode:
+          type: integer
+        handleMsg:
+          type: string
+        status:
+          type: string
+          description: Optional. Defaults to `sent` when omitted or blank.
+        responseBody:
+          type: string
     EnvelopeAlertHistoryList:
       type: object
       required: [code, data]
