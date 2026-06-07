@@ -2,7 +2,7 @@ import { CodeOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, getLog, getRollingLog, listJobGlueHistory, listJobs, listLogs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, streamRollingLog, triggerJob, type JobLog, type RollingLog, type TriggerJobResult } from '../api/admin';
+import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, getLog, getRollingLog, listGroups, listJobGlueHistory, listJobs, listLogs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, streamRollingLog, triggerJob, type JobLog, type RollingLog, type TriggerJobResult } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 
@@ -170,6 +170,7 @@ export function JobsPage() {
   const eventSourceRef = useRef<EventSource>();
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['jobs', filters], queryFn: () => listJobs(filters) });
+  const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'job-options'], queryFn: () => listGroups() });
   const glueJobID = glueJob?.id ?? 0;
   const { data: glue } = useQuery({ queryKey: ['jobGlue', glueJobID], queryFn: () => getJobGlue(glueJobID), enabled: glueJobID > 0 });
   const { data: glueHistory = [] } = useQuery({ queryKey: ['jobGlueHistory', glueJobID], queryFn: () => listJobGlueHistory(glueJobID), enabled: glueJobID > 0 });
@@ -291,6 +292,10 @@ export function JobsPage() {
     .map((chunk) => chunk.content)
     .filter(Boolean)
     .join('\n');
+  const resolveGroupTitle = (jobGroup?: number) => {
+    const group = groups.find((item) => item.id === jobGroup);
+    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+  };
   const openLog = (id: number) => {
     eventSourceRef.current?.close();
     eventSourceRef.current = undefined;
@@ -393,7 +398,17 @@ export function JobsPage() {
           onFinish={(values) => setFilters(values)}
         >
           <Form.Item name="jobGroup" label="执行器">
-            <InputNumber min={1} placeholder="执行器 ID" />
+            <Select
+              allowClear
+              showSearch
+              placeholder="全部执行器"
+              style={{ width: 220 }}
+              optionFilterProp="label"
+              options={groups.map((group) => ({
+                value: group.id,
+                label: group.id ? `${group.title} (ID ${group.id})` : group.title
+              }))}
+            />
           </Form.Item>
           <Form.Item name="triggerStatus" label="筛选状态">
             <Select
@@ -436,7 +451,17 @@ export function JobsPage() {
             )
           },
           { title: '负责人', dataIndex: 'author' },
-          { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
+          {
+            title: '执行器',
+            dataIndex: 'jobGroup',
+            width: 180,
+            render: (value: number) => (
+              <Space direction="vertical" size={0}>
+                <Typography.Text>{resolveGroupTitle(value)}</Typography.Text>
+                <Typography.Text type="secondary">{`ID ${value}`}</Typography.Text>
+              </Space>
+            )
+          },
           {
             title: '调度配置',
             render: (_, record) => (
@@ -561,9 +586,10 @@ export function JobsPage() {
                 <Space wrap>
                   {renderJobStatus(editingJob.triggerStatus)}
                   <Tag>{editingJob.glueType ?? 'BEAN'}</Tag>
-                  <Tag>{`执行器 #${editingJob.jobGroup ?? '-'}`}</Tag>
+                  <Tag>{resolveGroupTitle(editingJob.jobGroup)}</Tag>
                 </Space>
                 <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">{`执行器: ${resolveGroupTitle(editingJob.jobGroup)}`}</Typography.Text>
                   <Typography.Text type="secondary">{`Handler: ${editingJob.executorHandler || '未配置'}`}</Typography.Text>
                   <Typography.Text type="secondary">{`负责人: ${editingJob.author || '未配置'}`}</Typography.Text>
                   <Typography.Text type="secondary">{`告警邮箱: ${editingJob.alarmEmail || '未配置'}`}</Typography.Text>
@@ -594,7 +620,16 @@ export function JobsPage() {
             </Form.Item>
           ) : null}
           <Form.Item name="jobDesc" label="任务描述" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="jobGroup" label="执行器 ID" rules={[{ required: true }]}><InputNumber min={1} /></Form.Item>
+          <Form.Item name="jobGroup" label="执行器" rules={[{ required: true }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={groups.map((group) => ({
+                value: group.id,
+                label: group.id ? `${group.title} (ID ${group.id})` : group.title
+              }))}
+            />
+          </Form.Item>
           <Form.Item name="author" label="负责人" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="scheduleType" label="调度类型"><Select options={[{ value: 'CRON' }, { value: 'FIX_RATE' }, { value: 'FIX_DELAY' }]} /></Form.Item>
           <Form.Item name="scheduleConf" label="Cron / 间隔配置" rules={[{ required: true }]}><Input /></Form.Item>
@@ -709,9 +744,10 @@ export function JobsPage() {
                 <Space wrap>
                   {renderJobStatus(triggerJobRecord.triggerStatus)}
                   <Tag>{`任务 #${triggerJobRecord.id}`}</Tag>
-                  <Tag>{`执行器 #${triggerJobRecord.jobGroup}`}</Tag>
+                  <Tag>{resolveGroupTitle(triggerJobRecord.jobGroup)}</Tag>
                   <Tag>{triggerJobRecord.glueType ?? 'BEAN'}</Tag>
                 </Space>
+                <Typography.Text>{`执行器: ${resolveGroupTitle(triggerJobRecord.jobGroup)}`}</Typography.Text>
                 <Typography.Text>{`Handler: ${triggerJobRecord.executorHandler || '未配置'}`}</Typography.Text>
                 <Typography.Text type="secondary">
                   {`默认任务参数: ${triggerJobRecord.executorParam || '无任务参数'}`}
@@ -785,11 +821,12 @@ export function JobsPage() {
                 <Space wrap>
                   {renderJobStatus(glueJob.triggerStatus)}
                   <Tag>{`任务 #${glueJob.id}`}</Tag>
-                  <Tag>{`执行器 #${glueJob.jobGroup}`}</Tag>
+                  <Tag>{resolveGroupTitle(glueJob.jobGroup)}</Tag>
                   <Tag>{glueJob.glueType ?? 'BEAN'}</Tag>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text>{`任务描述: ${glueJob.jobDesc || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`执行器: ${resolveGroupTitle(glueJob.jobGroup)}`}</Typography.Text>
                   <Typography.Text type="secondary">{`Handler: ${glueJob.executorHandler || '未配置'}`}</Typography.Text>
                   <Typography.Text type="secondary">{`负责人: ${glueJob.author || '未配置'}`}</Typography.Text>
                 </Space>
