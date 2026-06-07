@@ -915,13 +915,17 @@ components:
           description: 面向前端提示的简短成功摘要。
     EnvelopeEntityMutation:
       type: object
-      required: [code, data]
+      required: [code, data, content, msg]
       properties:
         code:
           type: integer
           example: 200
         data:
           $ref: "#/components/schemas/EntityMutationResult"
+        content:
+          type: string
+        msg:
+          type: string
     EnvelopeMessage:
       type: object
       required: [code, msg]
@@ -1041,11 +1045,13 @@ components:
             type: string
     EnvelopeUser:
       type: object
-      required: [code, data]
+      required: [code, data, content]
       properties:
         code:
           type: integer
         data:
+          $ref: "#/components/schemas/User"
+        content:
           $ref: "#/components/schemas/User"
     ChangePasswordRequest:
       type: object
@@ -1089,11 +1095,13 @@ components:
             $ref: "#/components/schemas/JobGroup"
     EnvelopeJobGroup:
       type: object
-      required: [code, data]
+      required: [code, data, content]
       properties:
         code:
           type: integer
         data:
+          $ref: "#/components/schemas/JobGroup"
+        content:
           $ref: "#/components/schemas/JobGroup"
     JobInfo:
       type: object
@@ -1160,11 +1168,13 @@ components:
             $ref: "#/components/schemas/JobInfo"
     EnvelopeJob:
       type: object
-      required: [code, data]
+      required: [code, data, content]
       properties:
         code:
           type: integer
         data:
+          $ref: "#/components/schemas/JobInfo"
+        content:
           $ref: "#/components/schemas/JobInfo"
     JobGlue:
       type: object
@@ -1199,19 +1209,25 @@ components:
           type: string
     EnvelopeJobGlue:
       type: object
-      required: [code, data]
+      required: [code, data, content]
       properties:
         code:
           type: integer
         data:
           $ref: "#/components/schemas/JobGlue"
+        content:
+          $ref: "#/components/schemas/JobGlue"
     EnvelopeJobGlueList:
       type: object
-      required: [code, data]
+      required: [code, data, content]
       properties:
         code:
           type: integer
         data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobGlue"
+        content:
           type: array
           items:
             $ref: "#/components/schemas/JobGlue"
@@ -1227,12 +1243,16 @@ components:
           enum: [started, stopped]
     EnvelopeJobStatus:
       type: object
-      required: [code, data]
+      required: [code, data, content, msg]
       properties:
         code:
           type: integer
         data:
           $ref: "#/components/schemas/JobStatus"
+        content:
+          type: string
+        msg:
+          type: string
     JobTriggerResult:
       type: object
       required: [id, logId, logIds, childLogIds, status]
@@ -1273,12 +1293,16 @@ components:
             - 没有可用执行器地址时返回缺失地址说明
     EnvelopeJobTrigger:
       type: object
-      required: [code, data]
+      required: [code, data, content, msg]
       properties:
         code:
           type: integer
         data:
           $ref: "#/components/schemas/JobTriggerResult"
+        content:
+          type: string
+        msg:
+          type: string
     JobLog:
       type: object
       required: [id, jobGroup, jobId, executorAddress, executorHandler, executorParam, triggerCode, triggerMsg, handleCode, handleMsg]
@@ -1328,11 +1352,13 @@ components:
             $ref: "#/components/schemas/JobLog"
     EnvelopeJobLog:
       type: object
-      required: [code, data]
+      required: [code, data, content]
       properties:
         code:
           type: integer
         data:
+          $ref: "#/components/schemas/JobLog"
+        content:
           $ref: "#/components/schemas/JobLog"
     RollingLogChunk:
       type: object
@@ -1365,12 +1391,16 @@ components:
           description: 终止执行器返回的人类可读摘要，通常来自执行器 kill 响应消息。
     EnvelopeKillLog:
       type: object
-      required: [code, data]
+      required: [code, data, content, msg]
       properties:
         code:
           type: integer
         data:
           $ref: "#/components/schemas/KillLogResult"
+        content:
+          type: string
+        msg:
+          type: string
     ClearLogsResult:
       type: object
       required: [success]
