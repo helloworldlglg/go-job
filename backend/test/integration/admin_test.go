@@ -81,6 +81,47 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 	}
 }
 
+func TestLegacyLogoutAliasClearsCookie(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
+
+	req, _ := http.NewRequest(http.MethodPost, "/auth/logout", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("legacy logout: want 200 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Code int  `json:"code"`
+		Data bool `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 200 || !body.Data {
+		t.Fatalf("unexpected legacy logout response: %+v", body)
+	}
+	foundCookie := false
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "go_job_token" {
+			foundCookie = true
+			if cookie.Value != "" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+				t.Fatalf("legacy logout cookie not cleared: %+v", cookie)
+			}
+		}
+	}
+	if !foundCookie {
+		t.Fatal("legacy logout missing go_job_token clearing cookie")
+	}
+}
+
 func TestJobLifecycleActions(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
