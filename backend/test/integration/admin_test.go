@@ -1783,6 +1783,68 @@ func TestAdminJobWriteValidation(t *testing.T) {
 	}
 }
 
+func TestAdminGroupWriteValidation(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/api/auth/login")
+	postJSON(t, app, token, "/api/users", `{"username":"group-operator","password":"operator123","role":0,"permission":"1"}`)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/job-groups", strings.NewReader(`{`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("create group invalid json: want 400 got %d", resp.StatusCode)
+	}
+	var invalidJSONBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidJSONBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidJSONBody.Code != 400 || invalidJSONBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected create group invalid json response: %+v", invalidJSONBody)
+	}
+
+	userToken := loginTokenWith(t, app, "group-operator", "operator123")
+	userCSRFValue, ok := csrfByToken.Load(userToken)
+	if !ok {
+		t.Fatal("missing csrf token for group operator")
+	}
+	userCSRF, _ := userCSRFValue.(string)
+	if userCSRF == "" {
+		t.Fatal("empty csrf token for group operator")
+	}
+	req, _ = http.NewRequest(http.MethodPost, "/api/job-groups", strings.NewReader(`{"appName":"blocked-group","title":"Blocked Group","addressType":0}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+userToken)
+	req.Header.Set("X-CSRF-Token", userCSRF)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("normal user create group: want 403 got %d", resp.StatusCode)
+	}
+	var forbiddenBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&forbiddenBody); err != nil {
+		t.Fatal(err)
+	}
+	if forbiddenBody.Code != 403 || forbiddenBody.Msg != "需要管理员权限" {
+		t.Fatalf("unexpected normal user create group response: %+v", forbiddenBody)
+	}
+}
+
 func TestLegacyPasswordChangeValidation(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
