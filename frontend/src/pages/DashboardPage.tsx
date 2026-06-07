@@ -103,6 +103,7 @@ export function DashboardPage() {
   const logs = logsData ?? [];
   const today = formatLocalDay(new Date());
   const todayReport = reports.find((item) => String(item.triggerDay).slice(0, 10) === today) ?? reports[0];
+  const recentLogDate = logs[0]?.triggerTime ? formatLocalDay(new Date(logs[0].triggerTime)) : '-';
   const latestReportDay = reports[0]?.triggerDay ? String(reports[0].triggerDay).slice(0, 10) : '-';
   const earliestReportDay = reports.length > 0 ? String(reports.at(-1)?.triggerDay ?? '').slice(0, 10) || '-' : '-';
   const runningJobs = jobs.filter((job) => job.triggerStatus === 1).length;
@@ -279,6 +280,9 @@ export function DashboardPage() {
               {t.runningSuccessFailSummary(recentLogSummary.running, recentLogSummary.success, recentLogSummary.fail)}
             </Typography.Text>
           ) : null}
+          <Typography.Text type="secondary">
+            {t.recentLogsDateSummary(recentLogDate)}
+          </Typography.Text>
           <Typography.Text type="secondary">
             {t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}
           </Typography.Text>

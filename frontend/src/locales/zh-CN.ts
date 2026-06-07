@@ -255,6 +255,7 @@ export const zhCN = {
   noHistoryReport: '暂无历史报表',
   todayReportSummary: '今日报表摘要',
   recentScheduleLogs: '最近调度日志',
+  recentLogsDateSummary: (date: string) => `最近日志统计日期 ${date}`,
   taskExecutor: '任务 / 执行器',
   unassignedAddress: '未分配地址',
   totalJobs: (count: number) => `任务总数 ${count}`,

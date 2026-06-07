@@ -255,6 +255,7 @@ export const enUS = {
   noHistoryReport: 'No historical reports',
   todayReportSummary: 'Today Summary',
   recentScheduleLogs: 'Recent Schedule Logs',
+  recentLogsDateSummary: (date: string) => `Recent log stats date ${date}`,
   taskExecutor: 'Task / Executor',
   unassignedAddress: 'Unassigned address',
   totalJobs: (count: number) => `${count} total jobs`,
