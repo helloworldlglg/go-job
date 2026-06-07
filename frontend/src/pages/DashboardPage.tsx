@@ -2,6 +2,7 @@ import { Button, Card, Col, Drawer, Row, Space, Statistic, Switch, Table, Tag, T
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { getLog, getRollingLog, listGroups, listJobs, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
+import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 
 function formatLocalDay(value: Date) {
@@ -207,17 +208,7 @@ export function DashboardPage() {
           },
           {
             title: '触发消息 / 执行消息',
-            render: (_, record) => (
-              <>
-                <Typography.Text ellipsis={{ tooltip: record.triggerMsg || '无触发消息' }}>
-                  {record.triggerMsg || '无触发消息'}
-                </Typography.Text>
-                <br />
-                <Typography.Text type="secondary" ellipsis={{ tooltip: record.handleMsg || '无执行消息' }}>
-                  {record.handleMsg || '无执行消息'}
-                </Typography.Text>
-              </>
-            )
+            render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
           },
           { title: '触发时间', dataIndex: 'triggerTime' },
           { title: '完成时间', dataIndex: 'handleTime' },
@@ -256,8 +247,7 @@ export function DashboardPage() {
             <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
-            <Typography.Text>{`触发消息: ${selectedLog.triggerMsg || '无触发消息'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`执行消息: ${selectedLog.handleMsg || '无执行消息'}`}</Typography.Text>
+            <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
           </Space>
         ) : null}
         <pre className="log-viewer">
