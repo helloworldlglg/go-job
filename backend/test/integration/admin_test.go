@@ -114,9 +114,28 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req, _ := http.NewRequest(http.MethodGet, "/api/me", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("/api/me without auth: want 401 got %d", resp.StatusCode)
+	}
+	var unauthorizedMeBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&unauthorizedMeBody); err != nil {
+		t.Fatal(err)
+	}
+	if unauthorizedMeBody.Code != 401 || unauthorizedMeBody.Msg != "未登录或会话已过期" {
+		t.Fatalf("unexpected /api/me unauthorized response: %+v", unauthorizedMeBody)
+	}
+
 	for _, path := range []string{"/api/logs", "/api/reports"} {
-		req, _ := http.NewRequest(http.MethodGet, path, nil)
-		resp, err := app.Test(req)
+		req, _ = http.NewRequest(http.MethodGet, path, nil)
+		resp, err = app.Test(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,8 +155,33 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 	}
 
 	token := loginToken(t, app)
+	req, _ = http.NewRequest(http.MethodGet, "/api/me", nil)
+	setAuthHeaders(req, token)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("/api/me: want 200 got %d", resp.StatusCode)
+	}
+	var meBody struct {
+		Code int `json:"code"`
+		Data struct {
+			Username   string `json:"username"`
+			Role       int    `json:"role"`
+			Permission string `json:"permission"`
+			CSRFToken  string `json:"csrfToken"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&meBody); err != nil {
+		t.Fatal(err)
+	}
+	if meBody.Code != 200 || meBody.Data.Username != "admin" || meBody.Data.Role != 1 || meBody.Data.CSRFToken == "" {
+		t.Fatalf("unexpected /api/me response: %+v", meBody)
+	}
+
 	for _, path := range []string{"/api/users", "/api/logs", "/api/reports"} {
-		req, _ := http.NewRequest(http.MethodGet, path, nil)
+		req, _ = http.NewRequest(http.MethodGet, path, nil)
 		setAuthHeaders(req, token)
 		resp, err := app.Test(req)
 		if err != nil {
@@ -147,10 +191,10 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 			t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
 		}
 	}
-	req, _ := http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{"password":"new-password"}`))
+	req, _ = http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{"password":"new-password"}`))
 	req.Header.Set("Content-Type", "application/json")
 	setAuthHeaders(req, token)
-	resp, err := app.Test(req)
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
