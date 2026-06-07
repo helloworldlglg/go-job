@@ -174,6 +174,16 @@ export function UsersPage() {
             )
           },
           {
+            title: '角色 / 时间',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.role === 1 ? '管理员账号' : '普通账号'}</Typography.Text>
+                <Typography.Text type="secondary">{`创建：${record.createdAt || '-'}`}</Typography.Text>
+                <Typography.Text type="secondary">{`更新：${record.updatedAt || '-'}`}</Typography.Text>
+              </Space>
+            )
+          },
+          {
             title: '执行器权限',
             dataIndex: 'permission',
             render: (permission: string) => {
@@ -194,15 +204,6 @@ export function UsersPage() {
                 </Space>
               );
             }
-          },
-          {
-            title: '创建 / 更新',
-            render: (_, record) => (
-              <Space direction="vertical" size={4}>
-                <Typography.Text type="secondary">{record.createdAt || '-'}</Typography.Text>
-                <Typography.Text type="secondary">{record.updatedAt || '-'}</Typography.Text>
-              </Space>
-            )
           },
           {
             title: '操作',

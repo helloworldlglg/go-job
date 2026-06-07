@@ -61,6 +61,16 @@ export function ProfilePage() {
             刷新资料
           </Button>
         </Space>
+        <Space direction="vertical" size={8} style={{ marginBottom: 16, width: '100%' }}>
+          <Space wrap>
+            <Tag color={user?.role === 1 ? 'blue' : 'default'}>{user?.role === 1 ? '管理员账号' : '普通账号'}</Tag>
+            <Tag color={permissionIds.length === 0 ? 'green' : 'blue'}>{permissionSummary}</Tag>
+            <Tag color={user?.csrfToken ? 'processing' : 'default'}>{user?.csrfToken ? 'CSRF 已就绪' : 'CSRF 缺失'}</Tag>
+          </Space>
+          <Typography.Text type="secondary">
+            {permissionIds.length === 0 ? '当前账号可访问全部执行器。' : `当前账号可访问 ${permissionIds.length} 个指定执行器。`}
+          </Typography.Text>
+        </Space>
         <Descriptions column={1} size="small">
           <Descriptions.Item label="用户名">{user?.username || '-'}</Descriptions.Item>
           <Descriptions.Item label="角色">
