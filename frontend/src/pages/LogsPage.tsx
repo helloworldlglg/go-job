@@ -84,6 +84,8 @@ export function LogsPage() {
     }
     return acc;
   }, { running: 0, success: 0, fail: 0 });
+  const matchedJobCount = new Set(data.map((item) => item.jobId).filter((value): value is number => typeof value === 'number')).size;
+  const matchedGroupCount = new Set(data.map((item) => item.jobGroup).filter((value): value is number => typeof value === 'number')).size;
   const onlineExecutors = groups.filter((group) => {
     const registryAddresses = (group.registryList ?? '')
       .split(',')
@@ -365,7 +367,7 @@ export function LogsPage() {
             {t.currentFilterSummary(filters.jobGroup ? `${resolveGroupTitle(filters.jobGroup)} (ID ${filters.jobGroup})` : t.allOption, filters.jobId ? String(filters.jobId) : t.allOption, filters.executorHandler || t.allOption)}
           </Typography.Text>
           <Typography.Text>
-            {data.length > 0 ? t.matchedLogs(data.length) : t.noLogData}
+            {data.length > 0 ? t.matchedLogsCoverage(data.length, matchedJobCount, matchedGroupCount) : t.noLogData}
           </Typography.Text>
           {data.length > 0 ? (
             <Typography.Text type="secondary">
