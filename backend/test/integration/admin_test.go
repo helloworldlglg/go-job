@@ -1454,8 +1454,30 @@ func TestAdminCanDeleteUsers(t *testing.T) {
 	}
 	assertListCount(t, app, token, "/api/users", 2)
 
-	postForm(t, app, token, csrfToken, "/user/remove", "id=3")
+	assertLegacyWriteOK(t, app, token, csrfToken, "/user/remove", "id=3")
 	assertListCount(t, app, token, "/api/users", 1)
+
+	req, _ = http.NewRequest(http.MethodPost, "/user/remove", strings.NewReader("id=1"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("legacy delete current user: want 400 got %d", resp.StatusCode)
+	}
+	var legacyDeleteCurrentUserBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&legacyDeleteCurrentUserBody); err != nil {
+		t.Fatal(err)
+	}
+	if legacyDeleteCurrentUserBody.Code != 400 || legacyDeleteCurrentUserBody.Msg != "不能删除当前登录用户" {
+		t.Fatalf("unexpected legacy delete current user response: %+v", legacyDeleteCurrentUserBody)
+	}
 
 	req, _ = http.NewRequest(http.MethodDelete, "/api/users/1", nil)
 	setAuthHeaders(req, token)
