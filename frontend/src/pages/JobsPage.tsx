@@ -72,7 +72,10 @@ export function JobsPage() {
   });
   const triggerMutation = useMutation({
     mutationFn: triggerJob,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['logs'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+    },
     onError: (error) => message.error(getErrorMessage(error, '触发任务失败'))
   });
   const previewMutation = useMutation({
