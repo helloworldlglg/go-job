@@ -25,7 +25,7 @@
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
 | 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 可选 `executorParam`、`addressList` 覆盖本次手动触发参数和执行器地址；响应 `logId`, `logIds`, `childLogIds`, `status`, `summary`，其中 `status` 可能为 `triggered`、`handled`、`failed`、`no_executor`、`broadcast_handled`；广播场景会把各分片地址的处理结果摘要回写到相关日志 `handleMsg`，并通过 `summary` 返回给前端；成功后前端会联动刷新日志与运行报表查询，并在单主日志场景直接打开对应 Rolling Log，触发弹窗会展示执行器名称 + ID、路由/阻塞/失败策略、默认参数及当前可用地址来源摘要 | In Progress |
-| 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `executorHandler`, `filterTime` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中`；日志页筛选器使用单个调度时间区间控件组装 `filterTime`，表格会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID，并把触发/执行状态与触发/完成时间合并为扫描友好的摘要列 | In Progress |
+| 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `triggerCode`, `handleCode`, `executorHandler`, `filterTime` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中`，`triggerCode` / `handleCode` 允许前端进一步按触发结果和执行结果精确筛选；日志页筛选器使用单个调度时间区间控件组装 `filterTime`，表格会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID，并把触发/执行状态与触发/完成时间合并为扫描友好的摘要列 | In Progress |
 | 日志详情 | GET | `/api/logs/{id}` | `id`, `jobGroup`, `jobId`, `executorAddress`, `executorHandler`, `triggerCode`, `handleCode`, `triggerMsg`, `handleMsg`；日志抽屉打开前会按 id 拉取最新详情，并在日志页、概览页、报表页展示执行器名称 + ID，上游调度备注 / 执行备注摘要在概览与报表列表中可直接查看 | In Progress |
 | 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | 清理日志 | POST | `/joblog/clearLog` | `jobGroup`, `jobId`, `type`；成功后前端会联动刷新日志与运行报表查询，日志页会显式提示清理表单对当前执行器/任务筛选范围的继承语义 | In Progress |
@@ -48,7 +48,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 | `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除 |
 | `POST /jobinfo/start`、`POST /jobinfo/stop`、`POST /jobinfo/trigger` | 任务启停和手动触发；`id` 可来自 JSON、form 或 query |
 | `GET/POST /jobinfo/nextTriggerTime` | 按 `scheduleType` / `scheduleConf` 返回后续 5 个调度时间；响应同时包含 `data` 和上游风格 `content` |
-| `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`pageList` 支持 `start`, `length`, `jobGroup`, `jobId`, `logStatus`, `executorHandler`, `filterTime`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data`；`logId` 可来自 JSON、form 或 query |
+| `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`pageList` 支持 `start`, `length`, `jobGroup`, `jobId`, `logStatus`, `triggerCode`, `handleCode`, `executorHandler`, `filterTime`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data`；`logId` 可来自 JSON、form 或 query |
 | `POST /joblog/logKill`、`POST /joblog/clearLog` | 终止执行器任务并清理日志；`clearLog` 支持上游 `type=1..9` 清理类型，无效类型和按任务清理边界已集成测试 |
 | `GET/POST /chartInfo` | 运行报表 |
 | `GET/POST /user/pageList`、`POST /user/add`、`POST /user/update`、`POST /user/remove` | 用户列表、新增、更新、删除；`pageList` 支持 `start`, `length`, `username`, `role`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data` |
