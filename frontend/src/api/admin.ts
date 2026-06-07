@@ -211,8 +211,17 @@ export interface TriggerJobPayload {
   addressList?: string;
 }
 
-export async function triggerJob(id: number, payload?: TriggerJobPayload) {
-  await api.post(`/api/jobs/${id}/trigger`, payload ?? {});
+export interface TriggerJobResult {
+  id: number;
+  logId: number;
+  logIds: number[];
+  childLogIds: number[];
+  status: string;
+}
+
+export async function triggerJob(id: number, payload?: TriggerJobPayload): Promise<TriggerJobResult> {
+  const { data } = await api.post(`/api/jobs/${id}/trigger`, payload ?? {});
+  return unwrapItemData<TriggerJobResult>(data);
 }
 
 export async function getJobGlue(id: number): Promise<JobGlue> {

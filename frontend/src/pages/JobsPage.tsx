@@ -2,7 +2,7 @@ import { CodeOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, getLog, getRollingLog, listJobGlueHistory, listJobs, listLogs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, streamRollingLog, triggerJob, type JobLog, type RollingLog } from '../api/admin';
+import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, getLog, getRollingLog, listJobGlueHistory, listJobs, listLogs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, streamRollingLog, triggerJob, type JobLog, type RollingLog, type TriggerJobResult } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 
 const jobDefaults: Partial<JobInfo> = {
@@ -125,6 +125,23 @@ function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
     return false;
   }
   return log.triggerCode !== 200 || log.handleCode !== 0;
+}
+
+function renderTriggerStatus(status?: string) {
+  switch (status) {
+    case 'handled':
+      return '触发完成';
+    case 'broadcast_handled':
+      return '广播触发完成';
+    case 'failed':
+      return '触发失败';
+    case 'no_executor':
+      return '未找到可用执行器';
+    case 'triggered':
+      return '已创建触发';
+    default:
+      return status || '未知状态';
+  }
 }
 
 export function JobsPage() {
@@ -286,6 +303,21 @@ export function JobsPage() {
       return;
     }
     openLog(latestLog.id);
+  };
+  const handleTriggerSuccess = (result: TriggerJobResult) => {
+    const logCount = result.logIds.length;
+    const childCount = result.childLogIds.length;
+    const parts = [renderTriggerStatus(result.status)];
+    if (logCount > 0) {
+      parts.push(`主日志 ${logCount} 条`);
+    }
+    if (childCount > 0) {
+      parts.push(`子任务日志 ${childCount} 条`);
+    }
+    message.success(parts.join('，'));
+    if (logCount === 1 && result.logId > 0) {
+      openLog(result.logId);
+    }
   };
   const loadNextChunk = () => {
     if (selectedLogId === undefined || rollingLog.isPending || openLogMutation.isPending || latestChunk?.end) {
@@ -631,8 +663,8 @@ export function JobsPage() {
                 addressList: values.addressList?.trim() || undefined
               }
             }, {
-              onSuccess: () => {
-                message.success('已触发');
+              onSuccess: (result) => {
+                handleTriggerSuccess(result);
                 setTriggerJobRecord(null);
                 triggerForm.resetFields();
               }
@@ -651,6 +683,9 @@ export function JobsPage() {
                 <Typography.Text>{`Handler: ${triggerJobRecord.executorHandler || '未配置'}`}</Typography.Text>
                 <Typography.Text type="secondary">
                   {`默认任务参数: ${triggerJobRecord.executorParam || '无任务参数'}`}
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  {triggerJobRecord.childJobId ? `成功后会继续触发子任务: ${triggerJobRecord.childJobId}` : '当前未配置子任务'}
                 </Typography.Text>
               </Space>
             </Form.Item>
