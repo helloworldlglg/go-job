@@ -274,7 +274,7 @@ func (h Handler) deleteUserID(c *fiber.Ctx, id int64) error {
 		return err
 	}
 	summary := "用户已删除"
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) changePassword(c *fiber.Ctx) error {
@@ -378,7 +378,7 @@ func (h Handler) deleteGroupID(c *fiber.Ctx, id int64) error {
 		return err
 	}
 	summary := "执行器已删除"
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) groupByID(c *fiber.Ctx) error {
@@ -549,7 +549,7 @@ func (h Handler) deleteJobID(c *fiber.Ctx, id int64) error {
 		return err
 	}
 	summary := "任务已删除"
-	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "msg": summary})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func (h Handler) jobByID(c *fiber.Ctx) error {
