@@ -26,6 +26,10 @@ func (c ExecutorClient) Registry(param protocol.RegistryParam) (*protocol.Return
 	return c.post("/api/executor/registry", param)
 }
 
+func (c ExecutorClient) Callback(params []protocol.HandleCallbackParam) (*protocol.ReturnT, error) {
+	return c.post("/api/executor/callback", params)
+}
+
 func (c ExecutorClient) IdleBeat(param protocol.IdleBeatParam) (*protocol.ReturnT, error) {
 	return c.post("/idleBeat", param)
 }
