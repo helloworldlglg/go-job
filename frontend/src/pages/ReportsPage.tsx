@@ -31,6 +31,33 @@ function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
   return log.triggerCode !== 200 || log.handleCode !== 0;
 }
 
+function resolveLogStatusText(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
+  if (triggerCode !== 200) {
+    return t.pending;
+  }
+  if (handleCode === 200) {
+    return t.success;
+  }
+  if (handleCode > 0) {
+    return t.fail;
+  }
+  return t.running;
+}
+
+function renderLogStatus(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
+  const status = resolveLogStatusText(t, triggerCode, handleCode);
+  if (status === t.success) {
+    return <Tag color="green">{status}</Tag>;
+  }
+  if (status === t.fail) {
+    return <Tag color="red">{status}</Tag>;
+  }
+  if (status === t.running) {
+    return <Tag color="processing">{status}</Tag>;
+  }
+  return <Tag>{status}</Tag>;
+}
+
 export function ReportsPage() {
   const t = useLocaleText();
   const [selectedDay, setSelectedDay] = useState<string>();
@@ -58,13 +85,13 @@ export function ReportsPage() {
       setSelectedLogId(undefined);
       setSelectedLog(undefined);
       setLogChunks([]);
-      message.error(getErrorMessage(error, '加载日志详情失败'));
+      message.error(getErrorMessage(error, t.loadLogDetailFailed));
     }
   });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
     onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
-    onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.loadLogFailed))
   });
   const data = reportsData ?? [];
   const groups = groupsData ?? [];
@@ -158,7 +185,7 @@ export function ReportsPage() {
         eventSourceRef.current = undefined;
       }
       setFollowLive(false);
-      message.error('实时日志流已中断');
+      message.error(t.runtimeInterrupted);
     });
     return () => {
       source.close();
@@ -175,7 +202,7 @@ export function ReportsPage() {
           <Card>
             <Statistic title={t.running} value={totals.running} />
             <Typography.Text type="secondary">
-              {totalDispatches > 0 ? `占总量 ${Math.round((totals.running / totalDispatches) * 100)}%` : t.noDispatchTotal}
+              {totalDispatches > 0 ? t.totalSharePercent(Math.round((totals.running / totalDispatches) * 100)) : t.noDispatchTotal}
             </Typography.Text>
           </Card>
         </Col>
@@ -183,7 +210,7 @@ export function ReportsPage() {
           <Card>
             <Statistic title={t.success} value={totals.success} />
             <Typography.Text type="secondary">
-              {totalDispatches > 0 ? `占总量 ${Math.round((totals.success / totalDispatches) * 100)}%` : t.noDispatchTotal}
+              {totalDispatches > 0 ? t.totalSharePercent(Math.round((totals.success / totalDispatches) * 100)) : t.noDispatchTotal}
             </Typography.Text>
           </Card>
         </Col>
@@ -191,14 +218,14 @@ export function ReportsPage() {
           <Card>
             <Statistic title={t.fail} value={totals.fail} />
             <Typography.Text type="secondary">
-              {totalDispatches > 0 ? `占总量 ${Math.round((totals.fail / totalDispatches) * 100)}%` : t.noDispatchTotal}
+              {totalDispatches > 0 ? t.totalSharePercent(Math.round((totals.fail / totalDispatches) * 100)) : t.noDispatchTotal}
             </Typography.Text>
           </Card>
         </Col>
         <Col span={6}>
           <Card>
             <Statistic title={t.totalDispatches} value={totalDispatches} />
-            <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+            <Typography.Text type="secondary">{t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}</Typography.Text>
           </Card>
         </Col>
       </Row>
@@ -208,7 +235,7 @@ export function ReportsPage() {
             <Statistic title={t.latestReportDate} value={latestDay} />
             <Typography.Text type="secondary">
               {latestReport
-                ? `运行中 ${latestReport.runningCount} / 成功 ${latestReport.sucCount} / 失败 ${latestReport.failCount}`
+                ? t.runningSuccessFailSummary(latestReport.runningCount, latestReport.sucCount, latestReport.failCount)
                 : t.noLatestReport}
             </Typography.Text>
           </Card>
@@ -230,10 +257,10 @@ export function ReportsPage() {
             <Space direction="vertical" size={4}>
               <Typography.Text>
                 {latestReport
-                  ? `日期 ${formatLocalDay(latestReport.triggerDay)}，运行中 ${latestReport.runningCount}，成功 ${latestReport.sucCount}，失败 ${latestReport.failCount}，总量 ${latestReport.runningCount + latestReport.sucCount + latestReport.failCount}`
+                  ? t.latestDailyReportSummary(formatLocalDay(latestReport.triggerDay), latestReport.runningCount, latestReport.sucCount, latestReport.failCount, latestReport.runningCount + latestReport.sucCount + latestReport.failCount)
                   : t.noReportData}
               </Typography.Text>
-              <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，其中自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+              <Typography.Text type="secondary">{t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}</Typography.Text>
             </Space>
           </Card>
         </Col>
@@ -260,7 +287,7 @@ export function ReportsPage() {
             title: t.dailyStats,
             render: (_, record) => (
               <>
-                <Typography.Text>{`运行中 ${record.runningCount} / 成功 ${record.sucCount} / 失败 ${record.failCount}`}</Typography.Text>
+                <Typography.Text>{t.runningSuccessFailSummary(record.runningCount, record.sucCount, record.failCount)}</Typography.Text>
               </>
             )
           },
@@ -268,8 +295,8 @@ export function ReportsPage() {
             title: t.executorSource,
             render: () => (
               <Space direction="vertical" size={4}>
-                <Typography.Text>{`在线执行器 ${onlineExecutors}`}</Typography.Text>
-                <Typography.Text type="secondary">{`自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+                <Typography.Text>{`${t.onlineExecutors} ${onlineExecutors}`}</Typography.Text>
+                <Typography.Text type="secondary">{t.autoManualSummary(registryOnlineExecutors, manualFallbackExecutors)}</Typography.Text>
               </Space>
             )
           },
@@ -280,7 +307,7 @@ export function ReportsPage() {
               return (
                 <Space direction="vertical" size={4}>
                   <Typography.Text>{total}</Typography.Text>
-                  <Typography.Text type="secondary">{`运行中 ${record.runningCount} / 成功 ${record.sucCount} / 失败 ${record.failCount}`}</Typography.Text>
+                  <Typography.Text type="secondary">{t.reportRunningSuccessFailTotal(record.runningCount, record.sucCount, record.failCount, total)}</Typography.Text>
                 </Space>
               );
             }
@@ -330,7 +357,7 @@ export function ReportsPage() {
                 render: (_, record) => (
                   <Space direction="vertical" size={4}>
                     <Typography.Text>{record.executorHandler}</Typography.Text>
-                    <Typography.Text type="secondary">{record.executorAddress || '未返回执行器地址'}</Typography.Text>
+                    <Typography.Text type="secondary">{record.executorAddress || t.unreturnedExecutorAddress}</Typography.Text>
                   </Space>
                 )
               },
@@ -343,18 +370,12 @@ export function ReportsPage() {
                 render: (_, record) => (
                   <Space direction="vertical" size={4}>
                     <Space wrap>
-                      <Typography.Text>{`触发码 ${record.triggerCode}`}</Typography.Text>
-                      {record.triggerCode !== 200 ? <Tag>待触发</Tag> : <Tag color="green">{t.triggered}</Tag>}
+                      <Typography.Text>{t.triggerCodeText(record.triggerCode)}</Typography.Text>
+                      {renderLogStatus(t, record.triggerCode, record.triggerCode === 200 ? 200 : 0)}
                     </Space>
                     <Space wrap>
-                      <Typography.Text type="secondary">{`执行码 ${record.handleCode}`}</Typography.Text>
-                      {record.triggerCode !== 200
-                        ? <Tag>待触发</Tag>
-                        : record.handleCode === 200
-                          ? <Tag color="green">成功</Tag>
-                          : record.handleCode > 0
-                            ? <Tag color="red">失败</Tag>
-                            : <Tag color="processing">运行中</Tag>}
+                      <Typography.Text type="secondary">{t.handleCodeText(record.handleCode)}</Typography.Text>
+                      {renderLogStatus(t, record.triggerCode, record.handleCode)}
                     </Space>
                   </Space>
                 )
@@ -363,8 +384,8 @@ export function ReportsPage() {
                 title: t.triggerHandleTime,
                 render: (_, record) => (
                   <Space direction="vertical" size={4}>
-                    <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
-                    <Typography.Text type="secondary">{`完成：${record.handleTime || '-'}`}</Typography.Text>
+                    <Typography.Text type="secondary">{t.triggerAtText(record.triggerTime)}</Typography.Text>
+                    <Typography.Text type="secondary">{t.finishAtText(record.handleTime)}</Typography.Text>
                   </Space>
                 )
               },
@@ -397,13 +418,13 @@ export function ReportsPage() {
             >
               {selectedLog ? (
                 <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
-                  <Typography.Text>{`执行器: ${resolveGroupTitle(selectedLog.jobGroup)}`}</Typography.Text>
-                  <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
-                  <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
+                  <Typography.Text>{t.executorNameText(resolveGroupTitle(selectedLog.jobGroup))}</Typography.Text>
+                  <Typography.Text>{t.handlerText(selectedLog.executorHandler)}</Typography.Text>
+                  <Typography.Text>{t.statusText(resolveLogStatusText(t, selectedLog.triggerCode, selectedLog.handleCode))}</Typography.Text>
+                  <Typography.Text type="secondary">{t.executorIdText(selectedLog.jobGroup)}</Typography.Text>
+                  <Typography.Text type="secondary">{t.triggerTimeText(selectedLog.triggerTime)}</Typography.Text>
+                  <Typography.Text type="secondary">{t.finishTimeText(selectedLog.handleTime)}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || t.unreturnedExecutorAddress}`}</Typography.Text>
                   <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
                 </Space>
               ) : null}

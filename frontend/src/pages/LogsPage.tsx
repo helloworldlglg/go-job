@@ -23,17 +23,31 @@ export function toLogListFilters(values: LogSearchForm): LogListFilters {
   return filters;
 }
 
-function renderLogStatus(triggerCode: number, handleCode: number) {
+function resolveLogStatusText(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
   if (triggerCode !== 200) {
-    return <Tag>待触发</Tag>;
+    return t.pending;
   }
   if (handleCode === 200) {
-    return <Tag color="green">成功</Tag>;
+    return t.success;
   }
   if (handleCode > 0) {
-    return <Tag color="red">失败</Tag>;
+    return t.fail;
   }
-  return <Tag color="processing">运行中</Tag>;
+  return t.running;
+}
+
+function renderLogStatus(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
+  const status = resolveLogStatusText(t, triggerCode, handleCode);
+  if (status === t.success) {
+    return <Tag color="green">{status}</Tag>;
+  }
+  if (status === t.fail) {
+    return <Tag color="red">{status}</Tag>;
+  }
+  if (status === t.running) {
+    return <Tag color="processing">{status}</Tag>;
+  }
+  return <Tag>{status}</Tag>;
 }
 
 function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
@@ -72,31 +86,31 @@ export function LogsPage() {
       setSelectedLogId(undefined);
       setSelectedLog(undefined);
       setLogChunks([]);
-      message.error(getErrorMessage(error, '加载日志详情失败'));
+      message.error(getErrorMessage(error, t.loadLogDetailFailed));
     }
   });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
     onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
-    onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.loadLogFailed))
   });
   const killMutation = useMutation({
     mutationFn: killLog,
     onSuccess: () => {
-      message.success('已终止');
+      message.success(t.terminated);
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
-    onError: (error) => message.error(getErrorMessage(error, '终止日志失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.terminateLogFailed))
   });
   const clearMutation = useMutation({
     mutationFn: clearLogs,
     onSuccess: () => {
-      message.success('已清理');
+      message.success(t.cleared);
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
-    onError: (error) => message.error(getErrorMessage(error, '清理日志失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.clearLogsFailed))
   });
   const latestChunk = logChunks.at(-1);
   const logContent = logChunks
@@ -158,7 +172,7 @@ export function LogsPage() {
         eventSourceRef.current = undefined;
       }
       setFollowLive(false);
-      message.error('实时日志流已中断');
+      message.error(t.runtimeInterrupted);
     });
     return () => {
       source.close();
@@ -210,9 +224,9 @@ export function LogsPage() {
               placeholder={t.allOption}
               style={{ width: 140 }}
               options={[
-                { value: 1, label: '成功' },
-                { value: 2, label: '失败' },
-                { value: 3, label: '运行中' }
+                { value: 1, label: t.logStatusSuccess },
+                { value: 2, label: t.logStatusFail },
+                { value: 3, label: t.logStatusRunning }
               ]}
             />
           </Form.Item>
@@ -284,15 +298,15 @@ export function LogsPage() {
             <Select
               style={{ width: 180 }}
               options={[
-                { value: 1, label: '一个月之前' },
-                { value: 2, label: '三个月之前' },
-                { value: 3, label: '六个月之前' },
-                { value: 4, label: '一年之前' },
-                { value: 5, label: '保留最近 1000 条' },
-                { value: 6, label: '保留最近 10000 条' },
-                { value: 7, label: '保留最近 30000 条' },
-                { value: 8, label: '保留最近 100000 条' },
-                { value: 9, label: '全部日志' }
+                { value: 1, label: t.oneMonthAgo },
+                { value: 2, label: t.threeMonthsAgo },
+                { value: 3, label: t.sixMonthsAgo },
+                { value: 4, label: t.oneYearAgo },
+                { value: 5, label: t.keepRecentLogs(1000) },
+                { value: 6, label: t.keepRecentLogs(10000) },
+                { value: 7, label: t.keepRecentLogs(30000) },
+                { value: 8, label: t.keepRecentLogs(100000) },
+                { value: 9, label: t.allLogs }
               ]}
             />
           </Form.Item>
@@ -304,10 +318,10 @@ export function LogsPage() {
         </Form>
         <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
           <Typography.Text type="secondary">
-            {`当前筛选继承：执行器 ${filters.jobGroup ? `${resolveGroupTitle(filters.jobGroup)} (ID ${filters.jobGroup})` : '全部'} / 任务 ${filters.jobId ?? '全部'} / Handler ${filters.executorHandler || '全部'}`}
+            {t.currentFilterSummary(filters.jobGroup ? `${resolveGroupTitle(filters.jobGroup)} (ID ${filters.jobGroup})` : t.allOption, filters.jobId ? String(filters.jobId) : t.allOption, filters.executorHandler || t.allOption)}
           </Typography.Text>
           <Typography.Text type="secondary">
-            {`清理表单留空时会沿用当前执行器和任务筛选范围，当前清理类型默认 ${clearForm.getFieldValue('type') ?? 9}。`}
+            {t.clearFormHint(clearForm.getFieldValue('type') ?? 9)}
           </Typography.Text>
         </Space>
         <Table rowKey="id" dataSource={data} columns={[
@@ -329,7 +343,7 @@ export function LogsPage() {
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.executorHandler}</Typography.Text>
-                <Typography.Text type="secondary">{record.executorAddress || '未返回执行器地址'}</Typography.Text>
+                <Typography.Text type="secondary">{record.executorAddress || t.unreturnedExecutorAddress}</Typography.Text>
               </Space>
             )
           },
@@ -338,12 +352,12 @@ export function LogsPage() {
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Space wrap>
-                  <Typography.Text>{`触发码 ${record.triggerCode}`}</Typography.Text>
-                  {renderLogStatus(record.triggerCode, record.triggerCode === 200 ? 200 : 0)}
+                  <Typography.Text>{t.triggerCodeText(record.triggerCode)}</Typography.Text>
+                  {renderLogStatus(t, record.triggerCode, record.triggerCode === 200 ? 200 : 0)}
                 </Space>
                 <Space wrap>
-                  <Typography.Text type="secondary">{`执行码 ${record.handleCode}`}</Typography.Text>
-                  {renderLogStatus(record.triggerCode, record.handleCode)}
+                  <Typography.Text type="secondary">{t.handleCodeText(record.handleCode)}</Typography.Text>
+                  {renderLogStatus(t, record.triggerCode, record.handleCode)}
                 </Space>
               </Space>
             )
@@ -356,8 +370,8 @@ export function LogsPage() {
             title: t.triggerHandleTime,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
-                <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
-                <Typography.Text type="secondary">{`完成：${record.handleTime || '-'}`}</Typography.Text>
+                <Typography.Text type="secondary">{t.triggerAtText(record.triggerTime)}</Typography.Text>
+                <Typography.Text type="secondary">{t.finishAtText(record.handleTime)}</Typography.Text>
               </Space>
             )
           },
@@ -410,13 +424,13 @@ export function LogsPage() {
       >
         {selectedLog ? (
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
-            <Typography.Text>{`执行器: ${resolveGroupTitle(selectedLog.jobGroup)}`}</Typography.Text>
-            <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
-            <Typography.Text>{`${t.status}: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
-            <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
+            <Typography.Text>{t.executorNameText(resolveGroupTitle(selectedLog.jobGroup))}</Typography.Text>
+            <Typography.Text>{t.handlerText(selectedLog.executorHandler)}</Typography.Text>
+            <Typography.Text>{t.statusText(resolveLogStatusText(t, selectedLog.triggerCode, selectedLog.handleCode))}</Typography.Text>
+            <Typography.Text type="secondary">{t.executorIdText(selectedLog.jobGroup)}</Typography.Text>
+            <Typography.Text type="secondary">{t.triggerTimeText(selectedLog.triggerTime)}</Typography.Text>
+            <Typography.Text type="secondary">{t.finishTimeText(selectedLog.handleTime)}</Typography.Text>
+            <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || t.unreturnedExecutorAddress}`}</Typography.Text>
             <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
           </Space>
         ) : null}
