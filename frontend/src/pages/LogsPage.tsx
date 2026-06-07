@@ -239,7 +239,9 @@ export function LogsPage() {
           { title: '任务 ID', dataIndex: 'jobId', width: 96 },
           { title: '执行器地址', dataIndex: 'executorAddress' },
           { title: 'Handler', dataIndex: 'executorHandler' },
+          { title: '触发码', dataIndex: 'triggerCode', width: 96 },
           { title: '触发结果', render: (_, record) => renderLogStatus(record.triggerCode, record.triggerCode === 200 ? 200 : 0) },
+          { title: '执行码', dataIndex: 'handleCode', width: 96 },
           { title: '执行结果', render: (_, record) => renderLogStatus(record.triggerCode, record.handleCode) },
           { title: '触发时间', dataIndex: 'triggerTime' },
           {
