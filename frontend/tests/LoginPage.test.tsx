@@ -3215,10 +3215,30 @@ describe('JobGroupsPage', () => {
   });
 
   it('submits a new manual executor with manual address type', async () => {
-    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
-      data: {
-        data: []
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url !== '/api/job-groups') {
+        throw new Error(`unexpected GET ${url}`);
       }
+      const groupListCallCount = getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/job-groups').length;
+      return groupListCallCount >= 2
+        ? {
+            data: {
+              data: [
+                {
+                  id: 21,
+                  appName: 'demo-executor',
+                  title: 'Demo Executor',
+                  addressType: 1,
+                  addressList: 'http://10.0.0.1:9999'
+                }
+              ]
+            }
+          }
+        : {
+            data: {
+              data: []
+            }
+          };
     });
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
     const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
@@ -3250,6 +3270,9 @@ describe('JobGroupsPage', () => {
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已保存'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/job-groups')).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑执行器' })).not.toBeInTheDocument());
+    const newRow = await screen.findByRole('row', { name: /demo-executor Demo Executor/ });
+    expect(within(newRow).getByText('手动录入')).toBeInTheDocument();
+    expect(within(newRow).getAllByText('http://10.0.0.1:9999')).toHaveLength(2);
   });
 
   it('shows backend validation message when saving an executor fails', async () => {
