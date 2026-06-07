@@ -50,8 +50,21 @@ export function DashboardPage() {
       </Row>
       <Card className="section-card" title="最近调度日志">
         <Table rowKey="id" dataSource={logs} columns={[
+          { title: '日志 ID', dataIndex: 'id', width: 96 },
+          { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
           { title: '任务 ID', dataIndex: 'jobId' },
-          { title: '执行器', dataIndex: 'executorHandler' },
+          {
+            title: '执行器 / 地址',
+            render: (_, record) => (
+              <>
+                <Typography.Text>{record.executorHandler}</Typography.Text>
+                <br />
+                <Typography.Text type="secondary">{record.executorAddress || '未分配地址'}</Typography.Text>
+              </>
+            )
+          },
+          { title: '触发码', dataIndex: 'triggerCode', width: 96 },
+          { title: '执行码', dataIndex: 'handleCode', width: 96 },
           {
             title: '状态',
             render: (_, record) => renderRecentLogStatus(record.triggerCode, record.handleCode)
