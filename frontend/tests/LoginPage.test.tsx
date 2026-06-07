@@ -3478,7 +3478,9 @@ describe('JobGroupsPage', () => {
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已保存'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/job-groups')).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑执行器' })).not.toBeInTheDocument());
-    await screen.findByRole('row', { name: /edited-app Edited Executor v2/ });
+    const refreshedRow = await screen.findByRole('row', { name: /edited-app Edited Executor v2/ });
+    expect(within(refreshedRow).getByText('Edited Executor v2')).toBeInTheDocument();
+    expect(within(refreshedRow).getAllByText('http://10.0.0.2:9999')).toHaveLength(2);
     expect(screen.queryByRole('row', { name: /edited-app Edited Executor 手动录入/ })).not.toBeInTheDocument();
   });
 
