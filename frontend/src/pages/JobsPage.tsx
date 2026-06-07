@@ -145,7 +145,15 @@ export function JobsPage() {
         </Form>
         <Table rowKey="id" dataSource={data} columns={[
           { title: '任务 ID', dataIndex: 'id', width: 88 },
-          { title: '任务描述', dataIndex: 'jobDesc' },
+          {
+            title: '任务描述 / Handler',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.jobDesc}</Typography.Text>
+                <Typography.Text type="secondary">{record.executorHandler}</Typography.Text>
+              </Space>
+            )
+          },
           { title: '负责人', dataIndex: 'author' },
           { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
           { title: '调度类型', dataIndex: 'scheduleType' },
@@ -162,13 +170,13 @@ export function JobsPage() {
               </Space>
             )
           },
-          { title: 'Handler', dataIndex: 'executorHandler' },
           {
-            title: '运行模式 / 告警',
+            title: '运行模式 / 告警 / 状态',
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.glueType ?? 'BEAN'}</Typography.Text>
                 <Typography.Text type="secondary">{record.alarmEmail || '未配置告警邮箱'}</Typography.Text>
+                {record.triggerStatus === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag>}
               </Space>
             )
           },
@@ -185,7 +193,6 @@ export function JobsPage() {
               </Space>
             )
           },
-          { title: '状态', dataIndex: 'triggerStatus', render: (value: number) => value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag> },
           { title: '操作', render: (_, record) => (
             <Space wrap>
               <Button type="link" onClick={() => openEditor(record)}>编辑</Button>
