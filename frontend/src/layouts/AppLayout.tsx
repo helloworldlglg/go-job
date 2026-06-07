@@ -1,5 +1,5 @@
 import { BarChartOutlined, CalendarOutlined, ClusterOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Layout, Menu, Space, Typography } from 'antd';
+import { Button, Layout, Menu, Space, Tag, Typography } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { logout } from '../api/admin';
@@ -46,6 +46,9 @@ export function AppLayout() {
           <span>XXL-JOB 兼容调度中心</span>
           <Space>
             {username ? <Typography.Text type="secondary">{username}</Typography.Text> : null}
+            {role !== undefined ? (
+              role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>
+            ) : null}
             <Button
               icon={<LogoutOutlined />}
               loading={logoutMutation.isPending}
