@@ -2,128 +2,611 @@ openapi: 3.1.0
 info:
   title: Go Job Admin API
   version: 0.1.0
-  description: XXL-JOB compatible Go admin API.
+  description: Modern Go admin API compatible with XXL-JOB core workflows.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
 paths:
   /healthz:
     get:
+      summary: Liveness probe
+      security: []
       responses:
         "200":
-          description: health status
+          description: Health status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeHealth"
   /readyz:
     get:
+      summary: Readiness probe
+      security: []
       responses:
         "200":
-          description: readiness status
+          description: Readiness status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeHealth"
   /api/auth/login:
     post:
+      summary: Login
+      security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [username, password]
-              properties:
-                username: { type: string }
-                password: { type: string }
+              $ref: "#/components/schemas/LoginRequest"
       responses:
-        "200": { description: login success, headers: { Set-Cookie: { schema: { type: string } } } }
-        "401": { description: login failed }
+        "200":
+          description: Login success
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLogin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/auth/logout:
     post:
-      security: [{ bearerAuth: [], csrfToken: [] }]
+      summary: Logout
+      security:
+        - bearerAuth: []
+          csrfToken: []
       responses:
-        "200": { description: logout success }
-  /api/job-groups:
+        "200":
+          description: Logout success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/me:
     get:
-      security: [{ bearerAuth: [] }]
+      summary: Get current user
       responses:
-        "200": { description: executor groups }
-    post:
-      security: [{ bearerAuth: [], csrfToken: [] }]
-      responses:
-        "200": { description: saved }
-  /api/jobs:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeCurrentUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/users:
     get:
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200": { description: jobs }
-    post:
-      security: [{ bearerAuth: [], csrfToken: [] }]
-      responses:
-        "200": { description: saved }
-  /api/jobs/{id}/trigger:
-    post:
-      security: [{ bearerAuth: [], csrfToken: [] }]
+      summary: List users
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer, format: int64 }
+        - in: query
+          name: username
+          schema:
+            type: string
+        - in: query
+          name: role
+          schema:
+            type: integer
       responses:
-        "200": { description: trigger accepted with logId and execution status }
-  /api/jobs/{id}/glue:
-    get:
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer, format: int64 }
-      responses:
-        "200": { description: latest GLUE source for the job }
+        "200":
+          description: User list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeUserList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
-      security: [{ bearerAuth: [], csrfToken: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer, format: int64 }
+      summary: Create or update user
+      security:
+        - bearerAuth: []
+          csrfToken: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                glueType: { type: string }
-                glueSource: { type: string }
-                glueRemark: { type: string }
+              $ref: "#/components/schemas/UserSaveRequest"
       responses:
-        "200": { description: GLUE source saved as a new version }
+        "200":
+          description: User saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/users/{id}:
+    delete:
+      summary: Delete user
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: User deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/profile/password:
+    post:
+      summary: Change current user password
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/job-groups:
+    get:
+      summary: List executor groups
+      parameters:
+        - in: query
+          name: appName
+          schema:
+            type: string
+        - in: query
+          name: title
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Executor groups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobGroupList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Create or update executor group
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobGroup"
+      responses:
+        "200":
+          description: Executor group saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/job-groups/{id}:
+    delete:
+      summary: Delete executor group
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Executor group deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/jobs:
+    get:
+      summary: List jobs
+      parameters:
+        - in: query
+          name: jobGroup
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: triggerStatus
+          schema:
+            type: integer
+        - in: query
+          name: jobDesc
+          schema:
+            type: string
+        - in: query
+          name: executorHandler
+          schema:
+            type: string
+        - in: query
+          name: author
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Create or update job
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobInfo"
+      responses:
+        "200":
+          description: Job saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/jobs/{id}:
+    delete:
+      summary: Delete job
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Job deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/jobs/{id}/glue:
+    get:
+      summary: Get latest GLUE source
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Latest GLUE source
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobGlue"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Save GLUE source
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobGlueSaveRequest"
+      responses:
+        "200":
+          description: GLUE source saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/jobs/{id}/glue/history:
     get:
-      security: [{ bearerAuth: [] }]
+      summary: List GLUE history
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer, format: int64 }
+        - $ref: "#/components/parameters/PathID"
       responses:
-        "200": { description: recent GLUE source versions for the job }
+        "200":
+          description: Recent GLUE versions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobGlueList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/jobs/{id}/start:
+    post:
+      summary: Start job schedule
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Job started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/jobs/{id}/stop:
+    post:
+      summary: Stop job schedule
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Job stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/jobs/{id}/trigger:
+    post:
+      summary: Trigger job immediately
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Trigger accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobTrigger"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/logs:
+    get:
+      summary: List job logs
+      parameters:
+        - in: query
+          name: jobGroup
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: jobId
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: logStatus
+          schema:
+            type: integer
+        - in: query
+          name: triggerCode
+          schema:
+            type: integer
+        - in: query
+          name: handleCode
+          schema:
+            type: integer
+        - in: query
+          name: executorHandler
+          schema:
+            type: string
+        - in: query
+          name: filterTime
+          schema:
+            type: string
+            description: "yyyy-MM-dd HH:mm:ss - yyyy-MM-dd HH:mm:ss"
+      responses:
+        "200":
+          description: Job logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobLogList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/logs/{id}/rolling:
     get:
-      security: [{ bearerAuth: [] }]
+      summary: Read rolling log chunk
       parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: integer, format: int64 }
+        - $ref: "#/components/parameters/PathID"
         - in: query
           name: fromLineNum
-          schema: { type: integer, default: 1 }
+          schema:
+            type: integer
+            default: 1
       responses:
-        "200": { description: local or executor remote rolling log chunk }
+        "200":
+          description: Rolling log chunk
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeRollingLog"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/reports:
+    get:
+      summary: List report rows
+      responses:
+        "200":
+          description: Daily report rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeReportList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/executor/registry:
     post:
-      parameters:
-        - in: header
-          name: XXL-JOB-ACCESS-TOKEN
-          schema: { type: string }
+      summary: Register executor address
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistryRequest"
       responses:
-        "200": { description: registered }
-        "401": { description: invalid token }
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ExecutorUnauthorized"
+  /api/executor/callback:
+    post:
+      summary: Receive executor callbacks
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              minItems: 1
+              items:
+                $ref: "#/components/schemas/HandleCallbackParam"
+      responses:
+        "200":
+          description: Callback accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ExecutorUnauthorized"
+  /api/executor/beat:
+    post:
+      summary: Executor heartbeat
+      security:
+        - executorToken: []
+      responses:
+        "200":
+          description: Heartbeat success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "401":
+          $ref: "#/components/responses/ExecutorUnauthorized"
 components:
+  parameters:
+    PathID:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    BadRequest:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    ExecutorUnauthorized:
+      description: Executor token invalid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: Permission or CSRF validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
   securitySchemes:
     bearerAuth:
       type: http
@@ -133,3 +616,453 @@ components:
       type: apiKey
       in: header
       name: X-CSRF-Token
+    executorToken:
+      type: apiKey
+      in: header
+      name: XXL-JOB-ACCESS-TOKEN
+      description: Also accepts X-Executor-Token.
+  schemas:
+    EnvelopeHealth:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+          example: 200
+        data:
+          type: string
+          example: ok
+    EnvelopeBoolean:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+          example: 200
+        data:
+          type: boolean
+    EnvelopeMessage:
+      type: object
+      required: [code, msg]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+    ErrorEnvelope:
+      type: object
+      required: [code, msg]
+      properties:
+        code:
+          type: integer
+          example: 400
+        msg:
+          type: string
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    LoginResponse:
+      type: object
+      required: [token, csrfToken, user]
+      properties:
+        token:
+          type: string
+        csrfToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+    EnvelopeLogin:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LoginResponse"
+    CurrentUser:
+      type: object
+      required: [username, role, permission, csrfToken]
+      properties:
+        username:
+          type: string
+        role:
+          type: integer
+        permission:
+          type: string
+        csrfToken:
+          type: string
+    EnvelopeCurrentUser:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/CurrentUser"
+    User:
+      type: object
+      required: [id, username, role, permission, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        role:
+          type: integer
+        permission:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    UserSaveRequest:
+      type: object
+      required: [username, role, permission]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        password:
+          type: string
+        role:
+          type: integer
+        permission:
+          type: string
+    EnvelopeUserList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+    ChangePasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 8
+    JobGroup:
+      type: object
+      required: [id, appName, title, addressType, addressList, registryList, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        appName:
+          type: string
+        title:
+          type: string
+        addressType:
+          type: integer
+        addressList:
+          type: string
+        registryList:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    EnvelopeJobGroupList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobGroup"
+    JobInfo:
+      type: object
+      required:
+        [id, jobGroup, jobDesc, author, alarmEmail, scheduleType, scheduleConf, misfireStrategy, executorRouteStrategy, executorHandler, executorParam, executorBlockStrategy, executorTimeout, executorFailRetryCount, glueType, childJobId, triggerStatus, triggerLastTime, triggerNextTime, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        jobGroup:
+          type: integer
+          format: int64
+        jobDesc:
+          type: string
+        author:
+          type: string
+        alarmEmail:
+          type: string
+        scheduleType:
+          type: string
+        scheduleConf:
+          type: string
+        misfireStrategy:
+          type: string
+        executorRouteStrategy:
+          type: string
+        executorHandler:
+          type: string
+        executorParam:
+          type: string
+        executorBlockStrategy:
+          type: string
+        executorTimeout:
+          type: integer
+        executorFailRetryCount:
+          type: integer
+        glueType:
+          type: string
+        childJobId:
+          type: string
+        triggerStatus:
+          type: integer
+        triggerLastTime:
+          type: integer
+          format: int64
+        triggerNextTime:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    EnvelopeJobList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobInfo"
+    JobGlue:
+      type: object
+      required: [id, jobId, glueType, glueSource, glueRemark, addTime, updateTime]
+      properties:
+        id:
+          type: integer
+          format: int64
+        jobId:
+          type: integer
+          format: int64
+        glueType:
+          type: string
+        glueSource:
+          type: string
+        glueRemark:
+          type: string
+        addTime:
+          type: string
+          format: date-time
+        updateTime:
+          type: string
+          format: date-time
+    JobGlueSaveRequest:
+      type: object
+      properties:
+        glueType:
+          type: string
+        glueSource:
+          type: string
+        glueRemark:
+          type: string
+    EnvelopeJobGlue:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/JobGlue"
+    EnvelopeJobGlueList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobGlue"
+    JobStatus:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [started, stopped]
+    EnvelopeJobStatus:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/JobStatus"
+    JobTriggerResult:
+      type: object
+      required: [id, logId, logIds, childLogIds, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+        logId:
+          type: integer
+          format: int64
+        logIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        childLogIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        status:
+          type: string
+    EnvelopeJobTrigger:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/JobTriggerResult"
+    JobLog:
+      type: object
+      required: [id, jobGroup, jobId, executorAddress, executorHandler, executorParam, triggerCode, triggerMsg, handleCode, handleMsg]
+      properties:
+        id:
+          type: integer
+          format: int64
+        jobGroup:
+          type: integer
+          format: int64
+        jobId:
+          type: integer
+          format: int64
+        executorAddress:
+          type: string
+        executorHandler:
+          type: string
+        executorParam:
+          type: string
+        triggerTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+        triggerCode:
+          type: integer
+        triggerMsg:
+          type: string
+        handleTime:
+          type:
+            - string
+            - "null"
+          format: date-time
+        handleCode:
+          type: integer
+        handleMsg:
+          type: string
+    EnvelopeJobLogList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobLog"
+    RollingLogChunk:
+      type: object
+      required: [fromLineNum, toLineNum, content, end]
+      properties:
+        fromLineNum:
+          type: integer
+        toLineNum:
+          type: integer
+        content:
+          type: string
+        end:
+          type: boolean
+    EnvelopeRollingLog:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/RollingLogChunk"
+    LogReport:
+      type: object
+      required: [id, triggerDay, runningCount, sucCount, failCount, updateTime]
+      properties:
+        id:
+          type: integer
+          format: int64
+        triggerDay:
+          type: string
+          format: date-time
+        runningCount:
+          type: integer
+        sucCount:
+          type: integer
+        failCount:
+          type: integer
+        updateTime:
+          type: string
+          format: date-time
+    EnvelopeReportList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogReport"
+    RegistryRequest:
+      type: object
+      required: [registryKey, registryValue]
+      properties:
+        registryKey:
+          type: string
+        registryValue:
+          type: string
+    HandleCallbackParam:
+      type: object
+      required: [logId, logDateTim, handleCode, handleMsg]
+      properties:
+        logId:
+          type: integer
+          format: int64
+        logDateTim:
+          type: integer
+          format: int64
+        handleCode:
+          type: integer
+        handleMsg:
+          type: string
