@@ -127,6 +127,8 @@ func scheduleMisfireWindow(job model.JobInfo, now time.Time) (bool, int64, int64
 			shouldTrigger = false
 			nextBase = time.UnixMilli(job.TriggerNextTime)
 		}
+	case "FIRE_ONCE_NOW":
+		nextBase = now
 	default:
 		nextBase = now
 	}
