@@ -738,6 +738,10 @@ func TestLegacyPageListEnvelopes(t *testing.T) {
 	assertLegacyPage(t, app, token, "/jobinfo/pageList?jobGroup=2&executorHandler=PageB&start=0&length=10", 1, 1)
 	assertLegacyPage(t, app, token, "/user/pageList?start=0&length=1", 3, 1)
 	assertLegacyPage(t, app, token, "/user/pageList?username=auditor&role=0&start=0&length=10", 1, 1)
+
+	assertListCount(t, app, token, "/api/users?username=auditor", 1)
+	assertListCount(t, app, token, "/api/users?role=1", 1)
+	assertListCount(t, app, token, "/api/users?username=legacy&role=0", 2)
 }
 
 func TestLogListFilters(t *testing.T) {
