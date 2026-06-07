@@ -82,6 +82,7 @@ export function LogsPage() {
     onSuccess: () => {
       message.success('已清理');
       queryClient.invalidateQueries({ queryKey: ['logs'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
     onError: (error) => message.error(getErrorMessage(error, '清理日志失败'))
   });
