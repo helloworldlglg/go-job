@@ -1026,6 +1026,50 @@ describe('LogsPage', () => {
     expect(within(refreshedRow).getByRole('button', { name: /终止/ })).toBeDisabled();
   });
 
+  it('shows a pending submit state while killing a running log', async () => {
+    let resolvePost: ((value: { data: { data: boolean } }) => void) | undefined;
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [{
+              id: 15,
+              jobGroup: 1,
+              jobId: 4,
+              executorAddress: 'http://executor',
+              executorHandler: 'pendingKillHandler',
+              triggerCode: 200,
+              triggerMsg: '',
+              handleCode: 0,
+              handleMsg: ''
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => {
+      resolvePost = resolve;
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /15 4 http:\/\/executor pendingKillHandler 成功 运行中/ });
+    const killButton = within(row).getByRole('button', { name: /终止/ });
+    fireEvent.click(killButton);
+    fireEvent.click(await screen.findByRole('button', { name: '确认终止 15' }));
+
+    await waitFor(() => expect(killButton).toHaveClass('ant-btn-loading'));
+
+    resolvePost?.({ data: { data: true } });
+
+    await waitFor(() => expect(killButton).not.toHaveClass('ant-btn-loading'));
+  }, 10000);
+
   it('shows backend validation message when killing a log fails', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/logs') {
