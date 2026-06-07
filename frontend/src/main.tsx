@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
+import enUS from 'antd/locale/en_US';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout';
@@ -14,6 +15,7 @@ import { LogsPage } from './pages/LogsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RequireAdmin, RequireAuth } from './components/RequireAuth';
+import { useLocaleStore } from './stores/locale';
 import './styles/global.css';
 
 const queryClient = new QueryClient();
@@ -44,12 +46,21 @@ const router = createBrowserRouter([
   }
 ]);
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ConfigProvider locale={zhCN} theme={{ token: { borderRadius: 6, colorPrimary: '#1677ff' } }}>
+function AppRoot() {
+  const locale = useLocaleStore((state) => state.locale);
+  const antdLocale = locale === 'en-US' ? enUS : zhCN;
+
+  return (
+    <ConfigProvider locale={antdLocale} theme={{ token: { borderRadius: 6, colorPrimary: '#1677ff' } }}>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </ConfigProvider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <AppRoot />
   </React.StrictMode>
 );

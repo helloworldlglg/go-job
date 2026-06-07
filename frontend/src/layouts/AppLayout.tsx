@@ -1,9 +1,10 @@
 import { BarChartOutlined, CalendarOutlined, ClusterOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Layout, Menu, Space, Tag, Typography } from 'antd';
+import { Button, Layout, Menu, Segmented, Space, Tag, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { listGroups, logout } from '../api/admin';
 import { useAuthStore } from '../stores/auth';
+import { useLocaleStore } from '../stores/locale';
 
 const { Header, Sider, Content } = Layout;
 
@@ -16,6 +17,8 @@ export function AppLayout() {
   const permission = useAuthStore((state) => state.user?.permission);
   const csrfToken = useAuthStore((state) => state.csrfToken);
   const clearSession = useAuthStore((state) => state.clear);
+  const locale = useLocaleStore((state) => state.locale);
+  const setLocale = useLocaleStore((state) => state.setLocale);
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'layout-permission-options'], queryFn: () => listGroups() });
   const permissionIds = permission
     ? permission.split(',').map((item) => item.trim()).filter(Boolean)
@@ -71,6 +74,15 @@ export function AppLayout() {
                 {`CSRF ${csrfToken.slice(0, 8)}...`}
               </Typography.Text>
             ) : null}
+            <Segmented
+              size="small"
+              value={locale}
+              options={[
+                { label: '中文', value: 'zh-CN' },
+                { label: 'EN', value: 'en-US' }
+              ]}
+              onChange={(value) => setLocale(value as 'zh-CN' | 'en-US')}
+            />
             <Button
               icon={<LogoutOutlined />}
               loading={logoutMutation.isPending}
