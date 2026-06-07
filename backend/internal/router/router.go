@@ -1058,7 +1058,7 @@ func (h Handler) killLogByRequestID(c *fiber.Ctx) error {
 		BaseURL: logRow.ExecutorAddress,
 		Token:   h.cfg.Executor.Token,
 		Client:  &http.Client{Timeout: 5 * time.Second},
-	}.Kill(protocol.KillParam{JobID: logRow.JobID})
+	}.Kill(protocol.KillParam{JobID: logRow.JobID, LogID: logRow.ID})
 	if err != nil {
 		return c.Status(502).JSON(fiber.Map{"code": 502, "msg": err.Error()})
 	}

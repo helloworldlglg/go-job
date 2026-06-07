@@ -48,6 +48,7 @@ type IdleBeatParam struct {
 
 type KillParam struct {
 	JobID int64 `json:"jobId"`
+	LogID int64 `json:"logId,omitempty"`
 }
 
 type LogResult struct {

@@ -35,11 +35,12 @@ type SampleServer struct {
 	cfg     SampleConfig
 	app     *fiber.App
 	mu      sync.Mutex
-	running map[int64]*runningJob
+	running map[string]*runningJob
 	logs    map[int64][]string
 }
 
 type runningJob struct {
+	key    string
 	done   chan struct{}
 	cancel context.CancelFunc
 }
@@ -50,9 +51,13 @@ type glueRuntime struct {
 	args     []string
 }
 
+func runningKey(jobID, logID int64) string {
+	return fmt.Sprintf("%d:%d", jobID, logID)
+}
+
 func NewSampleServer(cfg SampleConfig) *SampleServer {
 	app := fiber.New(fiber.Config{AppName: "go-job-executor-sample"})
-	s := &SampleServer{cfg: cfg, app: app, running: map[int64]*runningJob{}, logs: map[int64][]string{}}
+	s := &SampleServer{cfg: cfg, app: app, running: map[string]*runningJob{}, logs: map[int64][]string{}}
 	app.Post("/beat", s.auth, func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 200, "msg": "success"})
 	})
@@ -69,7 +74,7 @@ func (s *SampleServer) idleBeat(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 500, "msg": "invalid idleBeat param"})
 	}
 	s.mu.Lock()
-	_, busy := s.running[param.JobID]
+	_, busy := s.running[runningKey(param.JobID, 0)]
 	s.mu.Unlock()
 	if busy {
 		return c.JSON(fiber.Map{"code": 500, "msg": "job is running"})
@@ -83,13 +88,19 @@ func (s *SampleServer) run(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 500, "msg": "invalid trigger param"})
 	}
 	strategy := strings.ToUpper(strings.TrimSpace(param.ExecutorBlockStrategy))
+	key := runningKey(param.JobID, param.LogID)
+	jobKey := runningKey(param.JobID, 0)
 	for {
 		s.mu.Lock()
-		current := s.running[param.JobID]
+		current := s.running[key]
+		if current == nil {
+			current = s.running[jobKey]
+		}
 		if current == nil {
 			ctx, cancel := context.WithCancel(context.Background())
-			state := &runningJob{done: make(chan struct{}), cancel: cancel}
-			s.running[param.JobID] = state
+			state := &runningJob{key: key, done: make(chan struct{}), cancel: cancel}
+			s.running[key] = state
+			s.running[jobKey] = state
 			s.mu.Unlock()
 			return s.execute(c, param, state, ctx)
 		}
@@ -100,8 +111,9 @@ func (s *SampleServer) run(c *fiber.Ctx) error {
 		case "COVER_EARLY":
 			current.cancel()
 			ctx, cancel := context.WithCancel(context.Background())
-			state := &runningJob{done: make(chan struct{}), cancel: cancel}
-			s.running[param.JobID] = state
+			state := &runningJob{key: key, done: make(chan struct{}), cancel: cancel}
+			s.running[key] = state
+			s.running[jobKey] = state
 			s.mu.Unlock()
 			return s.execute(c, param, state, ctx)
 		default:
@@ -118,7 +130,11 @@ func (s *SampleServer) kill(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 500, "msg": "invalid kill param"})
 	}
 	s.mu.Lock()
-	current := s.running[param.JobID]
+	key := runningKey(param.JobID, param.LogID)
+	current := s.running[key]
+	if current == nil {
+		current = s.running[runningKey(param.JobID, 0)]
+	}
 	if current == nil {
 		s.mu.Unlock()
 		return c.JSON(fiber.Map{"code": 500, "msg": "job is not running"})
@@ -137,8 +153,12 @@ func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state 
 	}
 	defer func() {
 		s.mu.Lock()
-		if s.running[param.JobID] == state {
-			delete(s.running, param.JobID)
+		if s.running[state.key] == state {
+			delete(s.running, state.key)
+		}
+		jobKey := runningKey(param.JobID, 0)
+		if s.running[jobKey] == state {
+			delete(s.running, jobKey)
 		}
 		close(state.done)
 		s.mu.Unlock()
