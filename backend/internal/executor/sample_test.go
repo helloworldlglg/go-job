@@ -243,6 +243,16 @@ func TestSampleExecutorRunsGlueShellSource(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorAcceptsGluePython2Runtime(t *testing.T) {
+	runtime, ok := glueRuntimeSpec("GLUE_PYTHON2")
+	if !ok {
+		t.Fatal("expected GLUE_PYTHON2 runtime to be supported")
+	}
+	if runtime.command != "python2" {
+		t.Fatalf("unexpected python2 runtime command: %+v", runtime)
+	}
+}
+
 func TestSampleExecutorReportsGlueShellFailure(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 	run := postExecutor(t, server, "/run", `{"jobId":8,"logId":88,"executorBlockStrategy":"SERIAL_EXECUTION","glueType":"GLUE_SHELL","glueSource":"echo before-fail\nexit 3"}`)

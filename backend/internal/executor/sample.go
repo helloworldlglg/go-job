@@ -243,6 +243,8 @@ func glueRuntimeSpec(glueType string) (glueRuntime, bool) {
 		return glueRuntime{glueType: "GLUE_SHELL", command: "/bin/sh"}, true
 	case "GLUE_PYTHON":
 		return glueRuntime{glueType: "GLUE_PYTHON", command: "python3"}, true
+	case "GLUE_PYTHON2":
+		return glueRuntime{glueType: "GLUE_PYTHON2", command: "python2"}, true
 	case "GLUE_NODEJS":
 		return glueRuntime{glueType: "GLUE_NODEJS", command: "node"}, true
 	case "GLUE_PHP":
