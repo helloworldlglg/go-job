@@ -15,6 +15,8 @@ const jobDefaults: Partial<JobInfo> = {
   executorTimeout: 0,
   executorFailRetryCount: 0,
   glueType: 'BEAN',
+  glueSource: '',
+  glueRemark: 'GLUE代码初始化',
   jobDesc: '',
   author: '',
   executorHandler: '',
@@ -22,6 +24,97 @@ const jobDefaults: Partial<JobInfo> = {
   alarmEmail: '',
   childJobId: ''
 };
+
+const glueTemplates: Record<string, string> = {
+  GLUE_GROOVY: `package com.xxl.job.service.handler;
+
+import com.xxl.job.core.context.XxlJobHelper;
+import com.xxl.job.core.handler.IJobHandler;
+
+public class DemoGlueJobHandler extends IJobHandler {
+
+  @Override
+  public void execute() throws Exception {
+    XxlJobHelper.log("XXL-JOB, Hello World.");
+  }
+
+}
+`,
+  GLUE_SHELL: `#!/bin/bash
+echo "xxl-job: hello shell"
+
+echo "脚本位置: $0"
+echo "任务参数: $1"
+echo "分片序号 = $2"
+echo "分片总数 = $3"
+
+echo "Good bye!"
+exit 0
+`,
+  GLUE_PYTHON: `#!/usr/bin/python
+# -*- coding: UTF-8 -*-
+import sys
+
+print("xxl-job: hello python")
+print("脚本位置:", sys.argv[0])
+print("任务参数:", sys.argv[1])
+print("分片序号:", sys.argv[2])
+print("分片总数:", sys.argv[3])
+print("Good bye!")
+exit(0)
+`,
+  GLUE_PYTHON2: `#!/usr/bin/python
+# -*- coding: UTF-8 -*-
+import sys
+
+print "xxl-job: hello python"
+print "脚本位置:", sys.argv[0]
+print "任务参数:", sys.argv[1]
+print "分片序号:", sys.argv[2]
+print "分片总数:", sys.argv[3]
+print "Good bye!"
+exit(0)
+`,
+  GLUE_PHP: `<?php
+
+echo "xxl-job: hello php\\n";
+echo "脚本位置: $argv[0]\\n";
+echo "任务参数: $argv[1]\\n";
+echo "分片序号 = $argv[2]\\n";
+echo "分片总数 = $argv[3]\\n";
+echo "Good bye!\\n";
+exit(0);
+
+?>
+`,
+  GLUE_NODEJS: `#!/usr/bin/env node
+console.log("xxl-job: hello nodejs")
+
+var arguments = process.argv
+
+console.log("脚本位置: " + arguments[1])
+console.log("任务参数: " + arguments[2])
+console.log("分片序号: " + arguments[3])
+console.log("分片总数: " + arguments[4])
+console.log("Good bye!")
+process.exit(0)
+`,
+  GLUE_POWERSHELL: `Write-Host "xxl-job: hello powershell"
+
+Write-Host "脚本位置: " $MyInvocation.MyCommand.Definition
+Write-Host "任务参数: "
+  if ($args.Count -gt 2) { $args[0..($args.Count-3)] }
+Write-Host "分片序号: " $args[$args.Count-2]
+Write-Host "分片总数: " $args[$args.Count-1]
+`
+};
+
+function resolveGlueSource(glueType?: string) {
+  if (!glueType || glueType === 'BEAN') {
+    return '';
+  }
+  return glueTemplates[glueType] ?? '';
+}
 
 function renderJobStatus(value?: number) {
   return value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag>;
@@ -457,7 +550,39 @@ export function JobsPage() {
               <Form.Item name="executorBlockStrategy" label="阻塞处理策略"><Select options={[{ value: 'SERIAL_EXECUTION' }, { value: 'DISCARD_LATER' }, { value: 'COVER_EARLY' }]} /></Form.Item>
               <Form.Item name="executorTimeout" label="任务超时时间（秒）"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
               <Form.Item name="executorFailRetryCount" label="失败重试次数"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
-              <Form.Item name="glueType" label="运行模式"><Select options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]} /></Form.Item>
+              <Form.Item name="glueType" label="运行模式">
+                <Select
+                  options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PYTHON2' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]}
+                  onChange={(value) => {
+                    if (editingJob?.id) {
+                      return;
+                    }
+                    form.setFieldsValue({
+                      glueType: value,
+                      glueSource: resolveGlueSource(value),
+                      glueRemark: value === 'BEAN' ? '' : 'GLUE代码初始化'
+                    });
+                  }}
+                />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(prev, next) => prev.glueType !== next.glueType}>
+                {({ getFieldValue }) => {
+                  const glueType = getFieldValue('glueType');
+                  if (!glueType || glueType === 'BEAN') {
+                    return null;
+                  }
+                  return (
+                    <>
+                      <Form.Item name="glueRemark" label="GLUE 初始化备注">
+                        <Input placeholder="首次保存脚本时的版本备注" />
+                      </Form.Item>
+                      <Form.Item name="glueSource" label="GLUE 初始化脚本">
+                        <Input.TextArea rows={10} placeholder="切换运行模式后会自动填充默认脚本模板" />
+                      </Form.Item>
+                    </>
+                  );
+                }}
+              </Form.Item>
               <Form.Item name="executorParam" label="任务参数"><Input.TextArea /></Form.Item>
               <Form.Item name="childJobId" label="子任务 ID"><Input placeholder="多个 ID 使用逗号分隔" /></Form.Item>
               <Form.Item name="alarmEmail" label="告警邮箱"><Input /></Form.Item>

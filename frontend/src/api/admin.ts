@@ -30,6 +30,8 @@ export interface JobInfo {
   executorTimeout?: number;
   executorFailRetryCount?: number;
   glueType?: string;
+  glueSource?: string;
+  glueRemark?: string;
   childJobId?: string;
   triggerStatus?: number;
 }
