@@ -2584,7 +2584,7 @@ describe('UsersPage', () => {
   });
 
   it('submits a new user with selected executor permissions', async () => {
-    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
         return {
           data: {
@@ -2634,6 +2634,8 @@ describe('UsersPage', () => {
       role: 0,
       permission: '2,5'
     });
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增用户' })).not.toBeInTheDocument());
   });
 
   it('shows backend validation message when saving a user fails', async () => {
