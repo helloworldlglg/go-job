@@ -8,6 +8,11 @@
 - 执行器 access token：`default_token`
 - 本地管理员：`admin / admin123`
 
+说明：
+
+- Admin 侧所有不安全方法（`POST`、`PUT`、`PATCH`、`DELETE`）都需要同时携带 Bearer token 和对应登录会话返回的 `X-CSRF-Token`。
+- 执行器侧协议接口不使用 CSRF，只要求执行器 token。
+
 ## 1. 登录获取 Bearer Token
 
 ```bash
@@ -19,12 +24,13 @@ curl -sS -X POST 'http://127.0.0.1:8080/api/auth/login' \
   }'
 ```
 
-返回体中的 `data.token` 可直接作为后续 Bearer Token 使用。
+返回体中的 `data.token` 可直接作为后续 Bearer Token 使用；所有 Admin 写请求还需要同时带上同次登录返回的 `data.csrfToken`。
 
 ## 2. 查询当前用户
 
 ```bash
 TOKEN='<replace-with-data.token>'
+CSRF_TOKEN='<replace-with-data.csrfToken>'
 
 curl -sS 'http://127.0.0.1:8080/api/me' \
   -H "Authorization: Bearer ${TOKEN}"
@@ -44,6 +50,7 @@ JOB_ID=1
 
 curl -sS -X POST "http://127.0.0.1:8080/api/jobs/${JOB_ID}/trigger" \
   -H "Authorization: Bearer ${TOKEN}" \
+  -H "X-CSRF-Token: ${CSRF_TOKEN}" \
   -H 'Content-Type: application/json' \
   -d '{
     "executorParam": "manual-run",
@@ -55,10 +62,12 @@ curl -sS -X POST "http://127.0.0.1:8080/api/jobs/${JOB_ID}/trigger" \
 
 ```bash
 curl -sS -X POST "http://127.0.0.1:8080/api/jobs/${JOB_ID}/start" \
-  -H "Authorization: Bearer ${TOKEN}"
+  -H "Authorization: Bearer ${TOKEN}" \
+  -H "X-CSRF-Token: ${CSRF_TOKEN}"
 
 curl -sS -X POST "http://127.0.0.1:8080/api/jobs/${JOB_ID}/stop" \
-  -H "Authorization: Bearer ${TOKEN}"
+  -H "Authorization: Bearer ${TOKEN}" \
+  -H "X-CSRF-Token: ${CSRF_TOKEN}"
 ```
 
 ## 6. 查询调度日志列表
