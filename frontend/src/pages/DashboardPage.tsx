@@ -119,6 +119,17 @@ export function DashboardPage() {
     .map((chunk) => chunk.content)
     .filter(Boolean)
     .join('\n');
+  const recentLogSummary = logs.reduce((acc, item) => {
+    const status = resolveLogStatusText(t, item.triggerCode, item.handleCode);
+    if (status === t.success) {
+      acc.success += 1;
+    } else if (status === t.fail) {
+      acc.fail += 1;
+    } else if (status === t.running) {
+      acc.running += 1;
+    }
+    return acc;
+  }, { running: 0, success: 0, fail: 0 });
   const openLog = (id: number) => {
     eventSourceRef.current?.close();
     eventSourceRef.current = undefined;
@@ -257,6 +268,16 @@ export function DashboardPage() {
         </Col>
       </Row>
       <Card className="section-card" title={t.recentScheduleLogs}>
+        <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
+          <Typography.Text type="secondary">
+            {logs.length > 0 ? t.matchedLogs(logs.length) : t.noRecentLogs}
+          </Typography.Text>
+          {logs.length > 0 ? (
+            <Typography.Text>
+              {t.runningSuccessFailSummary(recentLogSummary.running, recentLogSummary.success, recentLogSummary.fail)}
+            </Typography.Text>
+          ) : null}
+        </Space>
         <Table rowKey="id" dataSource={logs} columns={[
           { title: t.logId, dataIndex: 'id', width: 96 },
           {
