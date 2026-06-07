@@ -193,6 +193,32 @@ func TestRepositoryMaintainsLogReports(t *testing.T) {
 	assertReportCounts(t, repo, 0, 2, 0)
 }
 
+func TestRepositoryMigrationCreatesCompatibilityIndexes(t *testing.T) {
+	database, err := db.Connect(config.DatabaseConfig{Driver: "sqlite3", DSN: "file:repo-index-test?mode=memory&cache=shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunMigrations(database, "../../migrations", "up"); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(database)
+
+	assertIndexExists(t, repo, "idx_xxl_job_log_report_day")
+	assertIndexExists(t, repo, "idx_xxl_job_log_glue_job")
+	assertIndexExists(t, repo, "idx_audit_log_actor_time")
+}
+
+func assertIndexExists(t *testing.T, repo *Repository, name string) {
+	t.Helper()
+	var count int
+	if err := repo.db.Get(&count, `SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name = ?`, name); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("expected index %s to exist, got count=%d", name, count)
+	}
+}
+
 func assertReportCounts(t *testing.T, repo *Repository, running int, success int, fail int) {
 	t.Helper()
 	reports, err := repo.ListReports()

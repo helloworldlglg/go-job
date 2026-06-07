@@ -92,4 +92,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_xxl_job_info_group ON xxl_job_info(job_group);
 CREATE INDEX IF NOT EXISTS idx_xxl_job_log_job ON xxl_job_log(job_id, trigger_time);
+CREATE INDEX IF NOT EXISTS idx_xxl_job_log_report_day ON xxl_job_log_report(trigger_day);
 CREATE INDEX IF NOT EXISTS idx_xxl_job_registry_key ON xxl_job_registry(registry_key, update_time);
+CREATE INDEX IF NOT EXISTS idx_xxl_job_log_glue_job ON xxl_job_log_glue(job_id, update_time);
+CREATE INDEX IF NOT EXISTS idx_audit_log_actor_time ON audit_log(actor, created_at);
