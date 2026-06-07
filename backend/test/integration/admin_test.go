@@ -610,6 +610,7 @@ func TestClearLogBoundaries(t *testing.T) {
 	postJSON(t, app, token, "/api/jobs/2/trigger", `{}`)
 
 	assertListCount(t, app, token, "/api/logs", 2)
+	assertLegacyError(t, app, token, http.MethodPost, "/joblog/clearLog", "jobGroup=1&jobId=1", http.StatusBadRequest, 400, "清理类型必填")
 	req, _ := http.NewRequest(http.MethodPost, "/joblog/clearLog", strings.NewReader("jobGroup=1&jobId=1&type=99"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -1439,6 +1440,7 @@ func TestNormalUserPermissions(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("normal user delete group: want 403 got %d", resp.StatusCode)
 	}
+	assertLegacyError(t, app, userToken, http.MethodPost, "/joblog/clearLog", "jobGroup=2&jobId=2&type=9", http.StatusForbidden, 403, "无执行器权限")
 }
 
 func TestAdminCanDeleteUsers(t *testing.T) {
