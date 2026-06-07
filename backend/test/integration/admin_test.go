@@ -114,6 +114,27 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, path := range []string{"/api/logs", "/api/reports"} {
+		req, _ := http.NewRequest(http.MethodGet, path, nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("%s without auth: want 401 got %d", path, resp.StatusCode)
+		}
+		var unauthorizedBody struct {
+			Code int    `json:"code"`
+			Msg  string `json:"msg"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&unauthorizedBody); err != nil {
+			t.Fatal(err)
+		}
+		if unauthorizedBody.Code != 401 || unauthorizedBody.Msg != "未登录或会话已过期" {
+			t.Fatalf("unexpected unauthorized response for %s: %+v", path, unauthorizedBody)
+		}
+	}
+
 	token := loginToken(t, app)
 	for _, path := range []string{"/api/users", "/api/logs", "/api/reports"} {
 		req, _ := http.NewRequest(http.MethodGet, path, nil)
