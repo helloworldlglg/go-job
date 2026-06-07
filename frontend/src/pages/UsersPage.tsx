@@ -220,7 +220,7 @@ export function UsersPage() {
             render: (_, record) => (
               <Space>
                 <Button type="link" loading={loadUserMutation.isPending && loadUserMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
-                <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
+                <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id)}>
                   <Button type="link" danger>{t.delete}</Button>
                 </Popconfirm>
               </Space>

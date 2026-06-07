@@ -220,7 +220,7 @@ export function JobGroupsPage() {
           { title: t.actions, render: (_, record) => (
             <Space>
               <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
-              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
+              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id)}>
                 <Button type="link" danger>{t.delete}</Button>
               </Popconfirm>
             </Space>
@@ -235,10 +235,7 @@ export function JobGroupsPage() {
         confirmLoading={mutation.isPending || loadGroupMutation.isPending}
         okButtonProps={{ 'data-testid': 'group-editor-submit' }}
       >
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: () => {
-          message.success(t.saved);
-          closeEditor();
-        } })}>
+        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values), { onSuccess: closeEditor })}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           {editingGroup?.id ? (
             <Form.Item label={t.currentNodeOverview}>

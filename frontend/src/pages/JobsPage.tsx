@@ -611,7 +611,7 @@ export function JobsPage() {
               <Button type="link" onClick={() => openTriggerEditor(record)}>{t.trigger}</Button>
               <Button type="link" onClick={() => void openLatestJobLog(record)}>{t.viewLog}</Button>
               <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
-              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
+              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id)}>
                 <Button type="link" danger>{t.delete}</Button>
               </Popconfirm>
             </Space>
@@ -894,7 +894,7 @@ export function JobsPage() {
           name="jobGlue"
           form={glueForm}
           layout="vertical"
-          onFinish={(values) => glueMutation.mutate(values, { onSuccess: () => message.success(t.glueSaved) })}
+          onFinish={(values) => glueMutation.mutate(values)}
         >
           {glueJob?.id ? (
             <Form.Item label={t.currentTaskContext}>
