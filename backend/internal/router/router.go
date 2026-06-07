@@ -37,6 +37,7 @@ type rollingLogChunk struct {
 
 func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	h := Handler{cfg: cfg, repo: repo}
+	app.Use(h.handleRepositoryErrors)
 	app.Get("/healthz", h.health)
 	app.Get("/readyz", h.ready)
 	app.Post("/api/auth/login", h.login)
@@ -109,6 +110,16 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	legacy.Post("/user/update", h.requireAdmin, h.saveUser)
 	legacy.Post("/user/remove", h.requireAdmin, h.deleteUserByRequestID)
 	legacy.Post("/jobcode/save", h.saveGlueByRequestID)
+}
+
+func (h Handler) handleRepositoryErrors(c *fiber.Ctx) error {
+	if err := c.Next(); err != nil {
+		if err == sql.ErrNoRows {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"code": 404, "msg": "资源不存在"})
+		}
+		return err
+	}
+	return nil
 }
 
 func (h Handler) health(c *fiber.Ctx) error {
