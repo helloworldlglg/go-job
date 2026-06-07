@@ -1236,6 +1236,14 @@ components:
             - `failed`: 至少一个主任务执行失败
             - `no_executor`: 没有可用执行器地址
             - `broadcast_handled`: 广播路由下的多主日志都已成功执行
+        summary:
+          type: string
+          description: |
+            可选的人类可读执行摘要。
+            - 单主链失败时返回“触发执行结果”摘要
+            - 广播路由成功时返回“广播分片结果”摘要
+            - 存在子任务触发时会附加“子任务触发结果”摘要
+            - 没有可用执行器地址时返回缺失地址说明
     EnvelopeJobTrigger:
       type: object
       required: [code, data]

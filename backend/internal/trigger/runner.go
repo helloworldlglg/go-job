@@ -123,6 +123,7 @@ func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (R
 	}
 	if !allSucceeded {
 		result.Status = "failed"
+		result.Summary = formatTriggerSummary(messages)
 		return result, nil
 	}
 	result.Status = "handled"
@@ -200,6 +201,14 @@ func formatChildTriggerSummary(childIDs []int64, childLogIDs []int64) string {
 
 func formatBroadcastSummary(messages []string) string {
 	lines := []string{"广播分片结果:"}
+	for index, message := range messages {
+		lines = append(lines, fmt.Sprintf("%d. %s", index+1, message))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func formatTriggerSummary(messages []string) string {
+	lines := []string{"触发执行结果:"}
 	for index, message := range messages {
 		lines = append(lines, fmt.Sprintf("%d. %s", index+1, message))
 	}
