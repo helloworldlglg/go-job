@@ -1001,6 +1001,7 @@ func (h Handler) rollingLogChunk(id int64, fromLineNum int) (rollingLogChunk, er
 	if err != nil {
 		return rollingLogChunk{}, err
 	}
+	isFinished := logRow.TriggerCode != 200 || logRow.HandleCode != 0
 	if logRow.ExecutorAddress != "" {
 		if remoteLog, err := h.executorLog(logRow, fromLineNum); err == nil && remoteLog.Code == 200 {
 			return rollingLogChunk{
@@ -1021,14 +1022,14 @@ func (h Handler) rollingLogChunk(id int64, fromLineNum int) (rollingLogChunk, er
 			FromLineNum: fromLineNum,
 			ToLineNum:   len(lines),
 			Content:     "",
-			End:         logRow.HandleCode != 0,
+			End:         isFinished,
 		}, nil
 	}
 	return rollingLogChunk{
 		FromLineNum: fromLineNum,
 		ToLineNum:   len(lines),
 		Content:     strings.Join(lines[fromLineNum-1:], "\n"),
-		End:         logRow.HandleCode != 0,
+		End:         isFinished,
 	}, nil
 }
 
