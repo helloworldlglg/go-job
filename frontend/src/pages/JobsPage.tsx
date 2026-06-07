@@ -598,7 +598,7 @@ export function JobsPage() {
                   {record.childJobId ? t.childJobText(record.childJobId) : t.noChildJob}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {t.retryTimeoutText(record.executorFailRetryCount ?? 0, record.executorTimeout ?? 0)}
+                  {record.author ? `${t.owner}: ${record.author}` : t.unconfiguredOwner}
                 </Typography.Text>
               </Space>
             )
