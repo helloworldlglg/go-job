@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -738,6 +740,10 @@ func TestLegacyPageListEnvelopes(t *testing.T) {
 	assertLegacyPage(t, app, token, "/jobinfo/pageList?jobGroup=2&executorHandler=PageB&start=0&length=10", 1, 1)
 	assertLegacyPage(t, app, token, "/user/pageList?start=0&length=1", 3, 1)
 	assertLegacyPage(t, app, token, "/user/pageList?username=auditor&role=0&start=0&length=10", 1, 1)
+
+	assertGroupFieldValues(t, app, token, "/api/job-groups?appName=page-b", "appName", []string{"legacy-page-b"})
+	assertGroupFieldValues(t, app, token, "/api/job-groups?appname=legacy-page", "appName", []string{"legacy-page-a", "legacy-page-b"})
+	assertGroupFieldValues(t, app, token, "/api/job-groups?title=Page%20B", "title", []string{"Legacy Page B"})
 
 	assertListCount(t, app, token, "/api/users?username=auditor", 1)
 	assertListCount(t, app, token, "/api/users?role=1", 1)
@@ -2610,6 +2616,41 @@ func assertListCount(t *testing.T, app interface {
 	}
 	if len(body.Data) != want {
 		t.Fatalf("%s: want %d row(s), got %d", path, want, len(body.Data))
+	}
+}
+
+func assertGroupFieldValues(t *testing.T, app interface {
+	Test(*http.Request, ...int) (*http.Response, error)
+}, token string, path string, field string, want []string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, path, nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: want 200 got %d", path, resp.StatusCode)
+	}
+	var body struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data) != len(want) {
+		t.Fatalf("%s: want %d row(s), got %d", path, len(want), len(body.Data))
+	}
+	got := make([]string, 0, len(body.Data))
+	for _, row := range body.Data {
+		value, _ := row[field].(string)
+		got = append(got, value)
+	}
+	slices.Sort(got)
+	want = append([]string(nil), want...)
+	slices.Sort(want)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("%s: want %s=%v, got %v", path, field, want, got)
 	}
 }
 
