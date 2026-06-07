@@ -727,6 +727,36 @@ func TestDeleteMissingJobReturnsNotFound(t *testing.T) {
 	}
 }
 
+func TestUpdateMissingJobReturnsNotFound(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"missing-job-update","title":"Missing Job Update","addressType":0}`)
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/jobs", strings.NewReader(`{"id":999,"jobGroup":1,"jobDesc":"missing job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"missingHandler"}`))
+	req.Header.Set("Content-Type", "application/json")
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("update missing job: want 404 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 404 || body.Msg != "资源不存在" {
+		t.Fatalf("unexpected update missing job body: %+v", body)
+	}
+}
+
 func TestJobListFilters(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

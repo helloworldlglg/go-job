@@ -90,8 +90,18 @@ func (r *Repository) SaveUser(user *model.User, password string) error {
 		user.ID = id
 		return nil
 	}
-	_, err := r.db.Exec(`UPDATE xxl_job_user SET role=?, permission=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, user.Role, user.Permission, user.ID)
-	return err
+	result, err := r.db.Exec(`UPDATE xxl_job_user SET role=?, permission=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, user.Role, user.Permission, user.ID)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *Repository) DeleteUser(id int64, currentUsername string) error {
@@ -161,8 +171,18 @@ func (r *Repository) UpsertGroup(group *model.JobGroup) error {
 		group.ID = id
 		return err
 	}
-	_, err := r.db.Exec(`UPDATE xxl_job_group SET app_name=?, title=?, address_type=?, address_list=?, registry_list=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, group.AppName, group.Title, group.AddressType, group.AddressList, group.RegistryList, group.ID)
-	return err
+	result, err := r.db.Exec(`UPDATE xxl_job_group SET app_name=?, title=?, address_type=?, address_list=?, registry_list=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, group.AppName, group.Title, group.AddressType, group.AddressList, group.RegistryList, group.ID)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *Repository) DeleteGroup(id int64) error {
@@ -306,9 +326,19 @@ func (r *Repository) SaveJob(job *model.JobInfo) error {
 		job.ID = id
 		return nil
 	}
-	_, err := r.db.Exec(`UPDATE xxl_job_info SET job_group=?, job_desc=?, author=?, alarm_email=?, schedule_type=?, schedule_conf=?, misfire_strategy=?, executor_route_strategy=?, executor_handler=?, executor_param=?, executor_block_strategy=?, executor_timeout=?, executor_fail_retry_count=?, glue_type=?, child_jobid=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`,
+	result, err := r.db.Exec(`UPDATE xxl_job_info SET job_group=?, job_desc=?, author=?, alarm_email=?, schedule_type=?, schedule_conf=?, misfire_strategy=?, executor_route_strategy=?, executor_handler=?, executor_param=?, executor_block_strategy=?, executor_timeout=?, executor_fail_retry_count=?, glue_type=?, child_jobid=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`,
 		job.JobGroup, job.JobDesc, job.Author, job.AlarmEmail, job.ScheduleType, job.ScheduleConf, job.MisfireStrategy, job.ExecutorRouteStrategy, job.ExecutorHandler, job.ExecutorParam, job.ExecutorBlockStrategy, job.ExecutorTimeout, job.ExecutorFailRetryCount, job.GlueType, job.ChildJobID, job.ID)
-	return err
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (r *Repository) SaveGlue(glue model.JobGlue) error {
