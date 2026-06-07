@@ -110,6 +110,11 @@ export interface KillLogResult {
   summary?: string;
 }
 
+export interface JobStatusResult {
+  id: number;
+  status: 'started' | 'stopped';
+}
+
 export interface LogReport {
   id: number;
   triggerDay: string;
@@ -213,12 +218,14 @@ export async function deleteJob(id: number) {
   await api.delete(`/api/jobs/${id}`);
 }
 
-export async function startJob(id: number) {
-  await api.post(`/api/jobs/${id}/start`);
+export async function startJob(id: number): Promise<JobStatusResult> {
+  const { data } = await api.post(`/api/jobs/${id}/start`);
+  return unwrapItemData<JobStatusResult>(data);
 }
 
-export async function stopJob(id: number) {
-  await api.post(`/api/jobs/${id}/stop`);
+export async function stopJob(id: number): Promise<JobStatusResult> {
+  const { data } = await api.post(`/api/jobs/${id}/stop`);
+  return unwrapItemData<JobStatusResult>(data);
 }
 
 export interface TriggerJobPayload {

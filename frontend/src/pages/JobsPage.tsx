@@ -160,6 +160,17 @@ function renderTriggerStatus(t: ReturnType<typeof useLocaleText>, status?: strin
   }
 }
 
+function renderJobOperationStatus(t: ReturnType<typeof useLocaleText>, status?: 'started' | 'stopped') {
+  switch (status) {
+    case 'started':
+      return t.started;
+    case 'stopped':
+      return t.stopped;
+    default:
+      return status || t.unknownStatus;
+  }
+}
+
 function resolveLogStatusText(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
   if (triggerCode !== 200) {
     return t.pending;
@@ -566,11 +577,27 @@ export function JobsPage() {
             <Space wrap>
               <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
               {record.triggerStatus === 1 ? (
-                <Popconfirm title={t.stop} onConfirm={() => record.id && stopMutation.mutate(record.id, { onSuccess: () => message.success(t.stopped) })}>
+                <Popconfirm
+                  title={t.stop}
+                  onConfirm={() =>
+                    record.id &&
+                    stopMutation.mutate(record.id, {
+                      onSuccess: (result) => message.success(renderJobOperationStatus(t, result.status))
+                    })
+                  }
+                >
                   <Button type="link">{t.stop}</Button>
                 </Popconfirm>
               ) : (
-                <Popconfirm title={t.start} onConfirm={() => record.id && startMutation.mutate(record.id, { onSuccess: () => message.success(t.started) })}>
+                <Popconfirm
+                  title={t.start}
+                  onConfirm={() =>
+                    record.id &&
+                    startMutation.mutate(record.id, {
+                      onSuccess: (result) => message.success(renderJobOperationStatus(t, result.status))
+                    })
+                  }
+                >
                   <Button type="link">{t.start}</Button>
                 </Popconfirm>
               )}
