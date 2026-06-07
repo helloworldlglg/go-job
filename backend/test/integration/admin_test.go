@@ -211,10 +211,29 @@ func TestLegacyLogoutAliasClearsCookie(t *testing.T) {
 	}
 	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
 
-	req, _ := http.NewRequest(http.MethodPost, "/auth/logout", nil)
+	req, _ := http.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("modern logout without auth: want 401 got %d", resp.StatusCode)
+	}
+	var unauthorizedBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&unauthorizedBody); err != nil {
+		t.Fatal(err)
+	}
+	if unauthorizedBody.Code != 401 || unauthorizedBody.Msg != "未登录或会话已过期" {
+		t.Fatalf("unexpected modern logout unauthorized response: %+v", unauthorizedBody)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/auth/logout", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-CSRF-Token", csrfToken)
-	resp, err := app.Test(req)
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
