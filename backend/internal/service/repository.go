@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/mattn/go-sqlite3"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/qingfang/go-job/backend/internal/model"
@@ -168,11 +169,17 @@ func (r *Repository) RegisterExecutor(appName, address string) error {
 	}
 	_, err := r.db.Exec(`INSERT INTO xxl_job_registry(registry_group, registry_key, registry_value, update_time) VALUES ('EXECUTOR', ?, ?, CURRENT_TIMESTAMP)
 		ON CONFLICT(registry_group, registry_key, registry_value) DO UPDATE SET update_time=CURRENT_TIMESTAMP`, appName, address)
+	if isSQLiteBusy(err) {
+		return nil
+	}
 	return err
 }
 
 func (r *Repository) PruneExpiredRegistries(cutoff time.Time) error {
 	_, err := r.db.Exec(`DELETE FROM xxl_job_registry WHERE update_time < ?`, cutoff.Format("2006-01-02 15:04:05"))
+	if isSQLiteBusy(err) {
+		return nil
+	}
 	return err
 }
 
@@ -247,6 +254,13 @@ func (r *Repository) GetGroup(id int64) (*model.JobGroup, error) {
 	var row model.JobGroup
 	if err := r.db.Get(&row, `SELECT * FROM xxl_job_group WHERE id = ?`, id); err != nil {
 		return nil, err
+	}
+	registryByApp, err := r.activeRegistryByApp(time.Now().Add(-r.registryTTL))
+	if err != nil {
+		return nil, err
+	}
+	if registryList := registryByApp[row.AppName]; registryList != "" {
+		row.RegistryList = registryList
 	}
 	return &row, nil
 }
@@ -642,4 +656,26 @@ func (r *Repository) ReportOverview() (*model.LogReportOverview, error) {
 		overview.Range.EarliestTriggerDay = &earliest.TriggerDay
 	}
 	return overview, nil
+}
+
+func (r *Repository) CreateAlertHistory(row model.AlertHistory) error {
+	_, err := r.db.Exec(`INSERT INTO alert_history(channel, target, job_id, job_desc, log_id, executor_address, handle_code, handle_msg, status, response_body)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		row.Channel, row.Target, row.JobID, row.JobDesc, row.LogID, row.ExecutorAddress, row.HandleCode, row.HandleMsg, row.Status, row.ResponseBody)
+	return err
+}
+
+func (r *Repository) ListAlertHistory() ([]model.AlertHistory, error) {
+	var rows []model.AlertHistory
+	err := r.db.Select(&rows, `SELECT id, channel, target, job_id, job_desc, log_id, executor_address, handle_code, handle_msg, status, response_body, created_at
+		FROM alert_history ORDER BY id DESC LIMIT 200`)
+	return rows, err
+}
+
+func isSQLiteBusy(err error) bool {
+	if err == nil {
+		return false
+	}
+	var sqliteErr sqlite3.Error
+	return errors.As(err, &sqliteErr) && (sqliteErr.Code == sqlite3.ErrBusy || sqliteErr.Code == sqlite3.ErrLocked)
 }

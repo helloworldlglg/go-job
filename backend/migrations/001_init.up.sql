@@ -96,9 +96,24 @@ CREATE TABLE IF NOT EXISTS audit_log (
   detail TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS alert_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel VARCHAR(32) NOT NULL,
+  target VARCHAR(255) NOT NULL DEFAULT '',
+  job_id INTEGER NOT NULL,
+  job_desc VARCHAR(255) NOT NULL DEFAULT '',
+  log_id INTEGER NOT NULL DEFAULT 0,
+  executor_address VARCHAR(255) NOT NULL DEFAULT '',
+  handle_code INTEGER NOT NULL DEFAULT 0,
+  handle_msg TEXT NOT NULL DEFAULT '',
+  status VARCHAR(32) NOT NULL DEFAULT 'sent',
+  response_body TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS idx_xxl_job_info_group ON xxl_job_info(job_group);
 CREATE INDEX IF NOT EXISTS idx_xxl_job_log_job ON xxl_job_log(job_id, trigger_time);
 CREATE INDEX IF NOT EXISTS idx_xxl_job_log_report_day ON xxl_job_log_report(trigger_day);
 CREATE INDEX IF NOT EXISTS idx_xxl_job_registry_key ON xxl_job_registry(registry_key, update_time);
 CREATE INDEX IF NOT EXISTS idx_xxl_job_log_glue_job ON xxl_job_log_glue(job_id, update_time);
 CREATE INDEX IF NOT EXISTS idx_audit_log_actor_time ON audit_log(actor, created_at);
+CREATE INDEX IF NOT EXISTS idx_alert_history_job_time ON alert_history(job_id, created_at);

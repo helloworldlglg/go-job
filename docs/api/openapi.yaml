@@ -679,6 +679,77 @@ paths:
                 $ref: "#/components/schemas/EnvelopeReportList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/alerts:
+    get:
+      summary: List alert history rows
+      responses:
+        "200":
+          description: Alert delivery history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeAlertHistoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/alerts/mock:
+    post:
+      summary: Insert a mock alert history row
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertHistory"
+      responses:
+        "200":
+          description: Mock alert inserted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeEntityMutation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/alerts/test:
+    post:
+      summary: Send a test alert through webhook or smtp
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, target]
+              properties:
+                channel:
+                  type: string
+                  description: webhook | smtp | dingtalk | wecom
+                target:
+                  type: string
+      responses:
+        "200":
+          description: Test alert sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeEntityMutation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/system-config:
     get:
       summary: List system configuration items
@@ -1534,6 +1605,48 @@ components:
         updateTime:
           type: string
           format: date-time
+    AlertHistory:
+      type: object
+      required: [id, channel, target, jobId, jobDesc, logId, executorAddress, handleCode, handleMsg, status, responseBody, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        channel:
+          type: string
+        target:
+          type: string
+        jobId:
+          type: integer
+          format: int64
+        jobDesc:
+          type: string
+        logId:
+          type: integer
+          format: int64
+        executorAddress:
+          type: string
+        handleCode:
+          type: integer
+        handleMsg:
+          type: string
+        status:
+          type: string
+        responseBody:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    EnvelopeAlertHistoryList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertHistory"
     EnvelopeReportList:
       type: object
       required: [code, data]

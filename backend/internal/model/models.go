@@ -115,3 +115,18 @@ type SystemConfig struct {
 	CreatedAt time.Time `db:"created_at" json:"createdAt"`
 	UpdatedAt time.Time `db:"updated_at" json:"updatedAt"`
 }
+
+type AlertHistory struct {
+	ID              int64     `db:"id" json:"id"`
+	Channel         string    `db:"channel" json:"channel"`
+	Target          string    `db:"target" json:"target"`
+	JobID           int64     `db:"job_id" json:"jobId"`
+	JobDesc         string    `db:"job_desc" json:"jobDesc"`
+	LogID           int64     `db:"log_id" json:"logId"`
+	ExecutorAddress string    `db:"executor_address" json:"executorAddress"`
+	HandleCode      int       `db:"handle_code" json:"handleCode"`
+	HandleMsg       string    `db:"handle_msg" json:"handleMsg"`
+	Status          string    `db:"status" json:"status"`
+	ResponseBody    string    `db:"response_body" json:"responseBody"`
+	CreatedAt       time.Time `db:"created_at" json:"createdAt"`
+}

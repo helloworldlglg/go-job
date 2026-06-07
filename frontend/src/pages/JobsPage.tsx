@@ -194,6 +194,7 @@ export function JobsPage() {
   const [open, setOpen] = useState(false);
   const [triggerJobRecord, setTriggerJobRecord] = useState<JobInfo | null>(null);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
+  const [diffTarget, setDiffTarget] = useState<JobGlue | null>(null);
   const [editingJob, setEditingJob] = useState<JobInfo | null>(null);
   const [filters, setFilters] = useState<JobListFilters>({});
   const [nextTriggerTimes, setNextTriggerTimes] = useState<string[]>([]);
@@ -236,6 +237,25 @@ export function JobsPage() {
       message.success(result.summary || t.saveSuccess);
     },
     onError: (error) => message.error(getErrorMessage(error, t.saveGlueFailed))
+  });
+  const rollbackGlueMutation = useMutation({
+    mutationFn: (record: JobGlue) => saveJobGlue(glueJobID, {
+      glueType: record.glueType,
+      glueSource: record.glueSource,
+      glueRemark: `${t.rollbackToVersion(record.id)}`
+    }),
+    onSuccess: (result, record) => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['jobGlue', glueJobID] });
+      queryClient.invalidateQueries({ queryKey: ['jobGlueHistory', glueJobID] });
+      glueForm.setFieldsValue({
+        glueType: record.glueType,
+        glueSource: record.glueSource,
+        glueRemark: `${t.rollbackToVersion(record.id)}`
+      });
+      message.success(result.summary || t.rollbackSuccess);
+    },
+    onError: (error) => message.error(getErrorMessage(error, t.rollbackGlueFailed))
   });
   const deleteMutation = useMutation({
     mutationFn: deleteJob,
@@ -1019,9 +1039,59 @@ export function JobsPage() {
                   {t.backfill}
                 </Button>
               )
+            },
+            {
+              title: t.compareRollback,
+              render: (_, record) => (
+                <Space>
+                  <Button type="link" onClick={() => setDiffTarget(record)}>
+                    {t.viewDiff}
+                  </Button>
+                  <Popconfirm
+                    title={t.rollbackConfirmTitle}
+                    description={t.rollbackConfirmDescription(record.id)}
+                    onConfirm={() => rollbackGlueMutation.mutate(record)}
+                    okText={t.rollbackNow}
+                    cancelText={t.cancel}
+                  >
+                    <Button type="link" danger loading={rollbackGlueMutation.isPending && rollbackGlueMutation.variables?.id === record.id}>
+                      {t.rollback}
+                    </Button>
+                  </Popconfirm>
+                </Space>
+              )
             }
           ]}
         />
+      </Modal>
+      <Modal
+        title={diffTarget ? t.diffVersionTitle(diffTarget.id) : t.viewDiff}
+        open={Boolean(diffTarget)}
+        footer={null}
+        onCancel={() => setDiffTarget(null)}
+        width={960}
+      >
+        {diffTarget ? (
+          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Typography.Text type="secondary">{t.diffHint}</Typography.Text>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <Card size="small" title={t.currentEditorVersion}>
+                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  <Typography.Text>{`${t.runMode}: ${glueForm.getFieldValue('glueType') || '-'}`}</Typography.Text>
+                  <Typography.Text>{`${t.remark}: ${glueForm.getFieldValue('glueRemark') || t.noRemark}`}</Typography.Text>
+                  <pre className="log-viewer">{glueForm.getFieldValue('glueSource') || t.noSourceCode}</pre>
+                </Space>
+              </Card>
+              <Card size="small" title={t.historyVersion(diffTarget.id)}>
+                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  <Typography.Text>{`${t.runMode}: ${diffTarget.glueType || '-'}`}</Typography.Text>
+                  <Typography.Text>{`${t.remark}: ${diffTarget.glueRemark || t.noRemark}`}</Typography.Text>
+                  <pre className="log-viewer">{diffTarget.glueSource || t.noSourceCode}</pre>
+                </Space>
+              </Card>
+            </div>
+          </Space>
+        ) : null}
       </Modal>
     </>
   );

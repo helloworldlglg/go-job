@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -79,6 +80,9 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Get("/logs/:id/rolling", h.rollingLog)
 	api.Get("/logs/:id/stream", h.streamLog)
 	api.Get("/reports", h.reports)
+	api.Get("/alerts", h.requireAdmin, h.alerts)
+	api.Post("/alerts/mock", h.requireAdmin, h.mockAlert)
+	api.Post("/alerts/test", h.requireAdmin, h.testAlert)
 
 	legacy := app.Group("", h.requireAuth)
 	legacy.All("/chartInfo", h.reports)
@@ -176,6 +180,8 @@ func (h Handler) systemConfig(c *fiber.Ctx) error {
 		{"key": "scheduler.enabled", "value": strconv.FormatBool(h.cfg.Scheduler.Enabled), "source": "runtime"},
 		{"key": "scheduler.maxConcurrentTriggers", "value": strconv.Itoa(h.cfg.Scheduler.MaxConcurrentTriggers), "source": "runtime"},
 		{"key": "alert.webhookURL", "value": h.cfg.Alert.WebhookURL, "source": "runtime"},
+		{"key": "alert.dingTalkWebhookURL", "value": h.cfg.Alert.DingTalkWebhookURL, "source": "runtime"},
+		{"key": "alert.wecomWebhookURL", "value": h.cfg.Alert.WeComWebhookURL, "source": "runtime"},
 		{"key": "alert.smtpHost", "value": h.cfg.Alert.SMTPHost, "source": "runtime"},
 		{"key": "alert.smtpPort", "value": strconv.Itoa(h.cfg.Alert.SMTPPort), "source": "runtime"},
 		{"key": "alert.smtpUsername", "value": h.cfg.Alert.SMTPUsername, "source": "runtime"},
@@ -201,7 +207,7 @@ func (h Handler) saveSystemConfig(c *fiber.Ctx) error {
 	req.Key = strings.TrimSpace(req.Key)
 	switch req.Key {
 	case "executor.token", "executor.registryTTLSeconds", "scheduler.enabled", "scheduler.maxConcurrentTriggers",
-		"alert.webhookURL", "alert.smtpHost", "alert.smtpPort", "alert.smtpUsername", "alert.smtpFrom", "alert.retryCount":
+		"alert.webhookURL", "alert.dingTalkWebhookURL", "alert.wecomWebhookURL", "alert.smtpHost", "alert.smtpPort", "alert.smtpUsername", "alert.smtpFrom", "alert.retryCount":
 	default:
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "不支持的系统配置项"})
 	}
@@ -1230,6 +1236,77 @@ func (h Handler) reports(c *fiber.Ctx) error {
 			"latest":  overview.Latest,
 		},
 	})
+}
+
+func (h Handler) alerts(c *fiber.Ctx) error {
+	rows, err := h.repo.ListAlertHistory()
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func (h Handler) mockAlert(c *fiber.Ctx) error {
+	var req struct {
+		Channel         string `json:"channel"`
+		Target          string `json:"target"`
+		JobID           int64  `json:"jobId"`
+		JobDesc         string `json:"jobDesc"`
+		LogID           int64  `json:"logId"`
+		ExecutorAddress string `json:"executorAddress"`
+		HandleCode      int    `json:"handleCode"`
+		HandleMsg       string `json:"handleMsg"`
+		Status          string `json:"status"`
+		ResponseBody    string `json:"responseBody"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	if strings.TrimSpace(req.Channel) == "" {
+		req.Channel = "mock"
+	}
+	if strings.TrimSpace(req.Status) == "" {
+		req.Status = "sent"
+	}
+	if err := h.repo.CreateAlertHistory(model.AlertHistory{
+		Channel:         strings.TrimSpace(req.Channel),
+		Target:          strings.TrimSpace(req.Target),
+		JobID:           req.JobID,
+		JobDesc:         strings.TrimSpace(req.JobDesc),
+		LogID:           req.LogID,
+		ExecutorAddress: strings.TrimSpace(req.ExecutorAddress),
+		HandleCode:      req.HandleCode,
+		HandleMsg:       strings.TrimSpace(req.HandleMsg),
+		Status:          strings.TrimSpace(req.Status),
+		ResponseBody:    strings.TrimSpace(req.ResponseBody),
+	}); err != nil {
+		return err
+	}
+	summary := "Mock 通知已记录"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "summary": summary}, "content": summary, "msg": summary})
+}
+
+func (h Handler) testAlert(c *fiber.Ctx) error {
+	var req struct {
+		Channel string `json:"channel"`
+		Target  string `json:"target"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
+	}
+	channel := strings.ToLower(strings.TrimSpace(req.Channel))
+	target := strings.TrimSpace(req.Target)
+	if channel == "" {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "channel 必填"})
+	}
+	if target == "" {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "target 必填"})
+	}
+	if err := trigger.NewRunner(h.cfg, h.repo).SendTestAlert(channel, target); err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "测试发送失败: " + err.Error()})
+	}
+	summary := "测试通知已发送"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "summary": summary}, "content": summary, "msg": summary})
 }
 
 func firstRequestValue(c *fiber.Ctx, name string) string {

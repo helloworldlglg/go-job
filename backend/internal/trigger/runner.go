@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"io"
 	"html"
 	"math/rand"
 	"net/http"
@@ -236,6 +237,12 @@ func (r Runner) sendFailureAlert(job model.JobInfo, logRow *model.JobLog, code i
 		return r.sendWebhookAlert(payload)
 	})
 	r.retryAlertDelivery(func() error {
+		return r.sendChannelWebhookAlert("dingtalk", r.cfg.Alert.DingTalkWebhookURL, payload)
+	})
+	r.retryAlertDelivery(func() error {
+		return r.sendChannelWebhookAlert("wecom", r.cfg.Alert.WeComWebhookURL, payload)
+	})
+	r.retryAlertDelivery(func() error {
 		return r.sendSMTPAlert(payload)
 	})
 }
@@ -250,14 +257,18 @@ func (r Runner) retryAlertDelivery(send func() error) {
 }
 
 func (r Runner) sendWebhookAlert(payload AlertPayload) error {
-	if r.cfg.Alert.WebhookURL == "" {
+	return r.sendChannelWebhookAlert("webhook", r.cfg.Alert.WebhookURL, payload)
+}
+
+func (r Runner) sendChannelWebhookAlert(channel string, webhookURL string, payload AlertPayload) error {
+	if webhookURL == "" {
 		return nil
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequest(http.MethodPost, r.cfg.Alert.WebhookURL, bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, webhookURL, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -265,12 +276,49 @@ func (r Runner) sendWebhookAlert(payload AlertPayload) error {
 	client := http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
+		_ = r.repo.CreateAlertHistory(model.AlertHistory{
+			Channel:         channel,
+			Target:          webhookURL,
+			JobID:           payload.JobID,
+			JobDesc:         payload.JobDesc,
+			LogID:           payload.LogID,
+			ExecutorAddress: payload.ExecutorAddress,
+			HandleCode:      payload.HandleCode,
+			HandleMsg:       payload.HandleMsg,
+			Status:          "failed",
+			ResponseBody:    err.Error(),
+		})
 		return err
 	}
 	defer resp.Body.Close()
+	responseBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_ = r.repo.CreateAlertHistory(model.AlertHistory{
+			Channel:         channel,
+			Target:          webhookURL,
+			JobID:           payload.JobID,
+			JobDesc:         payload.JobDesc,
+			LogID:           payload.LogID,
+			ExecutorAddress: payload.ExecutorAddress,
+			HandleCode:      payload.HandleCode,
+			HandleMsg:       payload.HandleMsg,
+			Status:          "failed",
+			ResponseBody:    string(responseBody),
+		})
 		return fmt.Errorf("alert webhook returned status %d", resp.StatusCode)
 	}
+	_ = r.repo.CreateAlertHistory(model.AlertHistory{
+		Channel:         channel,
+		Target:          webhookURL,
+		JobID:           payload.JobID,
+		JobDesc:         payload.JobDesc,
+		LogID:           payload.LogID,
+		ExecutorAddress: payload.ExecutorAddress,
+		HandleCode:      payload.HandleCode,
+		HandleMsg:       payload.HandleMsg,
+		Status:          "sent",
+		ResponseBody:    string(responseBody),
+	})
 	return nil
 }
 
@@ -283,7 +331,26 @@ func (r Runner) sendSMTPAlert(payload AlertPayload) error {
 	if r.cfg.Alert.SMTPUsername != "" {
 		auth = smtp.PlainAuth("", r.cfg.Alert.SMTPUsername, r.cfg.Alert.SMTPPassword, r.cfg.Alert.SMTPHost)
 	}
-	return smtp.SendMail(addr, auth, r.cfg.Alert.SMTPFrom, payload.AlarmEmails, []byte(alertMailMessage(r.cfg.Alert.SMTPFrom, payload)))
+	err := smtp.SendMail(addr, auth, r.cfg.Alert.SMTPFrom, payload.AlarmEmails, []byte(alertMailMessage(r.cfg.Alert.SMTPFrom, payload)))
+	status := "sent"
+	response := ""
+	if err != nil {
+		status = "failed"
+		response = err.Error()
+	}
+	_ = r.repo.CreateAlertHistory(model.AlertHistory{
+		Channel:         "smtp",
+		Target:          strings.Join(payload.AlarmEmails, ","),
+		JobID:           payload.JobID,
+		JobDesc:         payload.JobDesc,
+		LogID:           payload.LogID,
+		ExecutorAddress: payload.ExecutorAddress,
+		HandleCode:      payload.HandleCode,
+		HandleMsg:       payload.HandleMsg,
+		Status:          status,
+		ResponseBody:    response,
+	})
+	return err
 }
 
 func alertMailMessage(from string, payload AlertPayload) string {
@@ -329,6 +396,31 @@ func alertMailHTML(payload AlertPayload) string {
 	return b.String()
 }
 
+func (r Runner) SendTestAlert(channel string, target string) error {
+	payload := AlertPayload{
+		JobID:           0,
+		JobDesc:         "system test alert",
+		LogID:           0,
+		ExecutorAddress: "manual-test",
+		AlarmEmails:     splitAlarmEmails(target),
+		HandleCode:      500,
+		HandleMsg:       "manual test alert",
+		TriggerTime:     time.Now().Format(time.RFC3339),
+	}
+	switch strings.ToLower(strings.TrimSpace(channel)) {
+	case "smtp", "email", "mail":
+		return r.sendSMTPAlert(payload)
+	case "dingtalk":
+		return r.sendChannelWebhookAlert("dingtalk", r.cfg.Alert.DingTalkWebhookURL, payload)
+	case "wecom":
+		return r.sendChannelWebhookAlert("wecom", r.cfg.Alert.WeComWebhookURL, payload)
+	case "webhook":
+		return r.sendWebhookAlert(payload)
+	default:
+		return fmt.Errorf("unsupported alert test channel: %s", channel)
+	}
+}
+
 func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string {
 	if len(addresses) == 0 {
 		return nil
@@ -356,7 +448,7 @@ func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string 
 		})
 	case "BUSYOVER":
 		return r.firstResponsiveAddress(addresses, func(client executorclient.ExecutorClient) bool {
-			ret, err := client.IdleBeat(protocol.IdleBeatParam{JobID: job.ID, LogID: logRow.ID})
+			ret, err := client.IdleBeat(protocol.IdleBeatParam{JobID: job.ID, LogID: 0})
 			return err == nil && ret.Code == 200
 		})
 	default:
