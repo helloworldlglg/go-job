@@ -785,7 +785,7 @@ func (h Handler) triggerJobID(c *fiber.Ctx, id int64) error {
 			return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
 		}
 	}
-	result, err := trigger.NewRunner(h.cfg, h.repo).TriggerWithOptions(id, trigger.ManualTriggerOptions{
+	result, err := trigger.NewRunner(h.cfg, h.repo).TriggerWithOptionsAsync(id, trigger.ManualTriggerOptions{
 		ExecutorParam: request.ExecutorParam,
 		AddressList:   request.AddressList,
 	})

@@ -22,7 +22,7 @@
 | 迁移执行器 | 上游 SQL / 启动初始化 | `backend/cmd/migrate`、`backend/internal/db` | In Progress |
 | 日志体系 | slf4j/logback | `backend/cmd/admin`、`backend/cmd/migrate`、`backend/cmd/executor-sample`、`backend/internal/scheduler` | In Progress |
 | 调度策略 | admin/core | `backend/internal/scheduler` 已支持 `FIX_RATE`、`FIX_DELAY` 和常见 6/7 字段 CRON 解析，后台并发受 `GO_JOB_SCHEDULER_MAX_CONCURRENT_TRIGGERS` 控制 | In Progress |
-| 路由策略 | core route | `backend/internal/trigger` 已支持手动地址/注册地址选路、`FIRST/LAST/ROUND/RANDOM/CONSISTENT_HASH/FAILOVER/BUSYOVER/SHARDING_BROADCAST` | In Progress |
+| 路由策略 | core route | `backend/internal/trigger` 已支持手动地址/注册地址选路、`FIRST/LAST/ROUND/RANDOM/CONSISTENT_HASH/FAILOVER/BUSYOVER/SHARDING_BROADCAST`；当前已有 `FAILOVER` 与广播分片真实运行证据，`BUSYOVER` 强证据仍待补 | In Progress |
 | 阻塞策略 | core/admin | 任务触发与示例执行器已实现 `SERIAL_EXECUTION`、`DISCARD_LATER`、`COVER_EARLY` | In Progress |
 | GLUE / 脚本任务 | admin/core | 后端已保存 GLUE 源码历史并触发下发最新源码；前端已提供编辑、历史回填和版本摘要；生产级沙箱与完整语言环境矩阵待补 | In Progress |
 | 日志和报表 | admin | 已实现日志查询、Rolling Log、本地 fallback、终止/清理、概览最近日志和日报统计页面；统计口径与上游 golden 对照待补 | In Progress |

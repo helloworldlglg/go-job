@@ -42,6 +42,13 @@ type Result struct {
 	Summary     string
 }
 
+type pendingExecution struct {
+	job            model.JobInfo
+	logRow         *model.JobLog
+	broadcastIndex int
+	broadcastTotal int
+}
+
 type AlertPayload struct {
 	JobID           int64    `json:"jobId"`
 	JobDesc         string   `json:"jobDesc"`
@@ -63,6 +70,61 @@ func (r Runner) Trigger(jobID int64) (Result, error) {
 
 func (r Runner) TriggerWithOptions(jobID int64, options ManualTriggerOptions) (Result, error) {
 	return r.trigger(jobID, 0, options)
+}
+
+func (r Runner) TriggerWithOptionsAsync(jobID int64, options ManualTriggerOptions) (Result, error) {
+	job, err := r.repo.GetJob(jobID)
+	if err != nil {
+		return Result{}, err
+	}
+	if strings.TrimSpace(options.ExecutorParam) != "" {
+		job.ExecutorParam = strings.TrimSpace(options.ExecutorParam)
+	}
+	addresses, err := r.repo.ExecutorAddresses(job.JobGroup)
+	if err != nil {
+		return Result{}, err
+	}
+	if strings.TrimSpace(options.AddressList) != "" {
+		addresses = normalizeAddressList(options.AddressList)
+	}
+	selectedAddresses := r.selectAddresses(*job, addresses)
+	if len(selectedAddresses) == 0 {
+		logRow, err := r.repo.CreateTriggerLogWithAddress(*job, "", "触发已创建")
+		if err != nil {
+			return Result{}, err
+		}
+		result := Result{Status: "no_executor", LogID: logRow.ID, LogIDs: []int64{logRow.ID}, Summary: "未找到可用执行器地址"}
+		if err := r.repo.UpdateLogHandle(logRow.ID, 500, "未找到可用执行器地址"); err != nil {
+			return result, err
+		}
+		r.sendFailureAlert(*job, logRow, 500, "未找到可用执行器地址")
+		return result, nil
+	}
+
+	result := Result{Status: "triggered"}
+	pending := make([]pendingExecution, 0, len(selectedAddresses))
+	for index, address := range selectedAddresses {
+		triggerMsg := "触发已创建"
+		if len(selectedAddresses) > 1 {
+			triggerMsg = fmt.Sprintf("分片触发已创建 %d/%d", index+1, len(selectedAddresses))
+		}
+		logRow, err := r.repo.CreateTriggerLogWithAddress(*job, address, triggerMsg)
+		if err != nil {
+			return result, err
+		}
+		if result.LogID == 0 {
+			result.LogID = logRow.ID
+		}
+		result.LogIDs = append(result.LogIDs, logRow.ID)
+		pending = append(pending, pendingExecution{
+			job:            *job,
+			logRow:         logRow,
+			broadcastIndex: index,
+			broadcastTotal: len(selectedAddresses),
+		})
+	}
+	go r.finishPendingExecutions(pending)
+	return result, nil
 }
 
 func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (Result, error) {
@@ -182,6 +244,43 @@ func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (R
 		result.Status = "broadcast_handled"
 	}
 	return result, nil
+}
+
+func (r Runner) finishPendingExecutions(pending []pendingExecution) {
+	if len(pending) == 0 {
+		return
+	}
+	allSucceeded := true
+	messages := make([]string, 0, len(pending))
+	for _, item := range pending {
+		status, code, msg := r.runExecutor(&item.job, item.logRow, item.broadcastIndex, item.broadcastTotal)
+		if status != "handled" {
+			allSucceeded = false
+		}
+		messages = append(messages, fmt.Sprintf("%s: %s", item.logRow.ExecutorAddress, status))
+		if err := r.repo.UpdateLogHandle(item.logRow.ID, code, msg); err != nil {
+			continue
+		}
+		if code != 200 {
+			r.sendFailureAlert(item.job, item.logRow, code, msg)
+		}
+	}
+	if len(pending) <= 1 || !allSucceeded {
+		return
+	}
+	broadcastSummary := formatBroadcastSummary(messages)
+	for _, item := range pending {
+		logRow, err := r.repo.GetLog(item.logRow.ID)
+		if err != nil {
+			continue
+		}
+		handleMsg := strings.TrimSpace(logRow.HandleMsg)
+		if handleMsg != "" {
+			handleMsg += "\n\n"
+		}
+		handleMsg += broadcastSummary
+		_ = r.repo.UpdateLogHandle(logRow.ID, logRow.HandleCode, handleMsg)
+	}
 }
 
 func formatChildTriggerSummary(childIDs []int64, childLogIDs []int64) string {
@@ -571,9 +670,12 @@ func (r Runner) runExecutor(job *model.JobInfo, logRow *model.JobLog, broadcastI
 }
 
 func (r Runner) executorClient(job *model.JobInfo, logRow *model.JobLog) executorclient.ExecutorClient {
-	timeout := 5 * time.Second
+	timeout := r.cfg.Executor.RunRequestTimeout()
 	if job.ExecutorTimeout > 0 {
-		timeout = time.Duration(job.ExecutorTimeout) * time.Second
+		jobTimeout := time.Duration(job.ExecutorTimeout) * time.Second
+		if jobTimeout > timeout {
+			timeout = jobTimeout + 2*time.Second
+		}
 	}
 	return executorclient.ExecutorClient{
 		BaseURL: logRow.ExecutorAddress,

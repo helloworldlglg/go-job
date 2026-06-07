@@ -450,7 +450,12 @@ func (r *Repository) ExecutorAddresses(groupID int64) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if addresses := splitAddresses(group.AddressList); len(addresses) > 0 {
+	if group.AddressType == 1 {
+		if addresses := splitAddressesKeepDuplicates(group.AddressList); len(addresses) > 0 {
+			return addresses, nil
+		}
+	}
+	if addresses := splitAddresses(group.AddressList); len(addresses) > 0 && strings.TrimSpace(group.RegistryList) == "" {
 		return addresses, nil
 	}
 	if addresses := splitAddresses(group.RegistryList); len(addresses) > 0 {
@@ -499,9 +504,20 @@ func (r *Repository) AddressUsageStats(groupID, jobID int64, addresses []string)
 }
 
 func splitAddresses(addresses string) []string {
-	return uniqueAddresses(strings.FieldsFunc(addresses, func(r rune) bool {
+	return uniqueAddresses(splitAddressesKeepDuplicates(addresses))
+}
+
+func splitAddressesKeepDuplicates(addresses string) []string {
+	parts := strings.FieldsFunc(addresses, func(r rune) bool {
 		return r == ',' || r == '\n' || r == '\r' || r == ';'
-	}))
+	})
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if address := strings.TrimSpace(part); address != "" {
+			result = append(result, address)
+		}
+	}
+	return result
 }
 
 func uniqueAddresses(parts []string) []string {

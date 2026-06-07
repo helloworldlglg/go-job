@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
@@ -19,6 +20,19 @@ func Connect(cfg config.DatabaseConfig) (*sqlx.DB, error) {
 	database, err := sqlx.Connect(cfg.Driver, cfg.DSN)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.Driver == "sqlite3" {
+		database.SetMaxOpenConns(1)
+		database.SetMaxIdleConns(1)
+		database.SetConnMaxLifetime(0)
+		if _, err := database.Exec(`PRAGMA busy_timeout = 5000`); err != nil {
+			return nil, err
+		}
+		if _, err := database.Exec(`PRAGMA foreign_keys = ON`); err != nil {
+			return nil, err
+		}
+	} else {
+		database.SetConnMaxLifetime(30 * time.Minute)
 	}
 	return database, nil
 }

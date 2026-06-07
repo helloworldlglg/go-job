@@ -37,6 +37,7 @@ type SampleServer struct {
 	mu      sync.Mutex
 	running map[string]*runningJob
 	logs    map[int64][]string
+	failOnce map[string]bool
 	cancel  context.CancelFunc
 }
 
@@ -58,7 +59,7 @@ func runningKey(jobID, logID int64) string {
 
 func NewSampleServer(cfg SampleConfig) *SampleServer {
 	app := fiber.New(fiber.Config{AppName: "go-job-executor-sample"})
-	s := &SampleServer{cfg: cfg, app: app, running: map[string]*runningJob{}, logs: map[int64][]string{}}
+	s := &SampleServer{cfg: cfg, app: app, running: map[string]*runningJob{}, logs: map[int64][]string{}, failOnce: map[string]bool{}}
 	app.Post("/beat", s.auth, func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"code": 200, "msg": "success"})
 	})
@@ -176,12 +177,27 @@ func (s *SampleServer) execute(c *fiber.Ctx, param protocol.TriggerParam, state 
 			return c.JSON(fiber.Map{"code": 500, "msg": "job killed"})
 		}
 	}
+	if failOnceKey := sampleFailOnceKey(param.ExecutorParams); failOnceKey != "" && s.shouldFailOnce(failOnceKey) {
+		msg := "sample handler failed once"
+		s.appendLog(param.LogID, msg)
+		return c.JSON(fiber.Map{"code": 500, "msg": msg})
+	}
 	if isGlueScript(param.GlueType) {
 		code, msg := s.executeGlue(ctx, param)
 		return c.JSON(fiber.Map{"code": code, "msg": msg})
 	}
 	s.appendLog(param.LogID, "sample handler executed")
 	return c.JSON(fiber.Map{"code": 200, "msg": "sample handler executed"})
+}
+
+func (s *SampleServer) shouldFailOnce(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failOnce[key] {
+		return false
+	}
+	s.failOnce[key] = true
+	return true
 }
 
 func (s *SampleServer) executeGlue(ctx context.Context, param protocol.TriggerParam) (int, string) {
@@ -393,6 +409,19 @@ func sampleRunDuration(params string) time.Duration {
 		}
 	}
 	return 0
+}
+
+func sampleFailOnceKey(params string) string {
+	for _, part := range strings.FieldsFunc(params, func(r rune) bool {
+		return r == '&' || r == ',' || r == ';' || r == '\n' || r == '\r'
+	}) {
+		key, value, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok || strings.TrimSpace(key) != "failOnceKey" {
+			continue
+		}
+		return strings.TrimSpace(value)
+	}
+	return ""
 }
 
 func (s *SampleServer) Addr() string {

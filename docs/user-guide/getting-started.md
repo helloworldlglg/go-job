@@ -56,6 +56,7 @@ npm run dev
 - `GO_JOB_ADMIN_USER`
 - `GO_JOB_ADMIN_PASSWORD`
 - `GO_JOB_EXECUTOR_TOKEN`
+- `GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS`
 - `GO_JOB_ADMIN_URL`
 
 完整配置说明见 README 和 `backend/internal/config/config.go`。

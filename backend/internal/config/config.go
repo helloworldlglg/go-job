@@ -38,6 +38,7 @@ type AdminConfig struct {
 type ExecutorConfig struct {
 	Token              string
 	RegistryTTLSeconds int
+	RunRequestTimeoutSeconds int
 }
 
 type SchedulerConfig struct {
@@ -77,6 +78,7 @@ func Load() Config {
 		Executor: ExecutorConfig{
 			Token:              env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
 			RegistryTTLSeconds: envInt("GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS", 90),
+			RunRequestTimeoutSeconds: envInt("GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS", 30),
 		},
 		Scheduler: SchedulerConfig{
 			Enabled:               env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
@@ -101,6 +103,13 @@ func (c ExecutorConfig) RegistryTTL() time.Duration {
 		return 90 * time.Second
 	}
 	return time.Duration(c.RegistryTTLSeconds) * time.Second
+}
+
+func (c ExecutorConfig) RunRequestTimeout() time.Duration {
+	if c.RunRequestTimeoutSeconds <= 0 {
+		return 30 * time.Second
+	}
+	return time.Duration(c.RunRequestTimeoutSeconds) * time.Second
 }
 
 func (c SchedulerConfig) TriggerConcurrency() int {

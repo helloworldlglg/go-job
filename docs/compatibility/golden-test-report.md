@@ -225,6 +225,189 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
 - 登录与核心只读 API 命令
 - 示例执行器协议命令 `beat` / `run` / `log` / `idleBeat`
 
+## 当前长任务触发兼容结论
+
+2026-06-07 追加实测了一条长任务场景：
+
+1. 创建任务
+   - `jobDesc=long run success job`
+   - `executorParam=sleepMillis=5000`
+2. 手动触发
+   - `POST /api/jobs/1/trigger`
+   - 返回 `status=handled`
+3. 查询日志详情
+   - `GET /api/logs/1`
+   - 返回 `handleCode=200`
+   - 返回 `handleMsg=第1次执行成功: sample handler executed`
+4. 查询 Rolling Log
+   - `GET /api/logs/1/rolling?fromLineNum=1`
+   - 可读取实际执行输出
+
+该样本修正并验证了一条关键兼容行为：
+
+- 管理端调用执行器 `/run` 时，不再因为默认 5 秒 HTTP client 超时而把 5 秒级长任务误判为失败。
+- 当前管理端会使用 `GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS` 作为执行器请求超时上限，默认 30 秒；若任务自身 `executorTimeout` 更大，则请求超时会至少覆盖该任务超时时间并额外预留 2 秒收口空间。
+
+## 当前人工终止链路结论
+
+2026-06-07 进一步实测了一条“运行中任务人工终止”链路：
+
+1. 创建长任务
+   - `jobDesc=kill flow fixed job`
+   - `executorParam=sleepMillis=15000`
+2. 手动触发
+   - `POST /api/jobs/1/trigger`
+   - 立即返回 `status=triggered`
+   - 返回 `logId=1`
+3. 触发后立即查询日志
+   - `GET /api/logs/1`
+   - 返回 `handleCode=0`
+   - `handleTime=null`
+   - 说明日志处于运行中窗口
+4. 人工终止
+   - `POST /api/logs/1/kill`
+   - 返回 `人工终止: success`
+5. 再次查询日志
+   - `GET /api/logs/1`
+   - 返回 `handleCode=500`
+   - 返回 `handleMsg=第1次执行失败: job killed`
+6. 查询 Rolling Log
+   - `GET /api/logs/1/rolling?fromLineNum=1`
+   - 最后可见 `sample handler killed`
+
+该样本证明：
+
+- 手动触发链路现在会先创建运行中日志并返回 `logId`，而不是同步等待执行器结束。
+- 管理端 `POST /api/logs/{id}/kill` 已能在运行中窗口真实终止 sample executor 中的长任务。
+- 终止后的日志状态、执行消息和滚动日志内容能够一致收敛到 `job killed`。
+
+## 当前阻塞策略链路结论
+
+2026-06-07 继续针对 sample executor 的阻塞策略做了两条运行时实测：
+
+### DISCARD_LATER
+
+1. 创建任务
+   - `jobDesc=discard later probe job`
+   - `executorBlockStrategy=DISCARD_LATER`
+   - `executorParam=sleepMillis=15000`
+2. 第一次触发
+   - 返回 `status=triggered`
+   - 首条日志进入运行中，`handleCode=0`
+3. 第二次触发
+   - 同一任务在上一条仍运行时再次触发
+   - 第二条日志立即结束
+   - `handleCode=500`
+   - `handleMsg=第1次执行失败: block strategy effect: DISCARD_LATER`
+
+### COVER_EARLY
+
+1. 创建任务
+   - `jobDesc=cover early probe job`
+   - `executorBlockStrategy=COVER_EARLY`
+   - `executorParam=sleepMillis=15000`
+2. 第一次触发
+   - 返回 `status=triggered`
+3. 第二次触发
+   - 在首条运行中时再次触发
+   - 首条日志被中断
+   - 首条日志 `handleCode=500`
+   - 首条日志 `handleMsg=第1次执行失败: job killed`
+   - 第二条日志重新进入运行中窗口，`handleCode=0`
+
+该样本证明：
+
+- `DISCARD_LATER` 已能在真实 Admin -> Executor 链路中拒绝后续运行中重入，并把拒绝结果写入新日志。
+- `COVER_EARLY` 已能在真实链路中终止旧执行并让新触发接管运行窗口。
+
+## 当前失败重试链路结论
+
+2026-06-07 追加实测了一条失败重试场景：
+
+1. 创建任务
+   - `jobDesc=retry probe job`
+   - `executorFailRetryCount=1`
+   - `executorParam=failOnceKey=retry-probe-1`
+2. 手动触发
+   - `POST /api/jobs/4/trigger`
+   - 返回 `status=triggered`
+3. 查询日志详情
+   - `GET /api/logs/6`
+   - 返回 `handleCode=200`
+   - 返回 `handleMsg`：
+     - `第1次执行失败: sample handler failed once`
+     - `第2次执行成功: sample handler executed`
+4. 查询 Rolling Log
+   - `GET /api/logs/6/rolling?fromLineNum=1`
+   - 返回顺序日志：
+     - `sample handler start`
+     - `sample handler failed once`
+     - `sample handler start`
+     - `sample handler executed`
+
+该样本证明：
+
+- Admin 触发器已在真实链路中执行 `executorFailRetryCount` 次数控制。
+- 第一次失败后会继续进行下一次执行尝试。
+- 最终日志详情和滚动日志都会保留重试链路中的逐次结果。
+
+说明：
+
+- 为了给重试链路提供可重复的运行时证据，sample executor 增加了一个仅用于样例执行器的参数语义：`failOnceKey=<key>`。
+- 同一 `failOnceKey` 第一次执行会返回失败，后续同 key 再执行会恢复成功；该能力只用于验证管理端的失败重试主链，不改变 Admin 对外 API 契约。
+
+## 当前广播分片链路结论
+
+2026-06-07 追加实测了一条广播分片场景：
+
+1. 创建执行器组
+   - `addressType=1`
+   - `addressList=http://127.0.0.1:9999,http://127.0.0.1:9999`
+2. 创建任务
+   - `jobDesc=broadcast fixed job`
+   - `executorRouteStrategy=SHARDING_BROADCAST`
+3. 手动触发
+   - `POST /api/jobs/1/trigger`
+   - 返回 `logIds=[1,2]`
+   - 返回 `status=triggered`
+4. 分别查询两条日志
+   - 第一条 `triggerMsg=分片触发已创建 1/2`
+   - 第二条 `triggerMsg=分片触发已创建 2/2`
+   - 两条日志都返回 `handleCode=200`
+   - 两条日志的 `handleMsg` 都包含广播摘要：
+     - `广播分片结果:`
+     - `1. http://127.0.0.1:9999: handled`
+     - `2. http://127.0.0.1:9999: handled`
+
+该样本证明：
+
+- `SHARDING_BROADCAST` 已能在真实链路中生成多条分片日志，而不是退化成单次触发。
+- 手动地址模式下，管理端已优先使用 `addressType=1/addressList`，不会被自动注册地址覆盖。
+- 广播场景下重复地址不再被错误去重，能够保留期望的分片数量。
+
+## 当前 FAILOVER 路由链路结论
+
+2026-06-07 追加实测了一条 FAILOVER 场景：
+
+1. 创建执行器组
+   - `addressType=1`
+   - `addressList=http://127.0.0.1:19999,http://127.0.0.1:10001`
+2. 创建任务
+   - `jobDesc=failover probe job`
+   - `executorRouteStrategy=FAILOVER`
+3. 手动触发
+   - `POST /api/jobs/2/trigger`
+4. 查询日志详情
+   - `GET /api/logs/3`
+   - 返回 `executorAddress=http://127.0.0.1:10001`
+   - 返回 `handleCode=200`
+   - 返回 `handleMsg=第1次执行成功: sample handler executed`
+
+该样本证明：
+
+- `FAILOVER` 已能在真实链路中跳过不可用地址 `127.0.0.1:19999`。
+- 管理端最终会选择健康的后备地址 `127.0.0.1:10001` 完成执行。
+
 ## 已有间接证据
 
 - API 字段与旧路径兼容说明：`docs/compatibility/api-compatibility.md`

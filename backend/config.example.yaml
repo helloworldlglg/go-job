@@ -8,6 +8,7 @@ security:
   jwtSecret: "change-me"
 executor:
   token: "default_token"
+  runRequestTimeoutSeconds: 30
 scheduler:
   enabled: true
   maxConcurrentTriggers: 8
