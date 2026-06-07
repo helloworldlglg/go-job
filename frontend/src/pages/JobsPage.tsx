@@ -1,8 +1,8 @@
 import { CodeOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Collapse, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
-import { useEffect, useState } from 'react';
+import { Button, Card, Collapse, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, listJobGlueHistory, listJobs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
+import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, getLog, getRollingLog, listJobGlueHistory, listJobs, listLogs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, streamRollingLog, triggerJob, type JobLog, type RollingLog } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 
 const jobDefaults: Partial<JobInfo> = {
@@ -33,9 +33,14 @@ export function JobsPage() {
   const [editingJob, setEditingJob] = useState<JobInfo | null>(null);
   const [filters, setFilters] = useState<JobListFilters>({});
   const [nextTriggerTimes, setNextTriggerTimes] = useState<string[]>([]);
+  const [selectedLogId, setSelectedLogId] = useState<number>();
+  const [selectedLog, setSelectedLog] = useState<JobLog>();
+  const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
+  const [followLive, setFollowLive] = useState(false);
   const [form] = Form.useForm<JobInfo>();
   const [searchForm] = Form.useForm<JobListFilters>();
   const [glueForm] = Form.useForm<Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>>();
+  const eventSourceRef = useRef<EventSource>();
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['jobs', filters], queryFn: () => listJobs(filters) });
   const glueJobID = glueJob?.id ?? 0;
@@ -90,6 +95,29 @@ export function JobsPage() {
       message.error(getErrorMessage(error, '预览失败'));
     }
   });
+  const openLogMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const detail = await getLog(id);
+      const firstChunk = await getRollingLog(id, 1);
+      return { detail, firstChunk };
+    },
+    onSuccess: ({ detail, firstChunk }, id) => {
+      setSelectedLogId(id);
+      setSelectedLog(detail);
+      setLogChunks([firstChunk]);
+    },
+    onError: (error) => {
+      setSelectedLogId(undefined);
+      setSelectedLog(undefined);
+      setLogChunks([]);
+      message.error(getErrorMessage(error, '加载日志详情失败'));
+    }
+  });
+  const rollingLog = useMutation({
+    mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
+    onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
+    onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
+  });
   const openEditor = (job?: JobInfo) => {
     setEditingJob(job ?? null);
     form.setFieldsValue({ ...jobDefaults, ...job });
@@ -123,6 +151,83 @@ export function JobsPage() {
       glueRemark: glue.glueRemark || 'manual save'
     });
   }, [glue, glueForm]);
+  const latestChunk = logChunks.at(-1);
+  const logContent = logChunks
+    .map((chunk) => chunk.content)
+    .filter(Boolean)
+    .join('\n');
+  const openLog = (id: number) => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+    setSelectedLogId(id);
+    setSelectedLog(undefined);
+    setLogChunks([]);
+    rollingLog.reset();
+    openLogMutation.mutate(id);
+  };
+  const openLatestJobLog = async (job: JobInfo) => {
+    if (!job.id) {
+      return;
+    }
+    const logs = await listLogs({ jobId: job.id });
+    const latestLog = logs[0];
+    if (!latestLog) {
+      message.warning('当前任务暂无调度日志');
+      return;
+    }
+    openLog(latestLog.id);
+  };
+  const loadNextChunk = () => {
+    if (selectedLogId === undefined || rollingLog.isPending || openLogMutation.isPending || latestChunk?.end) {
+      return;
+    }
+    rollingLog.mutate({ id: selectedLogId, fromLineNum: (latestChunk?.toLineNum ?? 0) + 1 });
+  };
+  const closeLog = () => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+    setSelectedLogId(undefined);
+    setSelectedLog(undefined);
+    setLogChunks([]);
+    setFollowLive(false);
+    openLogMutation.reset();
+    rollingLog.reset();
+  };
+  useEffect(() => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+    if (!followLive || selectedLogId === undefined) {
+      return;
+    }
+    const nextLine = (logChunks.at(-1)?.toLineNum ?? 0) + 1;
+    const source = streamRollingLog(selectedLogId, nextLine);
+    eventSourceRef.current = source;
+    source.addEventListener('chunk', (event) => {
+      const payload = JSON.parse((event as MessageEvent).data) as RollingLog;
+      setLogChunks((current) => [...current, payload]);
+    });
+    source.addEventListener('end', () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+      setFollowLive(false);
+    });
+    source.addEventListener('error', () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+      setFollowLive(false);
+      message.error('实时日志流已中断');
+    });
+    return () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+    };
+  }, [followLive, selectedLogId, logChunks]);
   return (
     <>
       <div className="page-title">
@@ -249,6 +354,7 @@ export function JobsPage() {
                 </Popconfirm>
               )}
               <Button type="link" onClick={() => record.id && triggerMutation.mutate(record.id, { onSuccess: () => message.success('已触发') })}>触发</Button>
+              <Button type="link" onClick={() => void openLatestJobLog(record)}>查看日志</Button>
               <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
               <Popconfirm title="删除任务" description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
                 <Button type="link" danger>删除</Button>
@@ -359,6 +465,41 @@ export function JobsPage() {
           ) }]} />
         </Form>
       </Modal>
+      <Drawer
+        title={`Rolling Log #${selectedLogId ?? ''}`}
+        open={selectedLogId !== undefined}
+        onClose={closeLog}
+        width={720}
+        extra={
+          <Space>
+            <Typography.Text type="secondary">
+              {latestChunk ? `${latestChunk.fromLineNum}-${latestChunk.toLineNum}` : '1-0'}
+            </Typography.Text>
+            <Space size={4}>
+              <Typography.Text type="secondary">实时跟随</Typography.Text>
+              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending} />
+            </Space>
+            <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
+              加载更多
+            </Button>
+          </Space>
+        }
+      >
+        {selectedLog ? (
+          <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
+            <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
+            <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
+            <Typography.Text>{`触发消息: ${selectedLog.triggerMsg || '无触发消息'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`执行消息: ${selectedLog.handleMsg || '无执行消息'}`}</Typography.Text>
+          </Space>
+        ) : null}
+        <pre className="log-viewer">
+          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? '加载中...' : logContent || '暂无日志内容'}
+        </pre>
+      </Drawer>
       <Modal
         title={glueJob ? `GLUE 源码 - ${glueJob.jobDesc}` : 'GLUE 源码'}
         open={Boolean(glueJob)}
