@@ -25,6 +25,21 @@ function renderRecentLogStatus(triggerCode: number, handleCode: number) {
   return <Tag color="processing">运行中</Tag>;
 }
 
+function splitAddresses(value?: string) {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function collectOnlineAddresses(group: { registryList?: string; addressList?: string }) {
+  const registryAddresses = splitAddresses(group.registryList);
+  if (registryAddresses.length > 0) {
+    return registryAddresses;
+  }
+  return splitAddresses(group.addressList);
+}
+
 function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
   if (!log) {
     return false;
@@ -75,11 +90,9 @@ export function DashboardPage() {
   const latestReportDay = reports[0]?.triggerDay ? String(reports[0].triggerDay).slice(0, 10) : '-';
   const earliestReportDay = reports.length > 0 ? String(reports.at(-1)?.triggerDay ?? '').slice(0, 10) || '-' : '-';
   const runningJobs = jobs.filter((job) => job.triggerStatus === 1).length;
-  const onlineExecutors = groups.filter((group) => {
-    const registryList = group.registryList?.trim();
-    const addressList = group.addressList?.trim();
-    return Boolean(registryList || addressList);
-  }).length;
+  const onlineExecutors = groups.filter((group) => collectOnlineAddresses(group).length > 0).length;
+  const registryOnlineExecutors = groups.filter((group) => splitAddresses(group.registryList).length > 0).length;
+  const manualFallbackExecutors = groups.filter((group) => splitAddresses(group.registryList).length === 0 && splitAddresses(group.addressList).length > 0).length;
   const todayDispatches = (todayReport?.runningCount ?? 0) + (todayReport?.sucCount ?? 0) + (todayReport?.failCount ?? 0);
   const resolveGroupTitle = (jobGroup?: number) => {
     const group = groups.find((item) => item.id === jobGroup);
@@ -176,7 +189,10 @@ export function DashboardPage() {
         </Col>
         <Col span={12}>
           <Card title="今日报表摘要">
-            <Typography.Text>{`运行中 ${todayReport?.runningCount ?? 0} / 成功 ${todayReport?.sucCount ?? 0} / 失败 ${todayReport?.failCount ?? 0}`}</Typography.Text>
+            <Space direction="vertical" size={4}>
+              <Typography.Text>{`运行中 ${todayReport?.runningCount ?? 0} / 成功 ${todayReport?.sucCount ?? 0} / 失败 ${todayReport?.failCount ?? 0}`}</Typography.Text>
+              <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，其中自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+            </Space>
             <br />
             <Typography.Text type="secondary">{`统计日期 ${String(todayReport?.triggerDay ?? '-').slice(0, 10)}`}</Typography.Text>
           </Card>
