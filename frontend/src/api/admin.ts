@@ -7,6 +7,8 @@ export interface JobGroup {
   addressType?: number;
   addressList?: string;
   registryList?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface JobGroupListFilters {
