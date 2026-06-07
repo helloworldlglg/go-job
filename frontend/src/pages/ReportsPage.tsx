@@ -16,6 +16,7 @@ function formatLocalDay(value: string | Date) {
 export function ReportsPage() {
   const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
   const data = reportsData ?? [];
+  const latestReport = data[0];
   const totals = data.reduce((acc, item) => ({
     running: acc.running + item.runningCount,
     success: acc.success + item.sucCount,
@@ -38,6 +39,17 @@ export function ReportsPage() {
         <Col span={12}><Card><Statistic title="最新报表日期" value={latestDay} /></Card></Col>
         <Col span={12}><Card><Statistic title="最早报表日期" value={earliestDay} /></Card></Col>
       </Row>
+      <Row gutter={16} style={{ marginTop: 16 }}>
+        <Col span={24}>
+          <Card title="最新日报摘要">
+            <Typography.Text>
+              {latestReport
+                ? `日期 ${formatLocalDay(latestReport.triggerDay)}，运行中 ${latestReport.runningCount}，成功 ${latestReport.sucCount}，失败 ${latestReport.failCount}，总量 ${latestReport.runningCount + latestReport.sucCount + latestReport.failCount}`
+                : '暂无报表数据'}
+            </Typography.Text>
+          </Card>
+        </Col>
+      </Row>
       <Card className="section-card" title="调度趋势">
         <div className="report-chart" aria-label="调度趋势图">
           {data.length === 0 ? (
@@ -56,9 +68,14 @@ export function ReportsPage() {
         <Table rowKey="id" dataSource={data} columns={[
           { title: 'ID', dataIndex: 'id', width: 80 },
           { title: '日期', dataIndex: 'triggerDay', render: (value: string | Date) => formatLocalDay(value) },
-          { title: '运行中', dataIndex: 'runningCount' },
-          { title: '成功', dataIndex: 'sucCount' },
-          { title: '失败', dataIndex: 'failCount' },
+          {
+            title: '日统计',
+            render: (_, record) => (
+              <>
+                <Typography.Text>{`运行中 ${record.runningCount} / 成功 ${record.sucCount} / 失败 ${record.failCount}`}</Typography.Text>
+              </>
+            )
+          },
           {
             title: '总量',
             render: (_, record) => record.runningCount + record.sucCount + record.failCount
