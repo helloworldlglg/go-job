@@ -1106,7 +1106,14 @@ func (h Handler) clearLog(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true, "content": affected})
+	return c.JSON(fiber.Map{
+		"code": 200,
+		"data": fiber.Map{
+			"success":  true,
+			"affected": affected,
+		},
+		"content": affected,
+	})
 }
 
 func (h Handler) executorLog(logRow *model.JobLog, fromLineNum int) (*protocol.LogResult, error) {

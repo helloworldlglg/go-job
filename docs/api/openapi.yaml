@@ -579,7 +579,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EnvelopeBoolean"
+                $ref: "#/components/schemas/EnvelopeClearLogs"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1344,6 +1344,23 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/KillLogResult"
+    ClearLogsResult:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        affected:
+          type: integer
+          description: 本次清理影响的日志条数。
+    EnvelopeClearLogs:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/ClearLogsResult"
     LogReport:
       type: object
       required: [id, triggerDay, runningCount, sucCount, failCount, updateTime]

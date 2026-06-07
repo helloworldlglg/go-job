@@ -115,6 +115,11 @@ export interface JobStatusResult {
   status: 'started' | 'stopped';
 }
 
+export interface ClearLogsResult {
+  success: boolean;
+  affected?: number;
+}
+
 export interface LogReport {
   id: number;
   triggerDay: string;
@@ -328,8 +333,12 @@ export async function killLog(id: number): Promise<KillLogResult> {
   };
 }
 
-export async function clearLogs(params: { jobGroup: number; jobId: number; type: number }) {
-  await api.post('/api/logs/clear', params);
+export async function clearLogs(params: { jobGroup: number; jobId: number; type: number }): Promise<ClearLogsResult> {
+  const { data } = await api.post('/api/logs/clear', params);
+  return {
+    success: Boolean(data.data),
+    affected: typeof data.content === 'number' ? data.content : undefined
+  };
 }
 
 export async function listReports(): Promise<LogReport[]> {
