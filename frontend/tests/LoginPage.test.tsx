@@ -3307,19 +3307,35 @@ describe('JobGroupsPage', () => {
   });
 
   it('submits an edited executor and shows a success message', async () => {
-    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
-      data: {
-        data: [
-          {
-            id: 24,
-            appName: 'edited-app',
-            title: 'Edited Executor',
-            addressType: 1,
-            registryList: '',
-            addressList: 'http://10.0.0.1:9999'
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/job-groups').length > 1
+              ? [
+                  {
+                    id: 24,
+                    appName: 'edited-app',
+                    title: 'Edited Executor v2',
+                    addressType: 1,
+                    registryList: '',
+                    addressList: 'http://10.0.0.2:9999'
+                  }
+                ]
+              : [
+                  {
+                    id: 24,
+                    appName: 'edited-app',
+                    title: 'Edited Executor',
+                    addressType: 1,
+                    registryList: '',
+                    addressList: 'http://10.0.0.1:9999'
+                  }
+                ]
           }
-        ]
+        };
       }
+      throw new Error(`unexpected GET ${url}`);
     });
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
     const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
@@ -3348,6 +3364,8 @@ describe('JobGroupsPage', () => {
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已保存'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/job-groups')).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑执行器' })).not.toBeInTheDocument());
+    await screen.findByRole('row', { name: /edited-app Edited Executor v2/ });
+    expect(screen.queryByRole('row', { name: /edited-app Edited Executor 手动录入/ })).not.toBeInTheDocument();
   });
 
   it('backfills auto registration mode without stale manual addresses when editing an automatic executor', async () => {
