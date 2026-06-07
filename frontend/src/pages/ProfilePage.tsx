@@ -1,13 +1,23 @@
-import { Button, Card, Descriptions, Form, Input, Tag, Typography, message } from 'antd';
-import { useMutation } from '@tanstack/react-query';
-import { changePassword } from '../api/admin';
+import { Button, Card, Descriptions, Form, Input, Space, Tag, Typography, message } from 'antd';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { changePassword, currentUser } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 import { useAuthStore } from '../stores/auth';
 
 export function ProfilePage() {
   const [form] = Form.useForm<{ password: string }>();
-  const user = useAuthStore((state) => state.user);
-  const csrfToken = useAuthStore((state) => state.csrfToken);
+  const authUser = useAuthStore((state) => state.user);
+  const authCsrfToken = useAuthStore((state) => state.csrfToken);
+  const { data: me, refetch, isFetching } = useQuery({
+    queryKey: ['me'],
+    queryFn: currentUser
+  });
+  const user = me ?? (authUser ? {
+    username: authUser.username,
+    role: authUser.role,
+    permission: authUser.permission,
+    csrfToken: authCsrfToken
+  } : undefined);
   const permissionIds = user?.permission
     ? user.permission.split(',').map((item) => item.trim()).filter(Boolean)
     : [];
@@ -25,6 +35,11 @@ export function ProfilePage() {
     <>
       <Typography.Title level={3}>个人信息</Typography.Title>
       <Card title="当前账号" className="profile-card">
+        <Space style={{ marginBottom: 16 }}>
+          <Button onClick={() => void refetch()} loading={isFetching}>
+            刷新资料
+          </Button>
+        </Space>
         <Descriptions column={1} size="small">
           <Descriptions.Item label="用户名">{user?.username || '-'}</Descriptions.Item>
           <Descriptions.Item label="角色">
@@ -38,7 +53,7 @@ export function ProfilePage() {
             )}
           </Descriptions.Item>
           <Descriptions.Item label="CSRF Token">
-            <Typography.Text copyable code>{csrfToken || '-'}</Typography.Text>
+            <Typography.Text copyable code>{user?.csrfToken || '-'}</Typography.Text>
           </Descriptions.Item>
         </Descriptions>
       </Card>
