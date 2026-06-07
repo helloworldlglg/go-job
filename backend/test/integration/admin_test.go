@@ -1667,6 +1667,16 @@ func TestExecutorRegistryRequiresToken(t *testing.T) {
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("want 401 got %d", resp.StatusCode)
 	}
+	var body struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 401 || body.Msg != "执行器鉴权失败" {
+		t.Fatalf("unexpected registry unauthorized response: %+v", body)
+	}
 }
 
 func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
@@ -1688,6 +1698,16 @@ func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("callback without executor token: want 401 got %d", resp.StatusCode)
+	}
+	var unauthorizedBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&unauthorizedBody); err != nil {
+		t.Fatal(err)
+	}
+	if unauthorizedBody.Code != 401 || unauthorizedBody.Msg != "执行器鉴权失败" {
+		t.Fatalf("unexpected callback unauthorized response: %+v", unauthorizedBody)
 	}
 
 	req, _ = http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(fmt.Sprintf(`[{"logId":%d,"logDateTim":1710000000000,"handleCode":200,"handleMsg":"callback success"}]`, logID)))
@@ -1733,6 +1753,16 @@ func TestExecutorCallbackRejectsEmptyBatchAndInvalidLogID(t *testing.T) {
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("empty callback batch: want 400 got %d", resp.StatusCode)
 	}
+	var emptyBatchBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&emptyBatchBody); err != nil {
+		t.Fatal(err)
+	}
+	if emptyBatchBody.Code != 400 || emptyBatchBody.Msg != "回调列表不能为空" {
+		t.Fatalf("unexpected empty callback response: %+v", emptyBatchBody)
+	}
 
 	req, _ = http.NewRequest(http.MethodPost, "/api/executor/callback", strings.NewReader(`[{"logId":0,"logDateTim":1710000000000,"handleCode":500,"handleMsg":"invalid"}]`))
 	req.Header.Set("Content-Type", "application/json")
@@ -1743,6 +1773,16 @@ func TestExecutorCallbackRejectsEmptyBatchAndInvalidLogID(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("callback invalid log id: want 400 got %d", resp.StatusCode)
+	}
+	var invalidLogBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidLogBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidLogBody.Code != 400 || invalidLogBody.Msg != "logId 必须大于 0" {
+		t.Fatalf("unexpected callback invalid log response: %+v", invalidLogBody)
 	}
 }
 
@@ -1760,6 +1800,16 @@ func TestExecutorBeatRequiresTokenAndReturnsSuccess(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("beat without executor token: want 401 got %d", resp.StatusCode)
+	}
+	var unauthorizedBeatBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&unauthorizedBeatBody); err != nil {
+		t.Fatal(err)
+	}
+	if unauthorizedBeatBody.Code != 401 || unauthorizedBeatBody.Msg != "执行器鉴权失败" {
+		t.Fatalf("unexpected beat unauthorized response: %+v", unauthorizedBeatBody)
 	}
 
 	req, _ = http.NewRequest(http.MethodPost, "/api/executor/beat", strings.NewReader(`{}`))
