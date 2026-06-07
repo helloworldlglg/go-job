@@ -3140,12 +3140,19 @@ describe('JobGroupsPage', () => {
   });
 
   it('deletes a listed executor after confirm', async () => {
-    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
-      data: {
-        data: [
-          { id: 21, appName: 'demo-executor', title: 'Demo Executor', addressType: 0, registryList: '', addressList: '' }
-        ]
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/job-groups') {
+        return {
+          data: {
+            data: getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/job-groups').length > 1
+              ? []
+              : [
+                  { id: 21, appName: 'demo-executor', title: 'Demo Executor', addressType: 0, registryList: '', addressList: '' }
+                ]
+          }
+        };
       }
+      throw new Error(`unexpected GET ${url}`);
     });
     const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: { data: true } });
     const messageSuccessSpy = vi.spyOn(message, 'success').mockImplementation(() => undefined as never);
@@ -3165,6 +3172,7 @@ describe('JobGroupsPage', () => {
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/job-groups/21'));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/job-groups')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('row', { name: /demo-executor Demo Executor/ })).not.toBeInTheDocument());
   });
 
   it('submits a new manual executor with manual address type', async () => {
