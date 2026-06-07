@@ -23,6 +23,10 @@ const jobDefaults: Partial<JobInfo> = {
   childJobId: ''
 };
 
+function renderJobStatus(value?: number) {
+  return value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag>;
+}
+
 export function JobsPage() {
   const [open, setOpen] = useState(false);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
@@ -277,6 +281,38 @@ export function JobsPage() {
           initialValues={jobDefaults}
         >
           <Form.Item name="id" hidden><Input /></Form.Item>
+          {editingJob?.id ? (
+            <Form.Item label="当前任务概览">
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  {renderJobStatus(editingJob.triggerStatus)}
+                  <Tag>{editingJob.glueType ?? 'BEAN'}</Tag>
+                  <Tag>{`执行器 #${editingJob.jobGroup ?? '-'}`}</Tag>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">{`Handler: ${editingJob.executorHandler || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`负责人: ${editingJob.author || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`告警邮箱: ${editingJob.alarmEmail || '未配置'}`}</Typography.Text>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">
+                    {`路由 ${editingJob.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${editingJob.executorBlockStrategy ?? 'SERIAL_EXECUTION'}`}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">
+                    {`过期 ${editingJob.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${editingJob.executorFailRetryCount ?? 0} 次 / 超时 ${editingJob.executorTimeout ?? 0} 秒`}
+                  </Typography.Text>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text ellipsis={{ tooltip: editingJob.executorParam || '无任务参数' }}>
+                    {`当前参数: ${editingJob.executorParam || '无任务参数'}`}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">
+                    {editingJob.childJobId ? `当前子任务: ${editingJob.childJobId}` : '当前无子任务'}
+                  </Typography.Text>
+                </Space>
+              </Space>
+            </Form.Item>
+          ) : null}
           <Form.Item name="jobDesc" label="任务描述" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="jobGroup" label="执行器 ID" rules={[{ required: true }]}><InputNumber min={1} /></Form.Item>
           <Form.Item name="author" label="负责人" rules={[{ required: true }]}><Input /></Form.Item>
