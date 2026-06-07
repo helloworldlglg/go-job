@@ -146,11 +146,34 @@ export function JobsPage() {
         <Table rowKey="id" dataSource={data} columns={[
           { title: '任务描述', dataIndex: 'jobDesc' },
           { title: '负责人', dataIndex: 'author' },
+          { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
           { title: '调度类型', dataIndex: 'scheduleType' },
           { title: '调度配置', dataIndex: 'scheduleConf' },
           { title: '路由 / 阻塞', render: (_, record) => `${record.executorRouteStrategy ?? 'FIRST'} / ${record.executorBlockStrategy ?? 'SERIAL_EXECUTION'}` },
           { title: '失败策略', render: (_, record) => `${record.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${record.executorFailRetryCount ?? 0}` },
           { title: 'Handler', dataIndex: 'executorHandler' },
+          {
+            title: '运行模式 / 告警',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.glueType ?? 'BEAN'}</Typography.Text>
+                <Typography.Text type="secondary">{record.alarmEmail || '未配置告警邮箱'}</Typography.Text>
+              </Space>
+            )
+          },
+          {
+            title: '任务参数 / 子任务',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text ellipsis={{ tooltip: record.executorParam || '无任务参数' }}>
+                  {record.executorParam || '无任务参数'}
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  {record.childJobId ? `子任务: ${record.childJobId}` : '无子任务'}
+                </Typography.Text>
+              </Space>
+            )
+          },
           { title: '状态', dataIndex: 'triggerStatus', render: (value: number) => value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag> },
           { title: '操作', render: (_, record) => (
             <Space wrap>
