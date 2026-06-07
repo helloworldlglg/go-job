@@ -6,6 +6,7 @@ import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, getLog
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
+import { useAuthStore } from '../stores/auth';
 
 const jobDefaults: Partial<JobInfo> = {
   jobGroup: 1,
@@ -186,6 +187,8 @@ function resolveLogStatusText(t: ReturnType<typeof useLocaleText>, triggerCode: 
 
 export function JobsPage() {
   const t = useLocaleText();
+  const role = useAuthStore((state) => state.user?.role);
+  const isAdmin = role === 1;
   const [open, setOpen] = useState(false);
   const [triggerJobRecord, setTriggerJobRecord] = useState<JobInfo | null>(null);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
@@ -440,7 +443,7 @@ export function JobsPage() {
     <>
       <div className="page-title">
         <Typography.Title level={3}>{t.jobsPageTitle}</Typography.Title>
-        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createJob}</Button>
+        {isAdmin ? <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createJob}</Button> : null}
       </div>
       <Card>
         <Form
@@ -591,61 +594,66 @@ export function JobsPage() {
           },
           { title: t.actions, render: (_, record) => (
             <Space wrap>
-              <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
-              {record.triggerStatus === 1 ? (
-                <Popconfirm
-                  title={t.stop}
-                  onConfirm={() =>
-                    record.id &&
-                    stopMutation.mutate(record.id)
-                  }
-                >
-                  <Button type="link">{t.stop}</Button>
-                </Popconfirm>
-              ) : (
-                <Popconfirm
-                  title={t.start}
-                  onConfirm={() =>
-                    record.id &&
-                    startMutation.mutate(record.id)
-                  }
-                >
-                  <Button type="link">{t.start}</Button>
-                </Popconfirm>
-              )}
-              <Button type="link" onClick={() => openTriggerEditor(record)}>{t.trigger}</Button>
               <Button type="link" onClick={() => void openLatestJobLog(record)}>{t.viewLog}</Button>
-              <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
-              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id)}>
-                <Button type="link" danger>{t.delete}</Button>
-              </Popconfirm>
+              {isAdmin ? (
+                <>
+                  <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
+                  {record.triggerStatus === 1 ? (
+                    <Popconfirm
+                      title={t.stop}
+                      onConfirm={() =>
+                        record.id &&
+                        stopMutation.mutate(record.id)
+                      }
+                    >
+                      <Button type="link">{t.stop}</Button>
+                    </Popconfirm>
+                  ) : (
+                    <Popconfirm
+                      title={t.start}
+                      onConfirm={() =>
+                        record.id &&
+                        startMutation.mutate(record.id)
+                      }
+                    >
+                      <Button type="link">{t.start}</Button>
+                    </Popconfirm>
+                  )}
+                  <Button type="link" onClick={() => openTriggerEditor(record)}>{t.trigger}</Button>
+                  <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
+                  <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id)}>
+                    <Button type="link" danger>{t.delete}</Button>
+                  </Popconfirm>
+                </>
+              ) : null}
             </Space>
           ) }
         ]} />
       </Card>
-      <Modal
-        title={t.jobEditorTitle}
-        open={open}
-        width={760}
-        confirmLoading={mutation.isPending || loadJobMutation.isPending}
-        onCancel={() => {
-          setOpen(false);
-          setEditingJob(null);
-        }}
-        onOk={() => form.submit()}
-      >
-        <Form
-          name="jobEditor"
-          form={form}
-          layout="vertical"
-          onFinish={(values) => mutation.mutate({ ...jobDefaults, ...editingJob, ...values } as JobInfo, {
-            onSuccess: () => {
-              setOpen(false);
-              setEditingJob(null);
-            }
-          })}
-          initialValues={jobDefaults}
+      {isAdmin ? (
+        <Modal
+          title={t.jobEditorTitle}
+          open={open}
+          width={760}
+          confirmLoading={mutation.isPending || loadJobMutation.isPending}
+          onCancel={() => {
+            setOpen(false);
+            setEditingJob(null);
+          }}
+          onOk={() => form.submit()}
         >
+          <Form
+            name="jobEditor"
+            form={form}
+            layout="vertical"
+            onFinish={(values) => mutation.mutate({ ...jobDefaults, ...editingJob, ...values } as JobInfo, {
+              onSuccess: () => {
+                setOpen(false);
+                setEditingJob(null);
+              }
+            })}
+            initialValues={jobDefaults}
+          >
           <Form.Item name="id" hidden><Input /></Form.Item>
           {editingJob?.id ? (
             <Form.Item label={t.currentJobOverview}>
@@ -771,34 +779,36 @@ export function JobsPage() {
               <Form.Item name="alarmEmail" label={t.alarmEmailLabel}><Input /></Form.Item>
             </>
           ) }]} />
-        </Form>
-      </Modal>
-      <Modal
-        title={triggerJobRecord ? `${t.manualTrigger} - ${triggerJobRecord.jobDesc}` : t.manualTrigger}
-        open={Boolean(triggerJobRecord)}
-        onCancel={() => {
-          setTriggerJobRecord(null);
-          triggerForm.resetFields();
-        }}
-        onOk={() => triggerForm.submit()}
-        confirmLoading={triggerMutation.isPending}
-      >
-        <Form
-          form={triggerForm}
-          layout="vertical"
-          onFinish={(values) => {
-            if (!triggerJobRecord?.id) {
-              return;
-            }
-            triggerMutation.mutate({
-              id: triggerJobRecord.id,
-              payload: {
-                executorParam: values.executorParam?.trim() || undefined,
-                addressList: values.addressList?.trim() || undefined
-              }
-            });
+          </Form>
+        </Modal>
+      ) : null}
+      {isAdmin ? (
+        <Modal
+          title={triggerJobRecord ? `${t.manualTrigger} - ${triggerJobRecord.jobDesc}` : t.manualTrigger}
+          open={Boolean(triggerJobRecord)}
+          onCancel={() => {
+            setTriggerJobRecord(null);
+            triggerForm.resetFields();
           }}
+          onOk={() => triggerForm.submit()}
+          confirmLoading={triggerMutation.isPending}
         >
+          <Form
+            form={triggerForm}
+            layout="vertical"
+            onFinish={(values) => {
+              if (!triggerJobRecord?.id) {
+                return;
+              }
+              triggerMutation.mutate({
+                id: triggerJobRecord.id,
+                payload: {
+                  executorParam: values.executorParam?.trim() || undefined,
+                  addressList: values.addressList?.trim() || undefined
+                }
+              });
+            }}
+          >
           {triggerJobRecord ? (
             <Form.Item label={t.currentTriggerContext}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
@@ -842,8 +852,9 @@ export function JobsPage() {
           <Form.Item name="addressList" label={t.targetExecutorAddress}>
             <Input.TextArea rows={4} placeholder={t.targetExecutorAddressHint} />
           </Form.Item>
-        </Form>
-      </Modal>
+          </Form>
+        </Modal>
+      ) : null}
       <Drawer
         title={t.rollingLogTitle(selectedLogId)}
         open={selectedLogId !== undefined}
