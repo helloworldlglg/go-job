@@ -21,6 +21,7 @@ type Repository struct {
 var ErrDeleteCurrentUser = errors.New("cannot delete current user")
 var ErrDeleteGroupWithJobs = errors.New("cannot delete group with jobs")
 var ErrDeleteJobReferencedByChild = errors.New("cannot delete job referenced by child relation")
+var ErrSchedulerLockBusy = errors.New("scheduler lock busy")
 
 func NewRepository(db *sqlx.DB) *Repository {
 	return &Repository{db: db, registryTTL: 90 * time.Second}
@@ -188,6 +189,34 @@ func (r *Repository) ListDueJobs(nowMillis int64, limit int) ([]model.JobInfo, e
 	var rows []model.JobInfo
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_info WHERE trigger_status=1 AND (trigger_next_time=0 OR trigger_next_time<=?) ORDER BY id ASC LIMIT ?`, nowMillis, limit)
 	return rows, err
+}
+
+func (r *Repository) AcquireSchedulerLock(name string) (func() error, error) {
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return nil, err
+	}
+	result, err := tx.Exec(`INSERT INTO xxl_job_lock(lock_name) VALUES (?) ON CONFLICT(lock_name) DO NOTHING`, name)
+	if err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	if affected == 0 {
+		_ = tx.Rollback()
+		return nil, ErrSchedulerLockBusy
+	}
+	return func() error {
+		if _, err := tx.Exec(`DELETE FROM xxl_job_lock WHERE lock_name = ?`, name); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		return tx.Commit()
+	}, nil
 }
 
 func (r *Repository) GetJob(id int64) (*model.JobInfo, error) {

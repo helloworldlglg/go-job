@@ -1,10 +1,12 @@
 package scheduler
 
 import (
+	"container/heap"
 	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/qingfang/go-job/backend/internal/config"
@@ -18,15 +20,38 @@ type Scheduler struct {
 	repo       *service.Repository
 	logger     *slog.Logger
 	triggerSem chan struct{}
+	queueMu    sync.Mutex
+	queue      triggerQueue
+}
+
+type queuedTrigger struct {
+	jobID int64
+	runAt time.Time
+}
+
+type triggerQueue []queuedTrigger
+
+func (q triggerQueue) Len() int { return len(q) }
+func (q triggerQueue) Less(i, j int) bool { return q[i].runAt.Before(q[j].runAt) }
+func (q triggerQueue) Swap(i, j int) { q[i], q[j] = q[j], q[i] }
+func (q *triggerQueue) Push(x any) { *q = append(*q, x.(queuedTrigger)) }
+func (q *triggerQueue) Pop() any {
+	old := *q
+	n := len(old)
+	item := old[n-1]
+	*q = old[:n-1]
+	return item
 }
 
 func New(cfg config.Config, repo *service.Repository, logger *slog.Logger) *Scheduler {
-	return &Scheduler{
+	s := &Scheduler{
 		cfg:        cfg,
 		repo:       repo,
 		logger:     logger,
 		triggerSem: make(chan struct{}, cfg.Scheduler.TriggerConcurrency()),
 	}
+	heap.Init(&s.queue)
+	return s
 }
 
 func (s *Scheduler) Start() {
@@ -39,6 +64,19 @@ func (s *Scheduler) Start() {
 }
 
 func (s *Scheduler) tick(now time.Time) {
+	releaseLock, err := s.repo.AcquireSchedulerLock("schedule_scan")
+	if err != nil {
+		if err != service.ErrSchedulerLockBusy {
+			s.logger.Warn("scheduler acquire lock failed", "err", err)
+		}
+		s.dispatchDue(now)
+		return
+	}
+	defer func() {
+		if err := releaseLock(); err != nil {
+			s.logger.Warn("scheduler release lock failed", "err", err)
+		}
+	}()
 	if err := s.repo.PruneExpiredRegistries(now.Add(-s.cfg.Executor.RegistryTTL())); err != nil {
 		s.logger.Warn("scheduler prune expired registries failed", "err", err)
 	}
@@ -48,21 +86,17 @@ func (s *Scheduler) tick(now time.Time) {
 		return
 	}
 	for _, job := range jobs {
-		if !s.acquireTriggerSlot(job.ID) {
-			break
-		}
 		shouldTrigger, lastTime, nextTime := scheduleMisfireWindow(job, now)
 		if err := s.repo.UpdateJobTriggerTime(job.ID, lastTime, nextTime); err != nil {
 			s.logger.Warn("scheduler update trigger time failed", "jobId", job.ID, "err", err)
-			s.releaseTriggerSlot()
 			continue
 		}
 		if !shouldTrigger {
-			s.releaseTriggerSlot()
 			continue
 		}
-		go s.trigger(job.ID)
+		s.enqueue(job.ID, now)
 	}
+	s.dispatchDue(now)
 }
 
 func (s *Scheduler) trigger(jobID int64) {
@@ -85,6 +119,36 @@ func (s *Scheduler) acquireTriggerSlot(jobID int64) bool {
 
 func (s *Scheduler) releaseTriggerSlot() {
 	<-s.triggerSem
+}
+
+func (s *Scheduler) enqueue(jobID int64, runAt time.Time) {
+	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	heap.Push(&s.queue, queuedTrigger{jobID: jobID, runAt: runAt})
+}
+
+func (s *Scheduler) dispatchDue(now time.Time) {
+	for {
+		jobID, ok := s.popDue(now)
+		if !ok {
+			return
+		}
+		if !s.acquireTriggerSlot(jobID) {
+			s.enqueue(jobID, now.Add(time.Second))
+			return
+		}
+		go s.trigger(jobID)
+	}
+}
+
+func (s *Scheduler) popDue(now time.Time) (int64, bool) {
+	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	if len(s.queue) == 0 || s.queue[0].runAt.After(now) {
+		return 0, false
+	}
+	item := heap.Pop(&s.queue).(queuedTrigger)
+	return item.jobID, true
 }
 
 func scheduleInterval(job model.JobInfo) time.Duration {
