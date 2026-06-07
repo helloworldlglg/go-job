@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"container/heap"
+	"context"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -22,6 +23,8 @@ type Scheduler struct {
 	triggerSem chan struct{}
 	queueMu    sync.Mutex
 	queue      triggerQueue
+	cancel     context.CancelFunc
+	stopOnce   sync.Once
 }
 
 type queuedTrigger struct {
@@ -55,12 +58,32 @@ func New(cfg config.Config, repo *service.Repository, logger *slog.Logger) *Sche
 }
 
 func (s *Scheduler) Start() {
+	s.StartWithContext(context.Background())
+}
+
+func (s *Scheduler) StartWithContext(parent context.Context) {
+	ctx, cancel := context.WithCancel(parent)
+	s.cancel = cancel
 	ticker := time.NewTicker(time.Second)
 	go func() {
-		for range ticker.C {
-			s.tick(time.Now())
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				s.tick(time.Now())
+			}
 		}
 	}()
+}
+
+func (s *Scheduler) Stop() {
+	s.stopOnce.Do(func() {
+		if s.cancel != nil {
+			s.cancel()
+		}
+	})
 }
 
 func (s *Scheduler) tick(now time.Time) {

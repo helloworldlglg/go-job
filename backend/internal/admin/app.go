@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -34,7 +35,12 @@ func NewApp(cfg config.Config, logger *slog.Logger) (*fiber.App, error) {
 	})
 	router.New(app, cfg, repo)
 	if cfg.Scheduler.Enabled {
-		scheduler.New(cfg, repo, logger).Start()
+		s := scheduler.New(cfg, repo, logger)
+		s.StartWithContext(context.Background())
+		app.Hooks().OnShutdown(func() error {
+			s.Stop()
+			return nil
+		})
 	}
 	return app, nil
 }

@@ -37,6 +37,7 @@ type SampleServer struct {
 	mu      sync.Mutex
 	running map[string]*runningJob
 	logs    map[int64][]string
+	cancel  context.CancelFunc
 }
 
 type runningJob struct {
@@ -399,8 +400,17 @@ func (s *SampleServer) Addr() string {
 }
 
 func (s *SampleServer) Listen() error {
-	s.startRegistryLoop()
+	ctx, cancel := context.WithCancel(context.Background())
+	s.cancel = cancel
+	s.startRegistryLoopWithContext(ctx, slog.Default())
 	return s.app.Listen(s.cfg.Addr)
+}
+
+func (s *SampleServer) Shutdown() error {
+	if s.cancel != nil {
+		s.cancel()
+	}
+	return s.app.Shutdown()
 }
 
 func (s *SampleServer) StartRegistryLoop(ctx context.Context, logger *slog.Logger) {

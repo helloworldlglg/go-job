@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/qingfang/go-job/backend/internal/executor"
@@ -20,6 +23,14 @@ func main() {
 		RegistryHTTPClient: &http.Client{Timeout: 5 * time.Second},
 	})
 	slog.Info("启动示例执行器", "addr", srv.Addr())
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		if err := srv.Shutdown(); err != nil {
+			slog.Error("示例执行器优雅停机失败", "err", err)
+		}
+	}()
 	if err := srv.Listen(); err != nil {
 		slog.Error("示例执行器停止", "err", err)
 		os.Exit(1)

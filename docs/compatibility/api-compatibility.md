@@ -84,6 +84,7 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 - Rolling Log：如果日志存在 `executor_address`，优先调用执行器 `/log` 拉取远程日志并传递 `logId`、`fromLineNum`，同时兼容 `logDateTim` / `logDateTime`；示例执行器会按 `fromLineNum` 返回稳定行号窗口和 `end`，并可通过 `GO_JOB_EXECUTOR_LOG_DIR` 把日志按 `logId.log` 落盘后在重启后继续读取；执行器不可用或本地无执行器地址时会回退到 trigger/handle 文本组成的本地行窗口，并保持同样的 `fromLineNum` / `toLineNum` / `end` 语义。
 - 运行报表：创建触发日志时增加当日 `running_count`，执行器返回或 callback 更新 `handleCode` 后会把该日志从 running 移入成功或失败计数，重复回调会按旧状态修正统计。
 - 告警通知：任务配置了 `alarmEmail` 且服务端配置 `GO_JOB_ALERT_WEBHOOK_URL` 时，手动或调度触发失败会向 webhook 投递 JSON 告警；配置 `GO_JOB_ALERT_SMTP_HOST` 和 `GO_JOB_ALERT_SMTP_FROM` 时会按告警邮箱发送 HTML 失败邮件，正文包含任务、日志、执行器地址和失败原因。`GO_JOB_ALERT_RETRY_COUNT` 可配置 webhook 非 2xx / 发送错误和 SMTP 发送错误后的重试次数；上游邮件 golden 行为对照仍待补。
+- 优雅停机：`backend/cmd/admin/main.go` 与 `backend/cmd/executor-sample/main.go` 已监听 `SIGINT` / `SIGTERM`，通过 `app.Shutdown()` 与 `srv.Shutdown()` 触发 Fiber 停机；管理端停机时会同步停止 scheduler tick，示例执行器停机时会停止注册续约循环。
 
 ## 兼容性差异
 
