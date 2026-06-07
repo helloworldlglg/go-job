@@ -1,8 +1,8 @@
 import { BarChartOutlined, CalendarOutlined, ClusterOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
 import { Button, Layout, Menu, Space, Tag, Typography } from 'antd';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { logout } from '../api/admin';
+import { listGroups, logout } from '../api/admin';
 import { useAuthStore } from '../stores/auth';
 
 const { Header, Sider, Content } = Layout;
@@ -15,6 +15,7 @@ export function AppLayout() {
   const username = useAuthStore((state) => state.user?.username);
   const permission = useAuthStore((state) => state.user?.permission);
   const clearSession = useAuthStore((state) => state.clear);
+  const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'layout-permission-options'], queryFn: () => listGroups() });
   const permissionIds = permission
     ? permission.split(',').map((item) => item.trim()).filter(Boolean)
     : [];
@@ -55,6 +56,14 @@ export function AppLayout() {
               role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>
             ) : null}
             {username ? <Tag>{permissionSummary}</Tag> : null}
+            {username && permissionIds.length > 0 ? (
+              <Space size={4} wrap>
+                {permissionIds.map((id) => {
+                  const group = groups.find((item) => String(item.id) === id);
+                  return <Tag key={id}>{group ? `${group.title} (ID ${id})` : `执行器 ID ${id}`}</Tag>;
+                })}
+              </Space>
+            ) : null}
             <Button
               icon={<LogoutOutlined />}
               loading={logoutMutation.isPending}

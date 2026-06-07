@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | 登录 | POST | `/api/auth/login` | `username`, `password`; 响应 `token`, `csrfToken`, `user` | Tested |
 | 登出 | POST | `/api/auth/logout` | Cookie / Token；前端退出入口会清理本地 session 并返回登录页 | Tested |
-| 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`；前端认证守卫遇到 401 会清理本地 session 并返回登录页 | Tested |
+| 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`；前端认证守卫遇到 401 会清理本地 session 并返回登录页，顶栏会展示角色、权限摘要与执行器权限名称 + ID | Tested |
 | 用户详情 | GET | `/api/users/{id}` | `id`, `username`, `role`, `permission`, `createdAt`, `updatedAt`；用户编辑弹窗打开前会按 id 拉取最新详情，并展示当前账号概览、执行器权限名称 + ID 与时间信息 | In Progress |
 | 用户列表 | GET | `/api/users` | `username`, `role`, `permission`, `createdAt`, `updatedAt`；用户权限页会展示角色、权限摘要、执行器权限名称 + ID 与创建/更新时间 | In Progress |
 | 保存用户 | POST | `/api/users` | `id`, `username`, `password`, `role`, `permission`；用户权限页提供新增和编辑入口，写请求携带 CSRF | In Progress |
