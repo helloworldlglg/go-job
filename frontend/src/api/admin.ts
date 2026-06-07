@@ -80,6 +80,8 @@ export interface LogListFilters {
   jobGroup?: number;
   jobId?: number;
   logStatus?: number;
+  triggerCode?: number;
+  handleCode?: number;
   executorHandler?: string;
   filterTime?: string;
 }

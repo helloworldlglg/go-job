@@ -163,6 +163,29 @@ export function LogsPage() {
               ]}
             />
           </Form.Item>
+          <Form.Item label="触发码" name="triggerCode">
+            <Select
+              allowClear
+              placeholder="全部"
+              style={{ width: 140 }}
+              options={[
+                { value: 200, label: '200' },
+                { value: 500, label: '500' }
+              ]}
+            />
+          </Form.Item>
+          <Form.Item label="执行码" name="handleCode">
+            <Select
+              allowClear
+              placeholder="全部"
+              style={{ width: 140 }}
+              options={[
+                { value: 0, label: '0' },
+                { value: 200, label: '200' },
+                { value: 500, label: '500' }
+              ]}
+            />
+          </Form.Item>
           <Form.Item label="搜索 Handler" name="executorHandler">
             <Input allowClear placeholder="JobHandler" />
           </Form.Item>
