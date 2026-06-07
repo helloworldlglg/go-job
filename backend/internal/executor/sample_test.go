@@ -34,6 +34,14 @@ func TestSampleExecutorIdleBeatReflectsRunningJob(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorBeatReturnsSuccess(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	ret := postExecutor(t, server, "/beat", `{}`)
+	if ret.Code != 200 || ret.Msg != "success" {
+		t.Fatalf("unexpected beat response: %+v", ret)
+	}
+}
+
 func TestSampleExecutorDiscardLaterRejectsConcurrentRun(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 	done := make(chan executorReturn, 1)
