@@ -550,3 +550,30 @@ func (r *Repository) ListReports() ([]model.LogReport, error) {
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_log_report ORDER BY trigger_day DESC LIMIT 30`)
 	return rows, err
 }
+
+func (r *Repository) ReportOverview() (*model.LogReportOverview, error) {
+	rows, err := r.ListReports()
+	if err != nil {
+		return nil, err
+	}
+	overview := &model.LogReportOverview{
+		Items: rows,
+		Summary: model.LogReportSummary{
+			ReportDayCount: len(rows),
+		},
+	}
+	for _, row := range rows {
+		overview.Summary.RunningCount += row.RunningCount
+		overview.Summary.SucCount += row.SucCount
+		overview.Summary.FailCount += row.FailCount
+	}
+	overview.Summary.TotalCount = overview.Summary.RunningCount + overview.Summary.SucCount + overview.Summary.FailCount
+	if len(rows) > 0 {
+		latest := rows[0]
+		earliest := rows[len(rows)-1]
+		overview.Latest = &latest
+		overview.Range.LatestTriggerDay = &latest.TriggerDay
+		overview.Range.EarliestTriggerDay = &earliest.TriggerDay
+	}
+	return overview, nil
+}

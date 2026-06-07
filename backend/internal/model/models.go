@@ -79,6 +79,26 @@ type LogReport struct {
 	UpdateTime   time.Time `db:"update_time" json:"updateTime"`
 }
 
+type LogReportSummary struct {
+	RunningCount    int `json:"runningCount"`
+	SucCount        int `json:"sucCount"`
+	FailCount       int `json:"failCount"`
+	TotalCount      int `json:"totalCount"`
+	ReportDayCount  int `json:"reportDayCount"`
+}
+
+type LogReportRange struct {
+	LatestTriggerDay   *time.Time `json:"latestTriggerDay,omitempty"`
+	EarliestTriggerDay *time.Time `json:"earliestTriggerDay,omitempty"`
+}
+
+type LogReportOverview struct {
+	Summary LogReportSummary `json:"summary"`
+	Range   LogReportRange   `json:"range"`
+	Latest  *LogReport       `json:"latest,omitempty"`
+	Items   []LogReport      `json:"items"`
+}
+
 type JobGlue struct {
 	ID         int64     `db:"id" json:"id"`
 	JobID      int64     `db:"job_id" json:"jobId"`

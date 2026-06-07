@@ -1152,14 +1152,22 @@ func (h Handler) executorLog(logRow *model.JobLog, fromLineNum int) (*protocol.L
 }
 
 func (h Handler) reports(c *fiber.Ctx) error {
-	rows, err := h.repo.ListReports()
+	overview, err := h.repo.ReportOverview()
 	if err != nil {
 		return err
 	}
 	if c.Path() == "/chartInfo" {
-		return c.JSON(fiber.Map{"code": 200, "data": rows, "content": rows})
+		return c.JSON(fiber.Map{"code": 200, "data": overview.Items, "content": overview.Items})
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": rows})
+	return c.JSON(fiber.Map{
+		"code": 200,
+		"data": overview.Items,
+		"meta": fiber.Map{
+			"summary": overview.Summary,
+			"range":   overview.Range,
+			"latest":  overview.Latest,
+		},
+	})
 }
 
 func firstRequestValue(c *fiber.Ctx, name string) string {

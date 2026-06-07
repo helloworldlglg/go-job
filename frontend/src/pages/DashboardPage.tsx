@@ -99,13 +99,13 @@ export function DashboardPage() {
   });
   const jobs = jobsData ?? [];
   const groups = groupsData ?? [];
-  const reports = reportsData ?? [];
+  const reports = reportsData?.items ?? [];
   const logs = logsData ?? [];
   const today = formatLocalDay(new Date());
   const todayReport = reports.find((item) => String(item.triggerDay).slice(0, 10) === today) ?? reports[0];
   const recentLogDate = logs[0]?.triggerTime ? formatLocalDay(new Date(logs[0].triggerTime)) : '-';
-  const latestReportDay = reports[0]?.triggerDay ? String(reports[0].triggerDay).slice(0, 10) : '-';
-  const earliestReportDay = reports.length > 0 ? String(reports.at(-1)?.triggerDay ?? '').slice(0, 10) || '-' : '-';
+  const latestReportDay = reportsData?.range?.latestTriggerDay ? String(reportsData.range.latestTriggerDay).slice(0, 10) : (reports[0]?.triggerDay ? String(reports[0].triggerDay).slice(0, 10) : '-');
+  const earliestReportDay = reportsData?.range?.earliestTriggerDay ? String(reportsData.range.earliestTriggerDay).slice(0, 10) : (reports.length > 0 ? String(reports.at(-1)?.triggerDay ?? '').slice(0, 10) || '-' : '-');
   const runningJobs = jobs.filter((job) => job.triggerStatus === 1).length;
   const onlineExecutors = groups.filter((group) => collectOnlineAddresses(group).length > 0).length;
   const registryOnlineExecutors = groups.filter((group) => splitAddresses(group.registryList).length > 0).length;

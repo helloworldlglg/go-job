@@ -138,6 +138,26 @@ export interface LogReport {
   failCount: number;
 }
 
+export interface LogReportSummary {
+  runningCount: number;
+  sucCount: number;
+  failCount: number;
+  totalCount: number;
+  reportDayCount: number;
+}
+
+export interface LogReportRange {
+  latestTriggerDay?: string;
+  earliestTriggerDay?: string;
+}
+
+export interface ReportsResponse {
+  items: LogReport[];
+  summary?: LogReportSummary;
+  range?: LogReportRange;
+  latest?: LogReport;
+}
+
 export interface JobGlue {
   id?: number;
   jobId: number;
@@ -365,7 +385,12 @@ export async function clearLogs(params: { jobGroup: number; jobId: number; type:
   };
 }
 
-export async function listReports(): Promise<LogReport[]> {
+export async function listReports(): Promise<ReportsResponse> {
   const { data } = await api.get('/api/reports');
-  return unwrapListData<LogReport>(data);
+  return {
+    items: unwrapListData<LogReport>(data),
+    summary: data.meta?.summary,
+    range: data.meta?.range,
+    latest: data.meta?.latest
+  };
 }

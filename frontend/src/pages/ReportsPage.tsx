@@ -93,25 +93,25 @@ export function ReportsPage() {
     onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
     onError: (error) => message.error(getErrorMessage(error, t.loadLogFailed))
   });
-  const data = reportsData ?? [];
+  const data = reportsData?.items ?? [];
   const groups = groupsData ?? [];
   const logs = logsData ?? [];
   const resolveGroupTitle = (jobGroup?: number) => {
     const group = groups.find((item) => item.id === jobGroup);
     return group?.title || t.executorNumber(jobGroup);
   };
-  const latestReport = data[0];
-  const totals = data.reduce((acc, item) => ({
-    running: acc.running + item.runningCount,
-    success: acc.success + item.sucCount,
-    fail: acc.fail + item.failCount
-  }), { running: 0, success: 0, fail: 0 });
+  const latestReport = reportsData?.latest ?? data[0];
+  const totals = {
+    running: reportsData?.summary?.runningCount ?? data.reduce((acc, item) => acc + item.runningCount, 0),
+    success: reportsData?.summary?.sucCount ?? data.reduce((acc, item) => acc + item.sucCount, 0),
+    fail: reportsData?.summary?.failCount ?? data.reduce((acc, item) => acc + item.failCount, 0)
+  };
   const onlineExecutors = groups.filter((group) => splitAddresses(group.registryList).length > 0 || splitAddresses(group.addressList).length > 0).length;
   const registryOnlineExecutors = groups.filter((group) => splitAddresses(group.registryList).length > 0).length;
   const manualFallbackExecutors = groups.filter((group) => splitAddresses(group.registryList).length === 0 && splitAddresses(group.addressList).length > 0).length;
   const totalDispatches = totals.running + totals.success + totals.fail;
-  const latestDay = data[0]?.triggerDay ? formatLocalDay(data[0].triggerDay) : '-';
-  const earliestDay = data.length > 0 && data.at(-1)?.triggerDay ? formatLocalDay(data.at(-1)!.triggerDay) : '-';
+  const latestDay = reportsData?.range?.latestTriggerDay ? formatLocalDay(reportsData.range.latestTriggerDay) : (data[0]?.triggerDay ? formatLocalDay(data[0].triggerDay) : '-');
+  const earliestDay = reportsData?.range?.earliestTriggerDay ? formatLocalDay(reportsData.range.earliestTriggerDay) : (data.length > 0 && data.at(-1)?.triggerDay ? formatLocalDay(data.at(-1)!.triggerDay) : '-');
   const latestDispatches = latestReport ? latestReport.runningCount + latestReport.sucCount + latestReport.failCount : 0;
   const earliestReport = data.length > 0 ? data.at(-1) : undefined;
   const earliestDispatches = earliestReport ? earliestReport.runningCount + earliestReport.sucCount + earliestReport.failCount : 0;
