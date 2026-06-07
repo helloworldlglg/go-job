@@ -103,6 +103,7 @@ export function UsersPage() {
           </Form.Item>
         </Form>
         <Table rowKey="username" dataSource={data} columns={[
+          { title: '用户 ID', dataIndex: 'id', width: 96 },
           { title: '用户名', dataIndex: 'username' },
           { title: '角色', dataIndex: 'role', render: (role: number) => role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag> },
           {
@@ -113,11 +114,18 @@ export function UsersPage() {
               if (ids.length === 0) {
                 return <Tag color="green">全部执行器</Tag>;
               }
-              return ids.map((id) => {
-                const group = groups.find((item) => String(item.id) === id);
-                const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
-                return <Tag key={id}>{label}</Tag>;
-              });
+              return (
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">{`指定 ${ids.length} 个执行器`}</Typography.Text>
+                  <Space wrap>
+                    {ids.map((id) => {
+                      const group = groups.find((item) => String(item.id) === id);
+                      const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
+                      return <Tag key={id}>{label}</Tag>;
+                    })}
+                  </Space>
+                </Space>
+              );
             }
           },
           {
