@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/smtp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -303,6 +304,10 @@ func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string 
 		return []string{addresses[consistentIndex(job.ExecutorHandler, len(addresses))]}
 	case "ROUND":
 		return []string{addresses[roundIndex(job, len(addresses))]}
+	case "LEAST_FREQUENTLY_USED":
+		return r.selectLeastUsedAddress(job, addresses, false)
+	case "LEAST_RECENTLY_USED":
+		return r.selectLeastUsedAddress(job, addresses, true)
 	case "FAILOVER":
 		return r.firstResponsiveAddress(addresses, func(client executorclient.ExecutorClient) bool {
 			ret, err := client.Beat()
@@ -316,6 +321,34 @@ func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string 
 	default:
 		return []string{addresses[0]}
 	}
+}
+
+func (r Runner) selectLeastUsedAddress(job model.JobInfo, addresses []string, preferOldest bool) []string {
+	counts, lastUsed, err := r.repo.AddressUsageStats(job.JobGroup, job.ID, addresses)
+	if err != nil {
+		return []string{addresses[0]}
+	}
+	ordered := append([]string(nil), addresses...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		left := ordered[i]
+		right := ordered[j]
+		if counts[left] != counts[right] {
+			return counts[left] < counts[right]
+		}
+		leftTime, leftOK := lastUsed[left]
+		rightTime, rightOK := lastUsed[right]
+		if leftOK != rightOK {
+			return !leftOK
+		}
+		if leftOK && rightOK && !leftTime.Equal(rightTime) {
+			if preferOldest {
+				return leftTime.Before(rightTime)
+			}
+			return leftTime.After(rightTime)
+		}
+		return left < right
+	})
+	return []string{ordered[0]}
 }
 
 func (r Runner) firstResponsiveAddress(addresses []string, probe func(executorclient.ExecutorClient) bool) []string {

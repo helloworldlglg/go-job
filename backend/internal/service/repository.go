@@ -384,6 +384,40 @@ func (r *Repository) ExecutorAddresses(groupID int64) ([]string, error) {
 	return uniqueAddresses(rows), nil
 }
 
+func (r *Repository) AddressUsageStats(groupID, jobID int64, addresses []string) (map[string]int64, map[string]time.Time, error) {
+	counts := make(map[string]int64, len(addresses))
+	lastUsed := make(map[string]time.Time, len(addresses))
+	if len(addresses) == 0 {
+		return counts, lastUsed, nil
+	}
+	query, args, err := sqlx.In(`SELECT executor_address, COUNT(*) AS used_count, MAX(trigger_time) AS last_trigger_time
+		FROM xxl_job_log
+		WHERE job_group = ? AND job_id = ? AND executor_address IN (?)
+		GROUP BY executor_address`, groupID, jobID, addresses)
+	if err != nil {
+		return nil, nil, err
+	}
+	query = r.db.Rebind(query)
+	var rows []struct {
+		ExecutorAddress string       `db:"executor_address"`
+		UsedCount       int64        `db:"used_count"`
+		LastTriggerTime sql.NullTime `db:"last_trigger_time"`
+	}
+	if err := r.db.Select(&rows, query, args...); err != nil {
+		return nil, nil, err
+	}
+	for _, address := range addresses {
+		counts[address] = 0
+	}
+	for _, row := range rows {
+		counts[row.ExecutorAddress] = row.UsedCount
+		if row.LastTriggerTime.Valid {
+			lastUsed[row.ExecutorAddress] = row.LastTriggerTime.Time
+		}
+	}
+	return counts, lastUsed, nil
+}
+
 func splitAddresses(addresses string) []string {
 	return uniqueAddresses(strings.FieldsFunc(addresses, func(r rune) bool {
 		return r == ',' || r == '\n' || r == '\r' || r == ';'

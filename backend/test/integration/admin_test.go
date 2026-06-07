@@ -483,8 +483,8 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 		t.Fatalf("legacy chartInfo: want 200 got %d", resp.StatusCode)
 	}
 	var chartBody struct {
-		Code    int `json:"code"`
-		Data    []struct {
+		Code int `json:"code"`
+		Data []struct {
 			RunningCount int `json:"runningCount"`
 			SucCount     int `json:"sucCount"`
 			FailCount    int `json:"failCount"`
@@ -1523,6 +1523,95 @@ func TestManualTriggerBusyoverRoutesToIdleExecutor(t *testing.T) {
 	logs := listLogs(t, app, token)
 	if len(logs) != 1 || logs[0].ExecutorAddress != idleExecutor.URL || logs[0].HandleCode != 200 {
 		t.Fatalf("unexpected busyover log: %+v", logs)
+	}
+}
+
+func TestManualTriggerLeastFrequentlyUsedRoutesToLessUsedExecutor(t *testing.T) {
+	var firstRunCalled atomic.Int64
+	var secondRunCalled atomic.Int64
+	firstExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected first executor path: %s", r.URL.Path)
+		}
+		firstRunCalled.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"first run"}`))
+	}))
+	defer firstExecutor.Close()
+	secondExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected second executor path: %s", r.URL.Path)
+		}
+		secondRunCalled.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"second run"}`))
+	}))
+	defer secondExecutor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"lfu-executor","title":"LFU Executor","addressType":1,"addressList":%q}`, firstExecutor.URL+","+secondExecutor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"lfu job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"lfuHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	postJSON(t, app, token, "/api/jobs/1", `{"id":1,"jobGroup":1,"jobDesc":"lfu job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"LEAST_FREQUENTLY_USED","executorHandler":"lfuHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	if firstRunCalled.Load() != 2 || secondRunCalled.Load() != 1 {
+		t.Fatalf("unexpected lfu run calls first=%d second=%d", firstRunCalled.Load(), secondRunCalled.Load())
+	}
+	logs := listLogs(t, app, token)
+	if len(logs) == 0 || logs[0].ExecutorAddress != secondExecutor.URL {
+		t.Fatalf("unexpected lfu latest log: %+v", logs)
+	}
+}
+
+func TestManualTriggerLeastRecentlyUsedRoutesToOlderExecutor(t *testing.T) {
+	var firstRunCalled atomic.Int64
+	var secondRunCalled atomic.Int64
+	firstExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected first executor path: %s", r.URL.Path)
+		}
+		firstRunCalled.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"first run"}`))
+	}))
+	defer firstExecutor.Close()
+	secondExecutor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/run" {
+			t.Fatalf("unexpected second executor path: %s", r.URL.Path)
+		}
+		secondRunCalled.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"msg":"second run"}`))
+	}))
+	defer secondExecutor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"lru-executor","title":"LRU Executor","addressType":1,"addressList":%q}`, firstExecutor.URL+","+secondExecutor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"lru job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"lruHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	postJSON(t, app, token, "/api/jobs/1", fmt.Sprintf(`{"id":1,"jobGroup":1,"jobDesc":"lru job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"lruHandler"}`))
+	time.Sleep(1100 * time.Millisecond)
+	postJSON(t, app, token, "/api/jobs/1", `{"id":1,"jobGroup":1,"jobDesc":"lru job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"LAST","executorHandler":"lruHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	postJSON(t, app, token, "/api/jobs/1", `{"id":1,"jobGroup":1,"jobDesc":"lru job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"LEAST_RECENTLY_USED","executorHandler":"lruHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	if firstRunCalled.Load() != 2 || secondRunCalled.Load() != 1 {
+		t.Fatalf("unexpected lru run calls first=%d second=%d", firstRunCalled.Load(), secondRunCalled.Load())
+	}
+	logs := listLogs(t, app, token)
+	if len(logs) == 0 || logs[0].ExecutorAddress != firstExecutor.URL {
+		t.Fatalf("unexpected lru latest log: %+v", logs)
 	}
 }
 
