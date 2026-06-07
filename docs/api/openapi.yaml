@@ -132,6 +132,23 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
   /api/users/{id}:
+    get:
+      summary: Get user by id
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: User detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       summary: Delete user
       security:
@@ -223,6 +240,23 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
   /api/job-groups/{id}:
+    get:
+      summary: Get executor group by id
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Executor group detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobGroup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       summary: Delete executor group
       security:
@@ -302,6 +336,23 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
   /api/jobs/{id}:
+    get:
+      summary: Get job by id
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Job detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       summary: Delete job
       security:
@@ -500,6 +551,24 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/logs/{id}:
+    get:
+      summary: Get job log by id
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Job log detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeJobLog"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/logs/{id}/stream:
     get:
       summary: Stream rolling log chunks over SSE
@@ -849,6 +918,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/User"
+    EnvelopeUser:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/User"
     ChangePasswordRequest:
       type: object
       required: [password]
@@ -889,6 +966,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JobGroup"
+    EnvelopeJobGroup:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/JobGroup"
     JobInfo:
       type: object
       required:
@@ -952,6 +1037,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JobInfo"
+    EnvelopeJob:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/JobInfo"
     JobGlue:
       type: object
       required: [id, jobId, glueType, glueSource, glueRemark, addTime, updateTime]
@@ -1096,6 +1189,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JobLog"
+    EnvelopeJobLog:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/JobLog"
     RollingLogChunk:
       type: object
       required: [fromLineNum, toLineNum, content, end]

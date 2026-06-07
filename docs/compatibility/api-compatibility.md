@@ -7,12 +7,15 @@
 | 登录 | POST | `/api/auth/login` | `username`, `password`; 响应 `token`, `csrfToken`, `user` | Tested |
 | 登出 | POST | `/api/auth/logout` | Cookie / Token；前端退出入口会清理本地 session 并返回登录页 | Tested |
 | 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`；前端认证守卫遇到 401 会清理本地 session 并返回登录页 | Tested |
+| 用户详情 | GET | `/api/users/{id}` | `id`, `username`, `role`, `permission`；用户编辑弹窗打开前会按 id 拉取最新详情 | In Progress |
 | 用户列表 | GET | `/api/users` | `username`, `role`, `permission` | In Progress |
 | 保存用户 | POST | `/api/users` | `id`, `username`, `password`, `role`, `permission`；用户权限页提供新增和编辑入口，写请求携带 CSRF | In Progress |
 | 删除用户 | DELETE | `/api/users/{id}` | `id`；不允许删除当前登录用户，用户权限页提供删除入口，写请求携带 CSRF | In Progress |
 | 修改密码 | POST | `/api/profile/password` | `password`；个人信息页提供修改入口，写请求携带 CSRF | Tested |
+| 执行器详情 | GET | `/api/job-groups/{id}` | `id`, `appName`, `title`, `addressType`, `addressList`, `registryList`；执行器编辑弹窗打开前会按 id 拉取最新详情 | In Progress |
 | 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList` | In Progress |
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
+| 任务详情 | GET | `/api/jobs/{id}` | XXL-JOB 任务核心字段；任务编辑与 GLUE 抽屉打开前都会按 id 拉取最新详情 | In Progress |
 | 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler`；支持按 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 搜索 | In Progress |
 | 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段；缺省时补齐 `CRON`、`DO_NOTHING`、`FIRST`、`SERIAL_EXECUTION`、`BEAN` | In Progress |
 | 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
@@ -23,6 +26,7 @@
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
 | 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 响应 `logId`, `logIds`, `childLogIds`, `status` | In Progress |
 | 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `executorHandler`, `filterTime` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中` | In Progress |
+| 日志详情 | GET | `/api/logs/{id}` | `id`, `jobGroup`, `jobId`, `executorAddress`, `executorHandler`, `triggerCode`, `handleCode`, `triggerMsg`, `handleMsg`；日志抽屉打开前会按 id 拉取最新详情 | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计 | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
