@@ -24,7 +24,7 @@ func NewApp(cfg config.Config, logger *slog.Logger) (*fiber.App, error) {
 	}
 	repo := service.NewRepository(database)
 	repo.SetRegistryTTL(cfg.Executor.RegistryTTL())
-	if err := repo.SeedAdmin("admin", "admin123"); err != nil {
+	if err := repo.SeedAdmin(cfg.Admin.Username, cfg.Admin.Password); err != nil {
 		return nil, err
 	}
 	app := fiber.New(fiber.Config{AppName: "go-job-admin"})

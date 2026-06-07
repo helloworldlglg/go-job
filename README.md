@@ -28,4 +28,4 @@ make docker-build
 - `docs/compatibility/`：上游基线、功能矩阵、API/DB/许可证兼容记录。
 - `docker/`：后端、前端、示例执行器 Dockerfile。
 
-默认本地管理员账号为 `admin` / `admin123`，仅用于开发验证。
+默认本地管理员账号来自 `GO_JOB_ADMIN_USER` / `GO_JOB_ADMIN_PASSWORD`，未配置时回落为 `admin` / `admin123`，仅用于开发验证。

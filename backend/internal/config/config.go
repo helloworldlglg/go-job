@@ -11,6 +11,7 @@ type Config struct {
 	HTTP      HTTPConfig
 	Database  DatabaseConfig
 	Security  SecurityConfig
+	Admin     AdminConfig
 	Executor  ExecutorConfig
 	Scheduler SchedulerConfig
 	Alert     AlertConfig
@@ -27,6 +28,11 @@ type DatabaseConfig struct {
 
 type SecurityConfig struct {
 	JWTSecret string
+}
+
+type AdminConfig struct {
+	Username string
+	Password string
 }
 
 type ExecutorConfig struct {
@@ -61,6 +67,10 @@ func Load() Config {
 		},
 		Security: SecurityConfig{
 			JWTSecret: env("GO_JOB_JWT_SECRET", "change-me"),
+		},
+		Admin: AdminConfig{
+			Username: env("GO_JOB_ADMIN_USER", "admin"),
+			Password: env("GO_JOB_ADMIN_PASSWORD", "admin123"),
 		},
 		Executor: ExecutorConfig{
 			Token:              env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
