@@ -372,6 +372,9 @@ func (h Handler) deleteGroupByRequestID(c *fiber.Ctx) error {
 
 func (h Handler) deleteGroupID(c *fiber.Ctx, id int64) error {
 	if err := h.repo.DeleteGroup(id); err != nil {
+		if err == service.ErrDeleteGroupWithJobs {
+			return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "当前执行器下仍有关联任务，不能删除"})
+		}
 		return err
 	}
 	summary := "执行器已删除"
@@ -540,6 +543,9 @@ func (h Handler) deleteJobID(c *fiber.Ctx, id int64) error {
 		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无任务权限"})
 	}
 	if err := h.repo.DeleteJob(id); err != nil {
+		if err == service.ErrDeleteJobReferencedByChild {
+			return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "当前任务仍被其他任务配置为子任务，不能删除"})
+		}
 		return err
 	}
 	summary := "任务已删除"

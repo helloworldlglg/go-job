@@ -3,6 +3,7 @@ package service
 import (
 	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,8 @@ type Repository struct {
 }
 
 var ErrDeleteCurrentUser = errors.New("cannot delete current user")
+var ErrDeleteGroupWithJobs = errors.New("cannot delete group with jobs")
+var ErrDeleteJobReferencedByChild = errors.New("cannot delete job referenced by child relation")
 
 func NewRepository(db *sqlx.DB) *Repository {
 	return &Repository{db: db, registryTTL: 90 * time.Second}
@@ -129,6 +132,13 @@ func (r *Repository) UpsertGroup(group model.JobGroup) error {
 }
 
 func (r *Repository) DeleteGroup(id int64) error {
+	var count int
+	if err := r.db.Get(&count, `SELECT COUNT(*) FROM xxl_job_info WHERE job_group = ?`, id); err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrDeleteGroupWithJobs
+	}
 	_, err := r.db.Exec(`DELETE FROM xxl_job_group WHERE id = ?`, id)
 	return err
 }
@@ -235,6 +245,17 @@ func (r *Repository) ListGlue(jobID int64) ([]model.JobGlue, error) {
 }
 
 func (r *Repository) DeleteJob(id int64) error {
+	var rows []string
+	if err := r.db.Select(&rows, `SELECT child_jobid FROM xxl_job_info WHERE child_jobid IS NOT NULL AND TRIM(child_jobid) <> ''`); err != nil {
+		return err
+	}
+	for _, row := range rows {
+		for _, childID := range strings.Split(row, ",") {
+			if parsed, err := strconv.ParseInt(strings.TrimSpace(childID), 10, 64); err == nil && parsed == id {
+				return ErrDeleteJobReferencedByChild
+			}
+		}
+	}
 	_, err := r.db.Exec(`DELETE FROM xxl_job_info WHERE id = ?`, id)
 	return err
 }

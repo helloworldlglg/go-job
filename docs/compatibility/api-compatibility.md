@@ -21,7 +21,7 @@
 | 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `addTime`, `updateTime`；GLUE 弹窗会展示当前版本时间和首个版本时间，并同步展示失败策略、重试/超时、告警邮箱和最近/下次调度摘要 | In Progress |
 | 保存 GLUE 源码 | POST | `/api/jobs/{id}/glue` | `glueType`, `glueSource`, `glueRemark`；按任务保留历史版本 | In Progress |
 | GLUE 历史版本 | GET | `/api/jobs/{id}/glue/history` | 最近 20 个 `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
-| 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |
+| 删除任务 | DELETE | `/api/jobs/{id}` | `id`；若当前任务仍被其他任务作为 `childJobId` 引用，则返回 400 并拒绝删除 | In Progress |
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
 | 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 可选 `executorParam`、`addressList` 覆盖本次手动触发参数和执行器地址；响应 `logId`, `logIds`, `childLogIds`, `status`, `summary`，其中 `status` 可能为 `triggered`、`handled`、`failed`、`no_executor`、`broadcast_handled`；广播场景会把各分片地址的处理结果摘要回写到相关日志 `handleMsg`，并通过 `summary` 返回给前端；成功后前端会联动刷新日志与运行报表查询，并在单主日志场景直接打开对应 Rolling Log，触发弹窗会展示执行器名称 + ID、路由/阻塞/失败策略、默认参数及当前可用地址来源摘要 | In Progress |
@@ -43,9 +43,9 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 | `POST /auth/logout` | 登出 |
 | `GET/POST /jobgroup/pageList` | 执行器列表；支持 `start`, `length`, `appname` / `appName`, `title`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data` |
 | `GET/POST /jobgroup/loadById` | 按 `id` 读取执行器；响应同时包含 `data` 和上游风格 `content` |
-| `POST /jobgroup/save`、`POST /jobgroup/update`、`POST /jobgroup/remove` | 执行器保存、更新、删除 |
+| `POST /jobgroup/save`、`POST /jobgroup/update`、`POST /jobgroup/remove` | 执行器保存、更新、删除；若该执行器下仍有关联任务，则删除返回 400 |
 | `GET/POST /jobinfo/pageList` | 任务列表；支持 `start`, `length`, `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 筛选，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data` |
-| `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除 |
+| `POST /jobinfo/add`、`POST /jobinfo/update`、`POST /jobinfo/remove` | 任务新增、更新、删除；若该任务仍被其他任务作为子任务引用，则删除返回 400 |
 | `POST /jobinfo/start`、`POST /jobinfo/stop`、`POST /jobinfo/trigger` | 任务启停和手动触发；`id` 可来自 JSON、form 或 query |
 | `GET/POST /jobinfo/nextTriggerTime` | 按 `scheduleType` / `scheduleConf` 返回后续 5 个调度时间；响应同时包含 `data` 和上游风格 `content` |
 | `GET/POST /joblog/pageList`、`GET/POST /joblog/logDetailCat` | 调度日志列表和 Rolling Log；`pageList` 支持 `start`, `length`, `jobGroup`, `jobId`, `logStatus`, `triggerCode`, `handleCode`, `executorHandler`, `filterTime`，并返回上游 DataTables 风格 `recordsTotal`, `recordsFiltered`, `data`；`logId` 可来自 JSON、form 或 query |
