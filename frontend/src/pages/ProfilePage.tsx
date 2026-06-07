@@ -1,10 +1,13 @@
-import { Button, Card, Form, Input, Typography, message } from 'antd';
+import { Button, Card, Descriptions, Form, Input, Tag, Typography, message } from 'antd';
 import { useMutation } from '@tanstack/react-query';
 import { changePassword } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
+import { useAuthStore } from '../stores/auth';
 
 export function ProfilePage() {
   const [form] = Form.useForm<{ password: string }>();
+  const user = useAuthStore((state) => state.user);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
   const mutation = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
@@ -18,6 +21,17 @@ export function ProfilePage() {
   return (
     <>
       <Typography.Title level={3}>个人信息</Typography.Title>
+      <Card title="当前账号" className="profile-card">
+        <Descriptions column={1} size="small">
+          <Descriptions.Item label="用户名">{user?.username || '-'}</Descriptions.Item>
+          <Descriptions.Item label="角色">
+            {user?.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
+          </Descriptions.Item>
+          <Descriptions.Item label="CSRF Token">
+            <Typography.Text copyable code>{csrfToken || '-'}</Typography.Text>
+          </Descriptions.Item>
+        </Descriptions>
+      </Card>
       <Card title="修改密码" className="profile-card">
         <Form form={form} layout="vertical" onFinish={({ password }) => mutation.mutate(password)}>
           <Form.Item name="password" label="新密码" rules={[{ required: true, min: 8 }]}>
