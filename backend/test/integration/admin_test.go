@@ -297,8 +297,14 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	if killCalled.Load() != 1 {
 		t.Fatalf("legacy logKill should call executor once, got %d", killCalled.Load())
 	}
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"local-kill-executor","title":"Local Kill Executor","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":2,"jobDesc":"local kill job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"localKillHandler"}`)
+	postJSON(t, app, token, "/api/jobs/2/trigger", `{}`)
+	assertLegacyError(t, app, token, http.MethodPost, fmt.Sprintf("/joblog/logKill?id=%d", latestLogID(t, app, token)), "", http.StatusBadRequest, 400, "日志缺少执行器地址")
 	postForm(t, app, token, csrfToken, "/joblog/clearLog", "jobGroup=1&jobId=1&type=9")
-	assertListCount(t, app, token, "/joblog/pageList", 0)
+	assertListCount(t, app, token, "/joblog/pageList", 1)
+	assertListCount(t, app, token, "/joblog/pageList?jobId=1", 0)
+	assertListCount(t, app, token, "/joblog/pageList?jobId=2", 1)
 
 	req, _ = http.NewRequest(http.MethodGet, "/chartInfo", nil)
 	setAuthHeaders(req, token)
