@@ -244,9 +244,9 @@ export function DashboardPage() {
       </Row>
       <Card className="section-card" title={t.recentScheduleLogs}>
         <Table rowKey="id" dataSource={logs} columns={[
-          { title: '日志 ID', dataIndex: 'id', width: 96 },
+          { title: t.logId, dataIndex: 'id', width: 96 },
           {
-            title: '执行器',
+            title: t.executor,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{resolveGroupTitle(record.jobGroup)}</Typography.Text>
@@ -255,29 +255,29 @@ export function DashboardPage() {
             )
           },
           {
-            title: '任务 / 执行器',
+            title: t.taskExecutor,
             render: (_, record) => (
               <>
-                <Typography.Text>{`任务 #${record.jobId}`}</Typography.Text>
+                <Typography.Text>{t.taskNumber(record.jobId)}</Typography.Text>
                 <br />
                 <Typography.Text type="secondary">{record.executorHandler}</Typography.Text>
               </>
             )
           },
           {
-            title: '调度备注 / 执行备注',
+            title: t.scheduleRemarkExecuteRemark,
             render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
           },
           {
-            title: '地址',
+            title: t.address,
             render: (_, record) => (
               <>
-                <Typography.Text>{record.executorAddress || '未分配地址'}</Typography.Text>
+                <Typography.Text>{record.executorAddress || t.unassignedAddress}</Typography.Text>
               </>
             )
           },
           {
-            title: '触发 / 执行状态',
+            title: t.triggerHandleStatus,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Space wrap>
@@ -292,7 +292,7 @@ export function DashboardPage() {
             )
           },
           {
-            title: '触发 / 完成时间',
+            title: t.triggerHandleTime,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
@@ -301,15 +301,15 @@ export function DashboardPage() {
             )
           },
           {
-            title: '操作',
+            title: t.actions,
             render: (_, record) => (
-              <Button type="link" onClick={() => openLog(record.id)}>查看日志</Button>
+              <Button type="link" onClick={() => openLog(record.id)}>{t.viewLog}</Button>
             )
           }
         ]} />
       </Card>
       <Drawer
-        title={`Rolling Log #${selectedLogId ?? ''}`}
+        title={t.rollingLogTitle(selectedLogId)}
         open={selectedLogId !== undefined}
         onClose={closeLog}
         width={720}
@@ -319,11 +319,11 @@ export function DashboardPage() {
               {latestChunk ? `${latestChunk.fromLineNum}-${latestChunk.toLineNum}` : '1-0'}
             </Typography.Text>
             <Space size={4}>
-              <Typography.Text type="secondary">实时跟随</Typography.Text>
+              <Typography.Text type="secondary">{t.followLive}</Typography.Text>
               <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)} />
             </Space>
             <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
-              加载更多
+              {t.loadMore}
             </Button>
           </Space>
         }
@@ -336,12 +336,12 @@ export function DashboardPage() {
             <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
             <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || t.unreturnedExecutorAddress}`}</Typography.Text>
             <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
           </Space>
         ) : null}
         <pre className="log-viewer">
-          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? '加载中...' : logContent || '暂无日志内容'}
+          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? t.loading : logContent || t.noLogContent}
         </pre>
       </Drawer>
     </>

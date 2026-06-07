@@ -245,5 +245,12 @@ export const zhCN = {
   permissionScope: '权限范围',
   csrfTokenLabel: 'CSRF Token',
   passwordUpdatedRelogin: '密码已更新，请重新登录',
-  saveChanges: '保存'
+  saveChanges: '保存',
+  noRecentLogs: '当前任务暂无调度日志',
+  triggerPreviewFailed: '预览失败',
+  glueSaved: 'GLUE 源码已保存',
+  started: '已启动',
+  stopped: '已停止',
+  deleted: '已删除',
+  unreturnedExecutorAddress: '未返回执行器地址'
 };

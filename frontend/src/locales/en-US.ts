@@ -245,5 +245,12 @@ export const enUS = {
   permissionScope: 'Permission Scope',
   csrfTokenLabel: 'CSRF Token',
   passwordUpdatedRelogin: 'Password updated. Please log in again.',
-  saveChanges: 'Save'
+  saveChanges: 'Save',
+  noRecentLogs: 'No recent schedule logs for this job',
+  triggerPreviewFailed: 'Preview failed',
+  glueSaved: 'GLUE source saved',
+  started: 'Started',
+  stopped: 'Stopped',
+  deleted: 'Deleted',
+  unreturnedExecutorAddress: 'Executor address not returned'
 };

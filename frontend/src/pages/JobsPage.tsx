@@ -229,7 +229,7 @@ export function JobsPage() {
     onSuccess: (times) => setNextTriggerTimes(times),
     onError: (error) => {
       setNextTriggerTimes([]);
-      message.error(getErrorMessage(error, '预览失败'));
+      message.error(getErrorMessage(error, t.triggerPreviewFailed));
     }
   });
   const openLogMutation = useMutation({
@@ -322,7 +322,7 @@ export function JobsPage() {
     const logs = await listLogs({ jobId: job.id });
     const latestLog = logs[0];
     if (!latestLog) {
-      message.warning('当前任务暂无调度日志');
+      message.warning(t.noRecentLogs);
       return;
     }
     openLog(latestLog.id);
@@ -550,18 +550,18 @@ export function JobsPage() {
             <Space wrap>
               <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
               {record.triggerStatus === 1 ? (
-                <Popconfirm title={t.stop} onConfirm={() => record.id && stopMutation.mutate(record.id, { onSuccess: () => message.success('已停止') })}>
+                <Popconfirm title={t.stop} onConfirm={() => record.id && stopMutation.mutate(record.id, { onSuccess: () => message.success(t.stopped) })}>
                   <Button type="link">{t.stop}</Button>
                 </Popconfirm>
               ) : (
-                <Popconfirm title={t.start} onConfirm={() => record.id && startMutation.mutate(record.id, { onSuccess: () => message.success('已启动') })}>
+                <Popconfirm title={t.start} onConfirm={() => record.id && startMutation.mutate(record.id, { onSuccess: () => message.success(t.started) })}>
                   <Button type="link">{t.start}</Button>
                 </Popconfirm>
               )}
               <Button type="link" onClick={() => openTriggerEditor(record)}>{t.trigger}</Button>
               <Button type="link" onClick={() => void openLatestJobLog(record)}>{t.viewLog}</Button>
               <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
-              <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success('已删除') })}>
+              <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
                 <Button type="link" danger>{t.delete}</Button>
               </Popconfirm>
             </Space>
@@ -823,7 +823,7 @@ export function JobsPage() {
             <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
             <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || t.unreturnedExecutorAddress}`}</Typography.Text>
             <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
           </Space>
         ) : null}
@@ -844,7 +844,7 @@ export function JobsPage() {
           name="jobGlue"
           form={glueForm}
           layout="vertical"
-          onFinish={(values) => glueMutation.mutate(values, { onSuccess: () => message.success('GLUE 源码已保存') })}
+          onFinish={(values) => glueMutation.mutate(values, { onSuccess: () => message.success(t.glueSaved) })}
         >
           {glueJob?.id ? (
             <Form.Item label={t.currentTaskContext}>
