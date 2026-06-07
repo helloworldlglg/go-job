@@ -29,6 +29,7 @@ type TriggerParam struct {
 
 type LogParam struct {
 	LogDateTim  int64 `json:"logDateTim,omitempty"`
+	LogDateTime int64 `json:"logDateTime,omitempty"`
 	LogID       int64 `json:"logId"`
 	FromLineNum int   `json:"fromLineNum"`
 }

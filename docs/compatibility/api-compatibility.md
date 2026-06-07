@@ -58,13 +58,13 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 
 | API | 方法 | Go 版路径 | 请求字段 | 响应字段 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| Registry | POST | `/api/executor/registry` | `registryKey`, `registryValue` | `code`, `msg`; 管理端执行器列表聚合在线地址 | In Progress |
-| Callback | POST | `/api/executor/callback` | JSON 数组：`logId`, `logDateTim`, `handleCode`, `handleMsg` | `code`, `msg`；写回 `xxl_job_log.handle_code/handle_msg` | In Progress |
+| Registry | POST | `/api/executor/registry` | `registryGroup?`, `registryKey`, `registryValue`；若传 `registryGroup` 必须为 `EXECUTOR` | `code`, `msg`; 管理端执行器列表聚合在线地址 | In Progress |
+| Callback | POST | `/api/executor/callback` | JSON 数组：`logId`, `handleCode`, `handleMsg`，兼容 `logDateTim` / `logDateTime` | `code`, `msg`；写回 `xxl_job_log.handle_code/handle_msg` | In Progress |
 | Beat | POST | `/api/executor/beat` | 无 | `code`, `msg`；示例执行器返回 `success`，管理端 `FAILOVER` 路由据此探测健康节点 | In Progress |
 | IdleBeat | POST | sample `/idleBeat` | `jobId` | `code`, `msg`；空闲返回 `200/success`，运行中返回 `500/job is running`，供 `BUSYOVER` 路由探测空闲节点 | In Progress |
 | Run | POST | sample `/run` | `TriggerParam` | `code`, `msg` | In Progress |
 | Kill | POST | sample `/kill` | `jobId` | `code`, `msg`；运行中 Job 会被取消，空闲 Job 返回失败 | In Progress |
-| Log | POST | sample `/log` | `logDateTim`, `logId`, `fromLineNum` | `code`, `content`, `fromLineNum`, `toLineNum`, `end` | In Progress |
+| Log | POST | sample `/log` | `logId`, `fromLineNum`，兼容 `logDateTim` / `logDateTime` | `code`, `content`, `fromLineNum`, `toLineNum`, `end` | In Progress |
 
 ## 错误码与鉴权
 

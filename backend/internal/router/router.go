@@ -1110,7 +1110,7 @@ func (h Handler) executorLog(logRow *model.JobLog, fromLineNum int) (*protocol.L
 		BaseURL: logRow.ExecutorAddress,
 		Token:   h.cfg.Executor.Token,
 		Client:  &http.Client{Timeout: 5 * time.Second},
-	}.Log(protocol.LogParam{LogDateTim: logDateTim, LogID: logRow.ID, FromLineNum: fromLineNum})
+	}.Log(protocol.LogParam{LogDateTim: logDateTim, LogDateTime: logDateTim, LogID: logRow.ID, FromLineNum: fromLineNum})
 }
 
 func (h Handler) reports(c *fiber.Ctx) error {

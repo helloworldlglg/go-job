@@ -1435,6 +1435,11 @@ components:
         logDateTim:
           type: integer
           format: int64
+          description: Legacy log timestamp field kept for executor compatibility.
+        logDateTime:
+          type: integer
+          format: int64
+          description: Preferred log timestamp field accepted by the current executor sample.
         logId:
           type: integer
           format: int64
