@@ -374,6 +374,37 @@ export function JobsPage() {
           layout="vertical"
           onFinish={(values) => glueMutation.mutate(values, { onSuccess: () => message.success('GLUE 源码已保存') })}
         >
+          {glueJob?.id ? (
+            <Form.Item label="当前任务上下文">
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  {renderJobStatus(glueJob.triggerStatus)}
+                  <Tag>{`任务 #${glueJob.id}`}</Tag>
+                  <Tag>{`执行器 #${glueJob.jobGroup}`}</Tag>
+                  <Tag>{glueJob.glueType ?? 'BEAN'}</Tag>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text>{`任务描述: ${glueJob.jobDesc || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`Handler: ${glueJob.executorHandler || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`负责人: ${glueJob.author || '未配置'}`}</Typography.Text>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">{`调度: ${glueJob.scheduleType || '-'} / ${glueJob.scheduleConf || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {`路由 ${glueJob.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${glueJob.executorBlockStrategy ?? 'SERIAL_EXECUTION'}`}
+                  </Typography.Text>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text ellipsis={{ tooltip: glueJob.executorParam || '无任务参数' }}>
+                    {`当前参数: ${glueJob.executorParam || '无任务参数'}`}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">
+                    {glueJob.childJobId ? `当前子任务: ${glueJob.childJobId}` : '当前无子任务'}
+                  </Typography.Text>
+                </Space>
+              </Space>
+            </Form.Item>
+          ) : null}
           <Form.Item name="glueType" label="运行模式">
             <Select options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]} />
           </Form.Item>
