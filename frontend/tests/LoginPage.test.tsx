@@ -2978,7 +2978,7 @@ describe('JobGroupsPage', () => {
   });
 
   it('deletes a listed executor after confirm', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       data: {
         data: [
           { id: 21, appName: 'demo-executor', title: 'Demo Executor', addressType: 0, registryList: '', addressList: '' }
@@ -3002,6 +3002,7 @@ describe('JobGroupsPage', () => {
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith('/api/job-groups/21'));
     await waitFor(() => expect(messageSuccessSpy).toHaveBeenCalledWith('已删除'));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/job-groups')).toHaveLength(2));
   });
 
   it('submits a new manual executor with manual address type', async () => {
