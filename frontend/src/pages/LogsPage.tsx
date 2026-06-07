@@ -2,7 +2,7 @@ import { DeleteOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { clearLogs, getLog, getRollingLog, killLog, listLogs, streamRollingLog, type JobLog, type LogListFilters, type RollingLog } from '../api/admin';
+import { clearLogs, getLog, getRollingLog, killLog, listGroups, listLogs, streamRollingLog, type JobLog, type LogListFilters, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 
@@ -53,6 +53,7 @@ export function LogsPage() {
   const [followLive, setFollowLive] = useState(false);
   const eventSourceRef = useRef<EventSource>();
   const { data = [] } = useQuery({ queryKey: ['logs', filters], queryFn: () => listLogs(filters) });
+  const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'log-options'], queryFn: () => listGroups() });
   const openLogMutation = useMutation({
     mutationFn: async (id: number) => {
       const detail = await getLog(id);
@@ -100,6 +101,10 @@ export function LogsPage() {
     .map((chunk) => chunk.content)
     .filter(Boolean)
     .join('\n');
+  const resolveGroupTitle = (jobGroup?: number) => {
+    const group = groups.find((item) => item.id === jobGroup);
+    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+  };
   const openLog = (id: number) => {
     eventSourceRef.current?.close();
     eventSourceRef.current = undefined;
@@ -182,7 +187,17 @@ export function LogsPage() {
           onFinish={(values) => setFilters(toLogListFilters(values))}
         >
           <Form.Item label="筛选执行器" name="jobGroup">
-            <InputNumber min={1} placeholder="执行器 ID" />
+            <Select
+              allowClear
+              showSearch
+              placeholder="全部执行器"
+              style={{ width: 220 }}
+              optionFilterProp="label"
+              options={groups.map((group) => ({
+                value: group.id,
+                label: group.id ? `${group.title} (ID ${group.id})` : group.title
+              }))}
+            />
           </Form.Item>
           <Form.Item label="筛选任务" name="jobId">
             <InputNumber min={1} placeholder="任务 ID" />
@@ -243,7 +258,20 @@ export function LogsPage() {
         </Form>
         <Form name="logClear" form={clearForm} layout="inline" initialValues={{ jobGroup: 0, jobId: 0, type: 9 }} onFinish={submitClear} className="table-toolbar">
           <Form.Item label="执行器 ID" name="jobGroup">
-            <InputNumber min={0} />
+            <Select
+              allowClear
+              showSearch
+              placeholder="沿用当前筛选"
+              style={{ width: 220 }}
+              optionFilterProp="label"
+              options={[
+                { value: 0, label: '沿用当前筛选 / 全部执行器' },
+                ...groups.map((group) => ({
+                  value: group.id,
+                  label: group.id ? `${group.title} (ID ${group.id})` : group.title
+                }))
+              ]}
+            />
           </Form.Item>
           <Form.Item label="任务 ID" name="jobId">
             <InputNumber min={0} />
@@ -272,7 +300,17 @@ export function LogsPage() {
         </Form>
         <Table rowKey="id" dataSource={data} columns={[
           { title: '日志 ID', dataIndex: 'id', width: 96 },
-          { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
+          {
+            title: '执行器',
+            dataIndex: 'jobGroup',
+            width: 180,
+            render: (value: number) => (
+              <Space direction="vertical" size={0}>
+                <Typography.Text>{resolveGroupTitle(value)}</Typography.Text>
+                <Typography.Text type="secondary">{`ID ${value}`}</Typography.Text>
+              </Space>
+            )
+          },
           { title: '任务 ID', dataIndex: 'jobId', width: 96 },
           {
             title: '执行器 / Handler',
@@ -342,8 +380,10 @@ export function LogsPage() {
       >
         {selectedLog ? (
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
+            <Typography.Text>{`执行器: ${resolveGroupTitle(selectedLog.jobGroup)}`}</Typography.Text>
             <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
             <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
+            <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
             <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
             <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
