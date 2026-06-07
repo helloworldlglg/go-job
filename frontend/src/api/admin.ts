@@ -36,6 +36,8 @@ export interface JobInfo {
   glueRemark?: string;
   childJobId?: string;
   triggerStatus?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface JobListFilters {

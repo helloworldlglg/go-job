@@ -15,8 +15,8 @@
 | 执行器详情 | GET | `/api/job-groups/{id}` | `id`, `appName`, `title`, `addressType`, `addressList`, `registryList`, `createdAt`, `updatedAt`；执行器编辑弹窗打开前会按 id 拉取最新详情，并展示当前节点概览与时间信息 | In Progress |
 | 执行器列表 | GET | `/api/job-groups` | `appName`, `title`, `addressType`, `addressList`, `registryList`, `createdAt`, `updatedAt`；执行器管理页会展示在线来源、节点摘要与创建/更新时间 | In Progress |
 | 保存执行器 | POST | `/api/job-groups` | 同上 | In Progress |
-| 任务详情 | GET | `/api/jobs/{id}` | XXL-JOB 任务核心字段；任务编辑与 GLUE 抽屉打开前都会按 id 拉取最新详情 | In Progress |
-| 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler`；支持按 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 搜索 | In Progress |
+| 任务详情 | GET | `/api/jobs/{id}` | XXL-JOB 任务核心字段，包含 `createdAt`, `updatedAt`；任务编辑与 GLUE 抽屉打开前都会按 id 拉取最新详情，任务编辑弹窗会展示当前任务概览与时间信息 | In Progress |
+| 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler`, `createdAt`, `updatedAt`；支持按 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 搜索 | In Progress |
 | 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段；缺省时补齐 `CRON`、`DO_NOTHING`、`FIRST`、`SERIAL_EXECUTION`、`BEAN` | In Progress |
 | 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
 | 保存 GLUE 源码 | POST | `/api/jobs/{id}/glue` | `glueType`, `glueSource`, `glueRemark`；按任务保留历史版本 | In Progress |

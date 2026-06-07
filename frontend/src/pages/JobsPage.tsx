@@ -484,6 +484,15 @@ export function JobsPage() {
               </Space>
             )
           },
+          {
+            title: '创建 / 更新',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">{record.createdAt || '-'}</Typography.Text>
+                <Typography.Text type="secondary">{record.updatedAt || '-'}</Typography.Text>
+              </Space>
+            )
+          },
           { title: '操作', render: (_, record) => (
             <Space wrap>
               <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
@@ -558,6 +567,10 @@ export function JobsPage() {
                   <Typography.Text type="secondary">
                     {editingJob.childJobId ? `当前子任务: ${editingJob.childJobId}` : '当前无子任务'}
                   </Typography.Text>
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">{`创建时间：${editingJob.createdAt || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`更新时间：${editingJob.updatedAt || '-'}`}</Typography.Text>
                 </Space>
               </Space>
             </Form.Item>
