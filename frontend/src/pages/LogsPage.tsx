@@ -1,22 +1,22 @@
 import { DeleteOutlined, StopOutlined } from '@ant-design/icons';
-import { Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, DatePicker, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { clearLogs, getLog, getRollingLog, killLog, listGroups, listLogs, streamRollingLog, type JobLog, type LogListFilters, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
+import { type Dayjs } from 'dayjs';
 
 type LogSearchForm = Omit<LogListFilters, 'filterTime'> & {
-  triggerStart?: string;
-  triggerEnd?: string;
+  triggerRange?: [Dayjs, Dayjs];
 };
 
 export function toLogListFilters(values: LogSearchForm): LogListFilters {
-  const { triggerStart, triggerEnd, ...filters } = values;
-  if (triggerStart && triggerEnd) {
+  const { triggerRange, ...filters } = values;
+  if (triggerRange?.[0] && triggerRange?.[1]) {
     return {
       ...filters,
-      filterTime: `${triggerStart} - ${triggerEnd}`
+      filterTime: `${triggerRange[0].format('YYYY-MM-DD HH:mm:ss')} - ${triggerRange[1].format('YYYY-MM-DD HH:mm:ss')}`
     };
   }
   return filters;
@@ -240,11 +240,13 @@ export function LogsPage() {
           <Form.Item label="搜索 Handler" name="executorHandler">
             <Input allowClear placeholder="JobHandler" />
           </Form.Item>
-          <Form.Item label="开始时间" name="triggerStart">
-            <Input allowClear placeholder="YYYY-MM-DD HH:mm:ss" />
-          </Form.Item>
-          <Form.Item label="结束时间" name="triggerEnd">
-            <Input allowClear placeholder="YYYY-MM-DD HH:mm:ss" />
+          <Form.Item label="调度时间" name="triggerRange">
+            <DatePicker.RangePicker
+              allowClear
+              showTime
+              format="YYYY-MM-DD HH:mm:ss"
+              placeholder={['开始时间', '结束时间']}
+            />
           </Form.Item>
           <Form.Item>
             <Space>
