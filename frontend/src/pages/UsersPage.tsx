@@ -68,6 +68,10 @@ export function UsersPage() {
   const clearSession = useAuthStore((state) => state.clear);
   const { data = [] } = useQuery({ queryKey: ['users', filters], queryFn: () => listUsers(filters) });
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'permission-options'], queryFn: () => listGroups() });
+  const adminCount = data.filter((user) => user.role === 1).length;
+  const normalCount = data.length - adminCount;
+  const globalPermissionCount = data.filter((user) => splitPermission(user.permission).length === 0).length;
+  const scopedPermissionCount = data.length - globalPermissionCount;
   const mutation = useMutation({
     mutationFn: saveUser,
     onSuccess: async (result, variables) => {
@@ -164,6 +168,17 @@ export function UsersPage() {
             </Space>
           </Form.Item>
         </Form>
+        <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
+          <Typography.Text type="secondary">
+            {data.length > 0 ? t.matchedUsersCount(data.length) : t.totalUsers(0)}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {t.adminUserSummary(adminCount, normalCount)}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {t.permissionScopeSummary(globalPermissionCount, scopedPermissionCount)}
+          </Typography.Text>
+        </Space>
         <Table rowKey="username" dataSource={data} columns={[
           { title: t.userId, dataIndex: 'id', width: 96 },
           {
