@@ -159,3 +159,45 @@ func TestNextScheduleTimeCronFallsBackOnInvalidExpression(t *testing.T) {
 		t.Fatalf("unexpected fallback time: want %s got %s", want, next)
 	}
 }
+
+func TestScheduleMisfireWindowDoNothingSkipsCatchUpRun(t *testing.T) {
+	now := time.Date(2026, 6, 7, 10, 0, 0, 0, time.UTC)
+	job := model.JobInfo{
+		ScheduleType:    "FIX_RATE",
+		ScheduleConf:    "60",
+		MisfireStrategy: "DO_NOTHING",
+		TriggerNextTime: now.Add(-2 * time.Minute).UnixMilli(),
+	}
+	shouldTrigger, lastTime, nextTime := scheduleMisfireWindow(job, now)
+	if shouldTrigger {
+		t.Fatal("DO_NOTHING should skip misfire catch-up run")
+	}
+	if lastTime != job.TriggerNextTime {
+		t.Fatalf("unexpected lastTime: want %d got %d", job.TriggerNextTime, lastTime)
+	}
+	wantNext := now.Add(1 * time.Minute).UnixMilli()
+	if nextTime != wantNext {
+		t.Fatalf("unexpected nextTime: want %d got %d", wantNext, nextTime)
+	}
+}
+
+func TestScheduleMisfireWindowFireOnceNowTriggersCatchUpRun(t *testing.T) {
+	now := time.Date(2026, 6, 7, 10, 0, 0, 0, time.UTC)
+	job := model.JobInfo{
+		ScheduleType:    "FIX_RATE",
+		ScheduleConf:    "60",
+		MisfireStrategy: "FIRE_ONCE_NOW",
+		TriggerNextTime: now.Add(-2 * time.Minute).UnixMilli(),
+	}
+	shouldTrigger, lastTime, nextTime := scheduleMisfireWindow(job, now)
+	if !shouldTrigger {
+		t.Fatal("FIRE_ONCE_NOW should execute one catch-up run")
+	}
+	if lastTime != job.TriggerNextTime {
+		t.Fatalf("unexpected lastTime: want %d got %d", job.TriggerNextTime, lastTime)
+	}
+	wantNext := now.Add(1 * time.Minute).UnixMilli()
+	if nextTime != wantNext {
+		t.Fatalf("unexpected nextTime: want %d got %d", wantNext, nextTime)
+	}
+}

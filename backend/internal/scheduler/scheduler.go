@@ -51,9 +51,13 @@ func (s *Scheduler) tick(now time.Time) {
 		if !s.acquireTriggerSlot(job.ID) {
 			break
 		}
-		next := NextScheduleTime(job, now).UnixMilli()
-		if err := s.repo.UpdateJobTriggerTime(job.ID, now.UnixMilli(), next); err != nil {
+		shouldTrigger, lastTime, nextTime := scheduleMisfireWindow(job, now)
+		if err := s.repo.UpdateJobTriggerTime(job.ID, lastTime, nextTime); err != nil {
 			s.logger.Warn("scheduler update trigger time failed", "jobId", job.ID, "err", err)
+			s.releaseTriggerSlot()
+			continue
+		}
+		if !shouldTrigger {
 			s.releaseTriggerSlot()
 			continue
 		}
@@ -108,6 +112,29 @@ func NextScheduleTime(job model.JobInfo, now time.Time) time.Time {
 		}
 	}
 	return now.Add(time.Minute)
+}
+
+func scheduleMisfireWindow(job model.JobInfo, now time.Time) (bool, int64, int64) {
+	lastDue := job.TriggerNextTime
+	if lastDue <= 0 {
+		lastDue = now.UnixMilli()
+	}
+	nextBase := now
+	shouldTrigger := true
+	switch strings.ToUpper(strings.TrimSpace(job.MisfireStrategy)) {
+	case "DO_NOTHING":
+		if job.TriggerNextTime > 0 && job.TriggerNextTime < now.UnixMilli() {
+			shouldTrigger = false
+			nextBase = time.UnixMilli(job.TriggerNextTime)
+		}
+	default:
+		nextBase = now
+	}
+	nextTime := NextScheduleTime(job, nextBase).UnixMilli()
+	if nextTime <= now.UnixMilli() {
+		nextTime = NextScheduleTime(job, now).UnixMilli()
+	}
+	return shouldTrigger, lastDue, nextTime
 }
 
 func NextTriggerTimes(scheduleType string, scheduleConf string, from time.Time, count int) ([]time.Time, error) {
