@@ -16,6 +16,13 @@ function formatLocalDay(value: string | Date) {
   return `${year}-${month}-${day}`;
 }
 
+function splitAddresses(value?: string) {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
   if (!log) {
     return false;
@@ -70,6 +77,9 @@ export function ReportsPage() {
     success: acc.success + item.sucCount,
     fail: acc.fail + item.failCount
   }), { running: 0, success: 0, fail: 0 });
+  const onlineExecutors = groups.filter((group) => splitAddresses(group.registryList).length > 0 || splitAddresses(group.addressList).length > 0).length;
+  const registryOnlineExecutors = groups.filter((group) => splitAddresses(group.registryList).length > 0).length;
+  const manualFallbackExecutors = groups.filter((group) => splitAddresses(group.registryList).length === 0 && splitAddresses(group.addressList).length > 0).length;
   const totalDispatches = totals.running + totals.success + totals.fail;
   const latestDay = data[0]?.triggerDay ? formatLocalDay(data[0].triggerDay) : '-';
   const earliestDay = data.length > 0 && data.at(-1)?.triggerDay ? formatLocalDay(data.at(-1)!.triggerDay) : '-';
@@ -171,11 +181,14 @@ export function ReportsPage() {
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col span={24}>
           <Card title="最新日报摘要">
-            <Typography.Text>
-              {latestReport
-                ? `日期 ${formatLocalDay(latestReport.triggerDay)}，运行中 ${latestReport.runningCount}，成功 ${latestReport.sucCount}，失败 ${latestReport.failCount}，总量 ${latestReport.runningCount + latestReport.sucCount + latestReport.failCount}`
-                : '暂无报表数据'}
-            </Typography.Text>
+            <Space direction="vertical" size={4}>
+              <Typography.Text>
+                {latestReport
+                  ? `日期 ${formatLocalDay(latestReport.triggerDay)}，运行中 ${latestReport.runningCount}，成功 ${latestReport.sucCount}，失败 ${latestReport.failCount}，总量 ${latestReport.runningCount + latestReport.sucCount + latestReport.failCount}`
+                  : '暂无报表数据'}
+              </Typography.Text>
+              <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，其中自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+            </Space>
           </Card>
         </Col>
       </Row>
