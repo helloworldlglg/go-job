@@ -861,6 +861,8 @@ paths:
                 $ref: "#/components/schemas/EnvelopeExecutorCallback"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/ExecutorUnauthorized"
   /api/executor/beat:
