@@ -1114,7 +1114,7 @@ components:
           $ref: "#/components/schemas/LoginResponse"
     CurrentUser:
       type: object
-      required: [username, role, permission, csrfToken]
+      required: [username, role, permission, csrfToken, createdAt, updatedAt]
       properties:
         username:
           type: string
@@ -1124,6 +1124,12 @@ components:
           type: string
         csrfToken:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     EnvelopeCurrentUser:
       type: object
       required: [code, data]
