@@ -13,17 +13,31 @@ function formatLocalDay(value: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function renderRecentLogStatus(triggerCode: number, handleCode: number) {
+function resolveLogStatusText(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
   if (triggerCode !== 200) {
-    return <Tag>待触发</Tag>;
+    return t.pending;
   }
   if (handleCode === 200) {
-    return <Tag color="green">成功</Tag>;
+    return t.success;
   }
   if (handleCode > 0) {
-    return <Tag color="red">失败</Tag>;
+    return t.fail;
   }
-  return <Tag color="processing">运行中</Tag>;
+  return t.running;
+}
+
+function renderRecentLogStatus(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
+  const status = resolveLogStatusText(t, triggerCode, handleCode);
+  if (status === t.success) {
+    return <Tag color="green">{status}</Tag>;
+  }
+  if (status === t.fail) {
+    return <Tag color="red">{status}</Tag>;
+  }
+  if (status === t.running) {
+    return <Tag color="processing">{status}</Tag>;
+  }
+  return <Tag>{status}</Tag>;
 }
 
 function splitAddresses(value?: string) {
@@ -75,13 +89,13 @@ export function DashboardPage() {
       setSelectedLogId(undefined);
       setSelectedLog(undefined);
       setLogChunks([]);
-      message.error(getErrorMessage(error, '加载日志详情失败'));
+      message.error(getErrorMessage(error, t.loadLogDetailFailed));
     }
   });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
     onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
-    onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.loadLogFailed))
   });
   const jobs = jobsData ?? [];
   const groups = groupsData ?? [];
@@ -179,7 +193,7 @@ export function DashboardPage() {
           <Card>
             <Statistic title={t.todayRunning} value={todayReport?.runningCount ?? 0} />
             <Typography.Text type="secondary">
-              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.runningCount ?? 0) / todayDispatches) * 100)}%` : t.noDispatchToday}
+              {todayDispatches > 0 ? t.dispatchSharePercent(Math.round(((todayReport?.runningCount ?? 0) / todayDispatches) * 100)) : t.noDispatchToday}
             </Typography.Text>
           </Card>
         </Col>
@@ -187,7 +201,7 @@ export function DashboardPage() {
           <Card>
             <Statistic title={t.todaySuccess} value={todayReport?.sucCount ?? 0} />
             <Typography.Text type="secondary">
-              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.sucCount ?? 0) / todayDispatches) * 100)}%` : t.noDispatchToday}
+              {todayDispatches > 0 ? t.dispatchSharePercent(Math.round(((todayReport?.sucCount ?? 0) / todayDispatches) * 100)) : t.noDispatchToday}
             </Typography.Text>
           </Card>
         </Col>
@@ -195,7 +209,7 @@ export function DashboardPage() {
           <Card>
             <Statistic title={t.todayFail} value={todayReport?.failCount ?? 0} />
             <Typography.Text type="secondary">
-              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.failCount ?? 0) / todayDispatches) * 100)}%` : t.noDispatchToday}
+              {todayDispatches > 0 ? t.dispatchSharePercent(Math.round(((todayReport?.failCount ?? 0) / todayDispatches) * 100)) : t.noDispatchToday}
             </Typography.Text>
           </Card>
         </Col>
@@ -208,7 +222,7 @@ export function DashboardPage() {
         <Col span={4}>
           <Card>
             <Statistic title={t.onlineExecutors} value={onlineExecutors} />
-            <Typography.Text type="secondary">{`自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+            <Typography.Text type="secondary">{t.autoManualSummary(registryOnlineExecutors, manualFallbackExecutors)}</Typography.Text>
           </Card>
         </Col>
       </Row>
@@ -220,7 +234,7 @@ export function DashboardPage() {
                 <Statistic title={t.latestReportDate} value={latestReportDay} />
                 <Typography.Text type="secondary">
                   {todayReport
-                    ? `运行中 ${todayReport.runningCount} / 成功 ${todayReport.sucCount} / 失败 ${todayReport.failCount}`
+                    ? t.runningSuccessFailSummary(todayReport.runningCount, todayReport.sucCount, todayReport.failCount)
                     : t.noLatestReportSummary}
                 </Typography.Text>
               </Col>
@@ -234,8 +248,8 @@ export function DashboardPage() {
         <Col span={12}>
           <Card title={t.todayReportSummary}>
             <Space direction="vertical" size={4}>
-              <Typography.Text>{`运行中 ${todayReport?.runningCount ?? 0} / 成功 ${todayReport?.sucCount ?? 0} / 失败 ${todayReport?.failCount ?? 0}`}</Typography.Text>
-              <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，其中自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
+              <Typography.Text>{t.runningSuccessFailSummary(todayReport?.runningCount ?? 0, todayReport?.sucCount ?? 0, todayReport?.failCount ?? 0)}</Typography.Text>
+              <Typography.Text type="secondary">{t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}</Typography.Text>
             </Space>
             <br />
             <Typography.Text type="secondary">{t.statsDate(String(todayReport?.triggerDay ?? '-').slice(0, 10))}</Typography.Text>
@@ -281,12 +295,12 @@ export function DashboardPage() {
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Space wrap>
-                  <Typography.Text>{`触发码 ${record.triggerCode}`}</Typography.Text>
-                  {renderRecentLogStatus(record.triggerCode, record.triggerCode === 200 ? 200 : 0)}
+                  <Typography.Text>{t.triggerCodeText(record.triggerCode)}</Typography.Text>
+                  {renderRecentLogStatus(t, record.triggerCode, record.triggerCode === 200 ? 200 : 0)}
                 </Space>
                 <Space wrap>
-                  <Typography.Text type="secondary">{`执行码 ${record.handleCode}`}</Typography.Text>
-                  {renderRecentLogStatus(record.triggerCode, record.handleCode)}
+                  <Typography.Text type="secondary">{t.handleCodeText(record.handleCode)}</Typography.Text>
+                  {renderRecentLogStatus(t, record.triggerCode, record.handleCode)}
                 </Space>
               </Space>
             )
@@ -295,8 +309,8 @@ export function DashboardPage() {
             title: t.triggerHandleTime,
             render: (_, record) => (
               <Space direction="vertical" size={4}>
-                <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
-                <Typography.Text type="secondary">{`完成：${record.handleTime || '-'}`}</Typography.Text>
+                <Typography.Text type="secondary">{t.triggerAtText(record.triggerTime)}</Typography.Text>
+                <Typography.Text type="secondary">{t.finishAtText(record.handleTime)}</Typography.Text>
               </Space>
             )
           },
@@ -330,12 +344,12 @@ export function DashboardPage() {
       >
         {selectedLog ? (
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
-            <Typography.Text>{`执行器: ${resolveGroupTitle(selectedLog.jobGroup)}`}</Typography.Text>
-            <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
-            <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
-            <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
+            <Typography.Text>{t.executorNameText(resolveGroupTitle(selectedLog.jobGroup))}</Typography.Text>
+            <Typography.Text>{t.handlerText(selectedLog.executorHandler)}</Typography.Text>
+            <Typography.Text>{t.statusText(resolveLogStatusText(t, selectedLog.triggerCode, selectedLog.handleCode))}</Typography.Text>
+            <Typography.Text type="secondary">{t.executorIdText(selectedLog.jobGroup)}</Typography.Text>
+            <Typography.Text type="secondary">{t.triggerTimeText(selectedLog.triggerTime)}</Typography.Text>
+            <Typography.Text type="secondary">{t.finishTimeText(selectedLog.handleTime)}</Typography.Text>
             <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || t.unreturnedExecutorAddress}`}</Typography.Text>
             <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
           </Space>

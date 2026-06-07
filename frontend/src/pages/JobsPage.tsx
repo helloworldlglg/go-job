@@ -118,8 +118,8 @@ function resolveGlueSource(glueType?: string) {
   return glueTemplates[glueType] ?? '';
 }
 
-function renderJobStatus(value?: number) {
-  return value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag>;
+function renderJobStatus(t: ReturnType<typeof useLocaleText>, value?: number) {
+  return value === 1 ? <Tag color="green">{t.running}</Tag> : <Tag>{t.stoppedStatus}</Tag>;
 }
 
 function formatTriggerEpoch(value?: number) {
@@ -143,21 +143,34 @@ function splitAddresses(value?: string) {
     .filter(Boolean);
 }
 
-function renderTriggerStatus(status?: string) {
+function renderTriggerStatus(t: ReturnType<typeof useLocaleText>, status?: string) {
   switch (status) {
     case 'handled':
-      return '触发完成';
+      return t.handledStatus;
     case 'broadcast_handled':
-      return '广播触发完成';
+      return t.broadcastHandledStatus;
     case 'failed':
-      return '触发失败';
+      return t.failedTriggerStatus;
     case 'no_executor':
-      return '未找到可用执行器';
+      return t.noExecutorStatus;
     case 'triggered':
-      return '已创建触发';
+      return t.createdTriggerStatus;
     default:
-      return status || '未知状态';
+      return status || t.unknownStatus;
   }
+}
+
+function resolveLogStatusText(t: ReturnType<typeof useLocaleText>, triggerCode: number, handleCode: number) {
+  if (triggerCode !== 200) {
+    return t.pending;
+  }
+  if (handleCode === 200) {
+    return t.success;
+  }
+  if (handleCode > 0) {
+    return t.fail;
+  }
+  return t.running;
 }
 
 export function JobsPage() {
@@ -186,11 +199,11 @@ export function JobsPage() {
   const mutation = useMutation({
     mutationFn: saveJob,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
-    onError: (error) => message.error(getErrorMessage(error, '保存任务失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.saveJobFailed))
   });
   const loadJobMutation = useMutation({
     mutationFn: getJob,
-    onError: (error) => message.error(getErrorMessage(error, '加载任务详情失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.loadJobDetailFailed))
   });
   const glueMutation = useMutation({
     mutationFn: (values: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) => saveJobGlue(glueJobID, values),
@@ -199,22 +212,22 @@ export function JobsPage() {
       queryClient.invalidateQueries({ queryKey: ['jobGlue', glueJobID] });
       queryClient.invalidateQueries({ queryKey: ['jobGlueHistory', glueJobID] });
     },
-    onError: (error) => message.error(getErrorMessage(error, '保存 GLUE 源码失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.saveGlueFailed))
   });
   const deleteMutation = useMutation({
     mutationFn: deleteJob,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
-    onError: (error) => message.error(getErrorMessage(error, '删除任务失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.deleteJobFailed))
   });
   const startMutation = useMutation({
     mutationFn: startJob,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
-    onError: (error) => message.error(getErrorMessage(error, '启动任务失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.startJobFailed))
   });
   const stopMutation = useMutation({
     mutationFn: stopJob,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
-    onError: (error) => message.error(getErrorMessage(error, '停止任务失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.stopJobFailed))
   });
   const triggerMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number; payload?: { executorParam?: string; addressList?: string } }) => triggerJob(id, payload),
@@ -222,7 +235,7 @@ export function JobsPage() {
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       queryClient.invalidateQueries({ queryKey: ['reports'] });
     },
-    onError: (error) => message.error(getErrorMessage(error, '触发任务失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.triggerJobFailed))
   });
   const previewMutation = useMutation({
     mutationFn: ({ scheduleType, scheduleConf }: { scheduleType: string; scheduleConf: string }) => previewNextTriggerTimes(scheduleType, scheduleConf),
@@ -248,13 +261,13 @@ export function JobsPage() {
       setSelectedLogId(undefined);
       setSelectedLog(undefined);
       setLogChunks([]);
-      message.error(getErrorMessage(error, '加载日志详情失败'));
+      message.error(getErrorMessage(error, t.loadLogDetailFailed));
     }
   });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
     onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
-    onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
+    onError: (error) => message.error(getErrorMessage(error, t.loadLogFailed))
   });
   const openEditor = (job?: JobInfo) => {
     setEditingJob(job ?? null);
@@ -330,12 +343,12 @@ export function JobsPage() {
   const handleTriggerSuccess = (result: TriggerJobResult) => {
     const logCount = result.logIds.length;
     const childCount = result.childLogIds.length;
-    const parts = [renderTriggerStatus(result.status)];
+    const parts = [renderTriggerStatus(t, result.status)];
     if (logCount > 0) {
-      parts.push(`主日志 ${logCount} 条`);
+      parts.push(t.mainLogCount(logCount));
     }
     if (childCount > 0) {
-      parts.push(`子任务日志 ${childCount} 条`);
+      parts.push(t.childLogCount(childCount));
     }
     message.success(parts.join('，'));
     if (logCount === 1 && result.logId > 0) {
@@ -465,8 +478,8 @@ export function JobsPage() {
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.author || t.unconfiguredOwner}</Typography.Text>
-                <Typography.Text type="secondary">{`创建：${record.createdAt || '-'}`}</Typography.Text>
-                <Typography.Text type="secondary">{`更新：${record.updatedAt || '-'}`}</Typography.Text>
+                <Typography.Text type="secondary">{t.createdAtText(record.createdAt)}</Typography.Text>
+                <Typography.Text type="secondary">{t.updatedAtText(record.updatedAt)}</Typography.Text>
               </Space>
             )
           },
@@ -490,7 +503,7 @@ export function JobsPage() {
                   {record.scheduleConf || t.noConfig}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {`最近：${formatTriggerEpoch(record.triggerLastTime)} / 下次：${formatTriggerEpoch(record.triggerNextTime)}`}
+                  {t.recentNextScheduleText(formatTriggerEpoch(record.triggerLastTime), formatTriggerEpoch(record.triggerNextTime))}
                 </Typography.Text>
               </Space>
             )
@@ -510,7 +523,7 @@ export function JobsPage() {
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.misfireStrategy ?? 'DO_NOTHING'}</Typography.Text>
                 <Typography.Text type="secondary">
-                  {`重试 ${record.executorFailRetryCount ?? 0} 次 / 超时 ${record.executorTimeout ?? 0} 秒`}
+                  {t.retryTimeoutText(record.executorFailRetryCount ?? 0, record.executorTimeout ?? 0)}
                 </Typography.Text>
               </Space>
             )
@@ -521,10 +534,10 @@ export function JobsPage() {
               <Space direction="vertical" size={4}>
                 <Typography.Text>{`${record.glueType ?? 'BEAN'} / ${record.executorHandler || t.unconfiguredHandler}`}</Typography.Text>
                 <Typography.Text type="secondary">
-                  {record.alarmEmail ? `告警邮箱 ${record.alarmEmail}` : t.unconfiguredAlarmEmail}
+                  {record.alarmEmail ? `${t.alarmEmailLabel} ${record.alarmEmail}` : t.unconfiguredAlarmEmail}
                 </Typography.Text>
                 <Space size={8} wrap>
-                  {renderJobStatus(record.triggerStatus)}
+                  {renderJobStatus(t, record.triggerStatus)}
                   <Typography.Text type="secondary">{record.triggerStatus === 1 ? t.schedulerEnabled : t.schedulerStopped}</Typography.Text>
                 </Space>
               </Space>
@@ -538,10 +551,10 @@ export function JobsPage() {
                   {record.executorParam || t.noJobParam}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {record.childJobId ? `子任务: ${record.childJobId}` : t.noChildJob}
+                  {record.childJobId ? t.childJobText(record.childJobId) : t.noChildJob}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {`重试 ${record.executorFailRetryCount ?? 0} 次 / 超时 ${record.executorTimeout ?? 0} 秒`}
+                  {t.retryTimeoutText(record.executorFailRetryCount ?? 0, record.executorTimeout ?? 0)}
                 </Typography.Text>
               </Space>
             )
@@ -561,7 +574,7 @@ export function JobsPage() {
               <Button type="link" onClick={() => openTriggerEditor(record)}>{t.trigger}</Button>
               <Button type="link" onClick={() => void openLatestJobLog(record)}>{t.viewLog}</Button>
               <Button type="link" icon={<CodeOutlined />} loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => void openGlueEditor(record)}>GLUE</Button>
-              <Popconfirm title={t.delete} description="删除后不可恢复" onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
+              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id, { onSuccess: () => message.success(t.deleted) })}>
                 <Button type="link" danger>{t.delete}</Button>
               </Popconfirm>
             </Space>
@@ -596,37 +609,37 @@ export function JobsPage() {
             <Form.Item label={t.currentJobOverview}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
-                  {renderJobStatus(editingJob.triggerStatus)}
+                  {renderJobStatus(t, editingJob.triggerStatus)}
                   <Tag>{editingJob.glueType ?? 'BEAN'}</Tag>
                   <Tag>{resolveGroupTitle(editingJob.jobGroup)}</Tag>
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">{`执行器: ${resolveGroupTitle(editingJob.jobGroup)}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`Handler: ${editingJob.executorHandler || '未配置'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`负责人: ${editingJob.author || '未配置'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`告警邮箱: ${editingJob.alarmEmail || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{t.executorNameText(resolveGroupTitle(editingJob.jobGroup))}</Typography.Text>
+                  <Typography.Text type="secondary">{t.handlerText(editingJob.executorHandler || t.unconfigured)}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.owner}: ${editingJob.author || t.unconfigured}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.alarmEmailLabel}: ${editingJob.alarmEmail || t.unconfigured}`}</Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">
-                    {`路由 ${editingJob.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${editingJob.executorBlockStrategy ?? 'SERIAL_EXECUTION'}`}
+                    {t.routeBlockText(editingJob.executorRouteStrategy ?? 'FIRST', editingJob.executorBlockStrategy ?? 'SERIAL_EXECUTION')}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {`过期 ${editingJob.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${editingJob.executorFailRetryCount ?? 0} 次 / 超时 ${editingJob.executorTimeout ?? 0} 秒`}
+                    {t.expiredRetryTimeoutText(editingJob.misfireStrategy ?? 'DO_NOTHING', editingJob.executorFailRetryCount ?? 0, editingJob.executorTimeout ?? 0)}
                   </Typography.Text>
-                  <Typography.Text type="secondary">{`最近调度：${formatTriggerEpoch(editingJob.triggerLastTime)}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`下次调度：${formatTriggerEpoch(editingJob.triggerNextTime)}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.startTime}: ${formatTriggerEpoch(editingJob.triggerLastTime)}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.endTime}: ${formatTriggerEpoch(editingJob.triggerNextTime)}`}</Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text ellipsis={{ tooltip: editingJob.executorParam || '无任务参数' }}>
-                    {`当前参数: ${editingJob.executorParam || '无任务参数'}`}
+                  <Typography.Text ellipsis={{ tooltip: editingJob.executorParam || t.noJobParam }}>
+                    {t.currentParamText(editingJob.executorParam || t.noJobParam)}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {editingJob.childJobId ? `当前子任务: ${editingJob.childJobId}` : '当前无子任务'}
+                    {editingJob.childJobId ? t.currentChildJobText(editingJob.childJobId) : t.noChildJob}
                   </Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">{`创建时间：${editingJob.createdAt || '-'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`更新时间：${editingJob.updatedAt || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{t.createdTimeText(editingJob.createdAt)}</Typography.Text>
+                  <Typography.Text type="secondary">{t.updatedTimeText(editingJob.updatedAt)}</Typography.Text>
                 </Space>
               </Space>
             </Form.Item>
@@ -754,18 +767,18 @@ export function JobsPage() {
             <Form.Item label={t.currentTriggerContext}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
-                  {renderJobStatus(triggerJobRecord.triggerStatus)}
+                  {renderJobStatus(t, triggerJobRecord.triggerStatus)}
                   <Tag>{t.taskNumber(triggerJobRecord.id)}</Tag>
                   <Tag>{resolveGroupTitle(triggerJobRecord.jobGroup)}</Tag>
                   <Tag>{triggerJobRecord.glueType ?? 'BEAN'}</Tag>
                 </Space>
-                <Typography.Text>{`执行器: ${resolveGroupTitle(triggerJobRecord.jobGroup)}`}</Typography.Text>
-                <Typography.Text>{`Handler: ${triggerJobRecord.executorHandler || t.unconfigured}`}</Typography.Text>
+                <Typography.Text>{t.executorNameText(resolveGroupTitle(triggerJobRecord.jobGroup))}</Typography.Text>
+                <Typography.Text>{t.handlerText(triggerJobRecord.executorHandler || t.unconfigured)}</Typography.Text>
                 <Typography.Text type="secondary">
-                  {`路由 ${triggerJobRecord.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${triggerJobRecord.executorBlockStrategy ?? 'SERIAL_EXECUTION'} / 失败策略 ${triggerJobRecord.misfireStrategy ?? 'DO_NOTHING'}`}
+                  {t.routeBlockMisfireText(triggerJobRecord.executorRouteStrategy ?? 'FIRST', triggerJobRecord.executorBlockStrategy ?? 'SERIAL_EXECUTION', triggerJobRecord.misfireStrategy ?? 'DO_NOTHING')}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {`默认任务参数: ${triggerJobRecord.executorParam || t.noJobParam}`}
+                  {t.defaultTaskParamText(triggerJobRecord.executorParam || t.noJobParam)}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {(() => {
@@ -773,16 +786,16 @@ export function JobsPage() {
                     const registryAddresses = splitAddresses(group?.registryList);
                     const manualAddresses = splitAddresses(group?.addressList);
                     if (registryAddresses.length > 0) {
-                      return `当前优先使用自动注册节点，共 ${registryAddresses.length} 个在线地址。`;
+                      return t.preferredRegistryAddressCount(registryAddresses.length);
                     }
                     if (manualAddresses.length > 0) {
-                      return `当前无注册节点，回退使用手动地址，共 ${manualAddresses.length} 个可选地址。`;
+                      return t.fallbackManualAddressCount(manualAddresses.length);
                     }
                     return t.noExecutorAddressFound;
                   })()}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {triggerJobRecord.childJobId ? `成功后会继续触发子任务: ${triggerJobRecord.childJobId}` : t.noConfiguredChildJob}
+                  {triggerJobRecord.childJobId ? t.triggerChildJobText(triggerJobRecord.childJobId) : t.noConfiguredChildJob}
                 </Typography.Text>
               </Space>
             </Form.Item>
@@ -817,12 +830,12 @@ export function JobsPage() {
       >
         {selectedLog ? (
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
-            <Typography.Text>{`执行器: ${resolveGroupTitle(selectedLog.jobGroup)}`}</Typography.Text>
-            <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
-            <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`执行器 ID: ${selectedLog.jobGroup}`}</Typography.Text>
-            <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
-            <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
+            <Typography.Text>{t.executorNameText(resolveGroupTitle(selectedLog.jobGroup))}</Typography.Text>
+            <Typography.Text>{t.handlerText(selectedLog.executorHandler)}</Typography.Text>
+            <Typography.Text>{t.statusText(resolveLogStatusText(t, selectedLog.triggerCode, selectedLog.handleCode))}</Typography.Text>
+            <Typography.Text type="secondary">{t.executorIdText(selectedLog.jobGroup)}</Typography.Text>
+            <Typography.Text type="secondary">{t.triggerTimeText(selectedLog.triggerTime)}</Typography.Text>
+            <Typography.Text type="secondary">{t.finishTimeText(selectedLog.handleTime)}</Typography.Text>
             <Typography.Text type="secondary">{`${t.address}: ${selectedLog.executorAddress || t.unreturnedExecutorAddress}`}</Typography.Text>
             <LogMessageBlock triggerMsg={selectedLog.triggerMsg} handleMsg={selectedLog.handleMsg} />
           </Space>
@@ -850,38 +863,38 @@ export function JobsPage() {
             <Form.Item label={t.currentTaskContext}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
-                  {renderJobStatus(glueJob.triggerStatus)}
-                  <Tag>{`任务 #${glueJob.id}`}</Tag>
+                  {renderJobStatus(t, glueJob.triggerStatus)}
+                  <Tag>{t.taskNumber(glueJob.id)}</Tag>
                   <Tag>{resolveGroupTitle(glueJob.jobGroup)}</Tag>
                   <Tag>{glueJob.glueType ?? 'BEAN'}</Tag>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text>{`${t.taskDescription}: ${glueJob.jobDesc || t.unconfigured}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`执行器: ${resolveGroupTitle(glueJob.jobGroup)}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`Handler: ${glueJob.executorHandler || t.unconfigured}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`负责人: ${glueJob.author || t.unconfigured}`}</Typography.Text>
+                  <Typography.Text type="secondary">{t.executorNameText(resolveGroupTitle(glueJob.jobGroup))}</Typography.Text>
+                  <Typography.Text type="secondary">{t.handlerText(glueJob.executorHandler || t.unconfigured)}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.owner}: ${glueJob.author || t.unconfigured}`}</Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">{`${t.scheduleLabel}: ${glueJob.scheduleType || '-'} / ${glueJob.scheduleConf || t.unconfigured}`}</Typography.Text>
                   <Typography.Text type="secondary">
-                    {`路由 ${glueJob.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${glueJob.executorBlockStrategy ?? 'SERIAL_EXECUTION'}`}
+                    {t.routeBlockText(glueJob.executorRouteStrategy ?? 'FIRST', glueJob.executorBlockStrategy ?? 'SERIAL_EXECUTION')}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {`失败策略 ${glueJob.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${glueJob.executorFailRetryCount ?? 0} 次 / 超时 ${glueJob.executorTimeout ?? 0} 秒`}
+                    {t.misfireRetryTimeoutText(glueJob.misfireStrategy ?? 'DO_NOTHING', glueJob.executorFailRetryCount ?? 0, glueJob.executorTimeout ?? 0)}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {glueJob.alarmEmail ? `告警邮箱 ${glueJob.alarmEmail}` : t.unconfiguredAlarmEmail}
+                    {glueJob.alarmEmail ? `${t.alarmEmailLabel} ${glueJob.alarmEmail}` : t.unconfiguredAlarmEmail}
                   </Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text ellipsis={{ tooltip: glueJob.executorParam || t.noJobParam }}>
-                    {`当前参数: ${glueJob.executorParam || t.noJobParam}`}
+                    {t.currentParamText(glueJob.executorParam || t.noJobParam)}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {glueJob.childJobId ? `当前子任务: ${glueJob.childJobId}` : t.noChildJob}
+                    {glueJob.childJobId ? t.currentChildJobText(glueJob.childJobId) : t.noChildJob}
                   </Typography.Text>
-                  <Typography.Text type="secondary">{`最近调度：${formatTriggerEpoch(glueJob.triggerLastTime)}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`下次调度：${formatTriggerEpoch(glueJob.triggerNextTime)}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.startTime}: ${formatTriggerEpoch(glueJob.triggerLastTime)}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.endTime}: ${formatTriggerEpoch(glueJob.triggerNextTime)}`}</Typography.Text>
                   <Typography.Text type="secondary">{`${t.currentVersionTime}: ${glue?.updateTime || t.unsaved}`}</Typography.Text>
                   <Typography.Text type="secondary">{`${t.firstVersionTime}: ${glue?.addTime || t.unsaved}`}</Typography.Text>
                 </Space>
@@ -911,7 +924,7 @@ export function JobsPage() {
               title: t.versionRemark,
               render: (_, record) => (
                 <Space direction="vertical" size={4}>
-                  <Typography.Text>{`版本 ${record.id ?? '-'}`}</Typography.Text>
+                  <Typography.Text>{t.versionNumber(record.id)}</Typography.Text>
                   <Typography.Text type="secondary" ellipsis={{ tooltip: record.glueRemark || t.noRemark }}>
                     {record.glueRemark || t.noRemark}
                   </Typography.Text>
