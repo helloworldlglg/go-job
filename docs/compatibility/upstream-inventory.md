@@ -1,5 +1,11 @@
 # 上游盘点
 
+盘点原则：
+
+- 只把当前本地只读参考目录中可直接读取和复核的上游内容作为基线证据。
+- 不直接追踪 `master` 作为兼容基线。
+- 当前 `v3.4.0` 没有本地 tag/commit 证据支撑，因此盘点和兼容文档继续以 `v3.2.0` 为准。
+
 | 范围 | 上游位置 | Go 版落点 | 当前状态 |
 | --- | --- | --- | --- |
 | `xxl-job-admin` | `xxl-job-admin` | `backend/cmd/admin`、`backend/internal/admin` | In Progress |

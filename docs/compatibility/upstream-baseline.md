@@ -12,6 +12,17 @@
 
 说明：当前工作区可读取到的本地只读参考仓库 HEAD 为 `cfcd29390179b2d6add8226a8c5b928b3167e5d8`，最近可解析 tag 为 `v3.2.0`。在尚未把本地参考目录更新到更高稳定 tag 之前，本仓库的本地证据基线按该 tag/commit 记录；后续若切换到更高上游稳定版本，需要同步更新本文件以及相关兼容差异说明。本仓库不直接追踪 `master`。
 
+## 版本基线决策
+
+- 当前可由本地只读参考仓库直接解析出的稳定 tag 是 `v3.2.0`。
+- 当前仓库没有本地证据证明 `v3.4.0` 已经被同步到该只读参考目录，因此不能把 `v3.4.0` 写成当前兼容基线。
+- 当前做法是优先使用“本地可验证 tag + commit”作为兼容基线，而不是使用不可复核的口头目标版本。
+- 若后续把本地只读参考目录更新到 `v3.4.0` 或更高稳定版本，必须同步更新：
+  - `NOTICE`
+  - `docs/compatibility/upstream-baseline.md`
+  - `docs/compatibility/license-compliance.md`
+  - `docs/compatibility/known-differences.md`
+
 ## 上游模块清单
 
 - `xxl-job-admin`：Spring Boot 管理端、调度中心、页面模板、Mapper、配置。
