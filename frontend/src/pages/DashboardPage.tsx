@@ -78,14 +78,21 @@ export function DashboardPage() {
         <Table rowKey="id" dataSource={logs} columns={[
           { title: '日志 ID', dataIndex: 'id', width: 96 },
           { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
-          { title: '任务 ID', dataIndex: 'jobId' },
           {
-            title: '执行器 / 地址',
+            title: '任务 / 执行器',
             render: (_, record) => (
               <>
-                <Typography.Text>{record.executorHandler}</Typography.Text>
+                <Typography.Text>{`任务 #${record.jobId}`}</Typography.Text>
                 <br />
-                <Typography.Text type="secondary">{record.executorAddress || '未分配地址'}</Typography.Text>
+                <Typography.Text type="secondary">{record.executorHandler}</Typography.Text>
+              </>
+            )
+          },
+          {
+            title: '地址',
+            render: (_, record) => (
+              <>
+                <Typography.Text>{record.executorAddress || '未分配地址'}</Typography.Text>
               </>
             )
           },
