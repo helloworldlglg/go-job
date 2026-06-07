@@ -351,7 +351,27 @@ func TestLegacyAdminWriteAliases(t *testing.T) {
 	postForm(t, app, token, csrfToken, "/jobinfo/update", "id=1&jobGroup=1&jobDesc=legacy+form+job+updated&author=tester2&scheduleType=CRON&scheduleConf=0%2F10+*+*+*+*+%3F&executorRouteStrategy=LAST&executorHandler=legacyFormHandlerUpdated")
 	assertLegacyPage(t, app, token, "/jobinfo/pageList?jobDesc=updated&author=tester2&executorHandler=Updated&start=0&length=10", 1, 1)
 
-	postForm(t, app, token, csrfToken, "/jobcode/save", "id=1&glueType=GLUE_SHELL&glueSource=echo+legacy+glue&glueRemark=legacy+save")
+	req, _ := http.NewRequest(http.MethodPost, "/jobcode/save", strings.NewReader("id=1&glueType=GLUE_SHELL&glueSource=echo+legacy+glue&glueRemark=legacy+save"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("legacy jobcode save: want 200 got %d", resp.StatusCode)
+	}
+	var glueSaveBody struct {
+		Code int  `json:"code"`
+		Data bool `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&glueSaveBody); err != nil {
+		t.Fatal(err)
+	}
+	if glueSaveBody.Code != 200 || !glueSaveBody.Data {
+		t.Fatalf("unexpected legacy jobcode save response: %+v", glueSaveBody)
+	}
 	assertGlueLatest(t, app, token, 1, "GLUE_SHELL", "echo legacy glue", "legacy save")
 
 	postForm(t, app, token, csrfToken, "/user/add", "username=legacy-user&password=legacy123&role=0&permission=1")
