@@ -24,7 +24,7 @@
 | 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
-| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 可选 `executorParam`、`addressList` 覆盖本次手动触发参数和执行器地址；响应 `logId`, `logIds`, `childLogIds`, `status`，其中 `status` 可能为 `triggered`、`handled`、`failed`、`no_executor`、`broadcast_handled`；成功后前端会联动刷新日志与运行报表查询，并在单主日志场景直接打开对应 Rolling Log，触发弹窗会展示执行器名称 + ID、路由/阻塞/失败策略、默认参数及当前可用地址来源摘要 | In Progress |
+| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 可选 `executorParam`、`addressList` 覆盖本次手动触发参数和执行器地址；响应 `logId`, `logIds`, `childLogIds`, `status`，其中 `status` 可能为 `triggered`、`handled`、`failed`、`no_executor`、`broadcast_handled`；广播场景会把各分片地址的处理结果摘要回写到相关日志 `handleMsg`；成功后前端会联动刷新日志与运行报表查询，并在单主日志场景直接打开对应 Rolling Log，触发弹窗会展示执行器名称 + ID、路由/阻塞/失败策略、默认参数及当前可用地址来源摘要 | In Progress |
 | 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `executorHandler`, `filterTime` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中`；日志页筛选器使用单个调度时间区间控件组装 `filterTime`，表格会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID，并把触发/执行状态与触发/完成时间合并为扫描友好的摘要列 | In Progress |
 | 日志详情 | GET | `/api/logs/{id}` | `id`, `jobGroup`, `jobId`, `executorAddress`, `executorHandler`, `triggerCode`, `handleCode`, `triggerMsg`, `handleMsg`；日志抽屉打开前会按 id 拉取最新详情，并在日志页、概览页、报表页展示执行器名称 + ID，上游调度备注 / 执行备注摘要在概览与报表列表中可直接查看 | In Progress |
 | 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |

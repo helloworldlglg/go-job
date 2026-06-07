@@ -1350,6 +1350,11 @@ func TestManualTriggerShardingBroadcastsAllExecutorAddresses(t *testing.T) {
 	if !logAddressExists(logs, firstExecutor.URL) || !logAddressExists(logs, secondExecutor.URL) {
 		t.Fatalf("broadcast logs missing executor addresses: %+v", logs)
 	}
+	for _, logRow := range logs {
+		if !strings.Contains(logRow.HandleMsg, "广播分片结果:") {
+			t.Fatalf("broadcast log missing summary: %+v", logRow)
+		}
+	}
 }
 
 func startFakeSMTP(t *testing.T) (<-chan string, string) {

@@ -125,6 +125,23 @@ func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (R
 		return result, nil
 	}
 	result.Status = "handled"
+	if len(messages) > 1 {
+		broadcastSummary := formatBroadcastSummary(messages)
+		for _, logID := range result.LogIDs {
+			logRow, err := r.repo.GetLog(logID)
+			if err != nil {
+				return result, err
+			}
+			handleMsg := strings.TrimSpace(logRow.HandleMsg)
+			if handleMsg != "" {
+				handleMsg += "\n\n"
+			}
+			handleMsg += broadcastSummary
+			if err := r.repo.UpdateLogHandle(logID, logRow.HandleCode, handleMsg); err != nil {
+				return result, err
+			}
+		}
+	}
 	if depth < maxChildDepth {
 		childIDs := parseChildJobIDs(job.ChildJobID)
 		for _, childID := range childIDs {
@@ -170,6 +187,14 @@ func formatChildTriggerSummary(childIDs []int64, childLogIDs []int64) string {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("%d. 子任务 #%d 已触发", index+1, childJobID))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func formatBroadcastSummary(messages []string) string {
+	lines := []string{"广播分片结果:"}
+	for index, message := range messages {
+		lines = append(lines, fmt.Sprintf("%d. %s", index+1, message))
 	}
 	return strings.Join(lines, "\n")
 }
