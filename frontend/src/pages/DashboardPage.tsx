@@ -24,6 +24,13 @@ function renderRecentLogStatus(triggerCode: number, handleCode: number) {
   return <Tag color="processing">运行中</Tag>;
 }
 
+function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
+  if (!log) {
+    return false;
+  }
+  return log.triggerCode !== 200 || log.handleCode !== 0;
+}
+
 export function DashboardPage() {
   const [selectedLogId, setSelectedLogId] = useState<number>();
   const [selectedLog, setSelectedLog] = useState<JobLog>();
@@ -44,6 +51,7 @@ export function DashboardPage() {
       setSelectedLogId(id);
       setSelectedLog(detail);
       setLogChunks([firstChunk]);
+      setFollowLive(false);
     },
     onError: (error) => {
       setSelectedLogId(undefined);
@@ -233,7 +241,7 @@ export function DashboardPage() {
             </Typography.Text>
             <Space size={4}>
               <Typography.Text type="secondary">实时跟随</Typography.Text>
-              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending} />
+              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)} />
             </Space>
             <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
               加载更多

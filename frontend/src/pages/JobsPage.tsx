@@ -120,6 +120,13 @@ function renderJobStatus(value?: number) {
   return value === 1 ? <Tag color="green">运行中</Tag> : <Tag>已停止</Tag>;
 }
 
+function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
+  if (!log) {
+    return false;
+  }
+  return log.triggerCode !== 200 || log.handleCode !== 0;
+}
+
 export function JobsPage() {
   const [open, setOpen] = useState(false);
   const [triggerJobRecord, setTriggerJobRecord] = useState<JobInfo | null>(null);
@@ -200,6 +207,7 @@ export function JobsPage() {
       setSelectedLogId(id);
       setSelectedLog(detail);
       setLogChunks([firstChunk]);
+      setFollowLive(false);
     },
     onError: (error) => {
       setSelectedLogId(undefined);
@@ -667,7 +675,7 @@ export function JobsPage() {
             </Typography.Text>
             <Space size={4}>
               <Typography.Text type="secondary">实时跟随</Typography.Text>
-              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending} />
+              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)} />
             </Space>
             <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
               加载更多
