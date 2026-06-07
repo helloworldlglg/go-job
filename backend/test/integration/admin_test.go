@@ -1622,6 +1622,81 @@ func TestAdminCanDeleteUsers(t *testing.T) {
 	}
 }
 
+func TestAdminUserWriteValidation(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/api/auth/login")
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/users", strings.NewReader(`{`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("create user invalid json: want 400 got %d", resp.StatusCode)
+	}
+	var invalidCreateBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidCreateBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidCreateBody.Code != 400 || invalidCreateBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected create user invalid json response: %+v", invalidCreateBody)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/users", strings.NewReader(`{"username":"missing-password","role":0,"permission":"1"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("create user missing password: want 400 got %d", resp.StatusCode)
+	}
+	var missingPasswordBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&missingPasswordBody); err != nil {
+		t.Fatal(err)
+	}
+	if missingPasswordBody.Code != 400 || missingPasswordBody.Msg != "新增用户必须设置密码" {
+		t.Fatalf("unexpected create user missing password response: %+v", missingPasswordBody)
+	}
+
+	postJSON(t, app, token, "/api/users", `{"username":"writer","password":"writer123","role":0,"permission":"1"}`)
+	req, _ = http.NewRequest(http.MethodPost, "/api/users", strings.NewReader(`{`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("save user invalid json after existing row: want 400 got %d", resp.StatusCode)
+	}
+	var invalidUpdateBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidUpdateBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidUpdateBody.Code != 400 || invalidUpdateBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected save user invalid json response: %+v", invalidUpdateBody)
+	}
+}
+
 func TestLegacyPasswordChangeValidation(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
