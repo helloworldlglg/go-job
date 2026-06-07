@@ -1085,10 +1085,14 @@ components:
           type: string
     LoginRequest:
       type: object
-      required: [username, password]
+      required: [password]
       properties:
         username:
           type: string
+          description: Preferred login name field.
+        userName:
+          type: string
+          description: Legacy compatibility alias for `username`. Used when `username` is omitted.
         password:
           type: string
     LoginResponse:
