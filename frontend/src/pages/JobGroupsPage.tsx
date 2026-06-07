@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { JobGroup, JobGroupListFilters, deleteGroup, getGroup, listGroups, saveGroup } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 import { useLocaleText } from '../locales';
+import { useAuthStore } from '../stores/auth';
 
 function splitAddresses(value?: string) {
   return (value ?? '')
@@ -68,6 +69,8 @@ export function toJobGroupPayload(values: JobGroup): JobGroup {
 
 export function JobGroupsPage() {
   const t = useLocaleText();
+  const role = useAuthStore((state) => state.user?.role);
+  const isAdmin = role === 1;
   const [open, setOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<JobGroup>();
   const [filters, setFilters] = useState<JobGroupListFilters>({});
@@ -129,7 +132,7 @@ export function JobGroupsPage() {
     <>
       <div className="page-title">
         <Typography.Title level={3}>{t.executorsPageTitle}</Typography.Title>
-        <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createExecutor}</Button>
+        {isAdmin ? <Button icon={<PlusOutlined />} type="primary" onClick={() => openEditor()}>{t.createExecutor}</Button> : null}
       </div>
       <Card>
         <Form form={filterForm} layout="inline" onFinish={applyFilters} className="table-toolbar">
@@ -220,23 +223,28 @@ export function JobGroupsPage() {
           },
           { title: t.actions, render: (_, record) => (
             <Space>
-              <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
-              <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id)}>
-                <Button type="link" danger>{t.delete}</Button>
-              </Popconfirm>
+              {isAdmin ? (
+                <>
+                  <Button type="link" loading={loadGroupMutation.isPending && loadGroupMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>{t.edit}</Button>
+                  <Popconfirm title={t.delete} description={t.deleteIrreversible} onConfirm={() => record.id && deleteMutation.mutate(record.id)}>
+                    <Button type="link" danger>{t.delete}</Button>
+                  </Popconfirm>
+                </>
+              ) : null}
             </Space>
           ) }
         ]} />
       </Card>
-      <Modal
-        title={t.executorEditorTitle}
-        open={open}
-        onCancel={closeEditor}
-        onOk={() => form.submit()}
-        confirmLoading={mutation.isPending || loadGroupMutation.isPending}
-        okButtonProps={{ 'data-testid': 'group-editor-submit' }}
-      >
-        <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values))}>
+      {isAdmin ? (
+        <Modal
+          title={t.executorEditorTitle}
+          open={open}
+          onCancel={closeEditor}
+          onOk={() => form.submit()}
+          confirmLoading={mutation.isPending || loadGroupMutation.isPending}
+          okButtonProps={{ 'data-testid': 'group-editor-submit' }}
+        >
+          <Form form={form} layout="vertical" onFinish={(values) => mutation.mutate(toJobGroupPayload(values))}>
           <Form.Item name="id" hidden><Input /></Form.Item>
           {editingGroup?.id ? (
             <Form.Item label={t.currentNodeOverview}>
@@ -296,8 +304,9 @@ export function JobGroupsPage() {
           <Form.Item extra={t.addressListHelp} name="addressList" label={t.manualAddress}>
             <Input.TextArea data-testid="group-editor-address-list" />
           </Form.Item>
-        </Form>
-      </Modal>
+          </Form>
+        </Modal>
+      ) : null}
     </>
   );
 }
