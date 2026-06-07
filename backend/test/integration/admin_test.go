@@ -353,6 +353,27 @@ func TestLegacyAdminWriteAliases(t *testing.T) {
 	}
 	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
 
+	req, _ := http.NewRequest(http.MethodPost, "/jobgroup/save", strings.NewReader("{"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("legacy jobgroup save invalid json: want 400 got %d", resp.StatusCode)
+	}
+	var invalidGroupBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidGroupBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidGroupBody.Code != 400 || invalidGroupBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected legacy jobgroup invalid json response: %+v", invalidGroupBody)
+	}
 	assertLegacyWriteOK(t, app, token, csrfToken, "/jobgroup/save", "appName=legacy-form-group&title=Legacy+Form+Group&addressType=0")
 	assertListCount(t, app, token, "/api/job-groups", 1)
 
@@ -365,11 +386,11 @@ func TestLegacyAdminWriteAliases(t *testing.T) {
 	assertLegacyWriteOK(t, app, token, csrfToken, "/jobinfo/update", "id=1&jobGroup=1&jobDesc=legacy+form+job+updated&author=tester2&scheduleType=CRON&scheduleConf=0%2F10+*+*+*+*+%3F&executorRouteStrategy=LAST&executorHandler=legacyFormHandlerUpdated")
 	assertLegacyPage(t, app, token, "/jobinfo/pageList?jobDesc=updated&author=tester2&executorHandler=Updated&start=0&length=10", 1, 1)
 
-	req, _ := http.NewRequest(http.MethodPost, "/jobcode/save", strings.NewReader("id=1&glueType=GLUE_SHELL&glueSource=echo+legacy+glue&glueRemark=legacy+save"))
+	req, _ = http.NewRequest(http.MethodPost, "/jobcode/save", strings.NewReader("id=1&glueType=GLUE_SHELL&glueSource=echo+legacy+glue&glueRemark=legacy+save"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-CSRF-Token", csrfToken)
-	resp, err := app.Test(req)
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,6 +412,7 @@ func TestLegacyAdminWriteAliases(t *testing.T) {
 
 	assertLegacyWriteOK(t, app, token, csrfToken, "/user/add", "username=legacy-user&password=legacy123&role=0&permission=1")
 	assertListCount(t, app, token, "/api/users", 2)
+	assertLegacyError(t, app, token, http.MethodPost, "/user/add", "username=no-password&role=0&permission=1", http.StatusBadRequest, 400, "新增用户必须设置密码")
 
 	assertLegacyWriteOK(t, app, token, csrfToken, "/user/update", "id=2&username=legacy-user&role=1&permission=")
 	assertLegacyPage(t, app, token, "/user/pageList?username=legacy-user&role=1&start=0&length=10", 1, 1)
@@ -1510,6 +1532,74 @@ func TestAdminCanDeleteUsers(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("delete current user: want 400 got %d", resp.StatusCode)
+	}
+}
+
+func TestLegacyPasswordChangeValidation(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, csrfToken := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/profile/password", strings.NewReader(`{"password":"short"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("X-CSRF-Token", csrfToken)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("change password short length: want 400 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 400 || body.Msg != "密码长度至少 8 位" {
+		t.Fatalf("unexpected short password response: %+v", body)
+	}
+}
+
+func TestLegacyLogKillPropagatesExecutorErrors(t *testing.T) {
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/run":
+			_, _ = w.Write([]byte(`{"code":200,"msg":"legacy run ok"}`))
+		case "/kill":
+			_, _ = w.Write([]byte(`{"code":500,"msg":"legacy kill failed"}`))
+		default:
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+	}))
+	defer executor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"legacy-kill-fail","title":"Legacy Kill Fail","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"legacy kill fail job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"legacyKillFailHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	before := listLogs(t, app, token)
+	if len(before) == 0 {
+		t.Fatal("expected log row before failed legacy kill")
+	}
+
+	assertLegacyError(t, app, token, http.MethodPost, fmt.Sprintf("/joblog/logKill?id=%d", latestLogID(t, app, token)), "", http.StatusBadRequest, 500, "legacy kill failed")
+
+	logs := listLogs(t, app, token)
+	if len(logs) == 0 {
+		t.Fatal("expected log row after failed legacy kill")
+	}
+	if logs[0].HandleCode != before[0].HandleCode || logs[0].HandleMsg != before[0].HandleMsg {
+		t.Fatalf("failed legacy kill should preserve log state: before=%+v after=%+v", before[0], logs[0])
 	}
 }
 
