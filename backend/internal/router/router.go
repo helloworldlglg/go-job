@@ -95,6 +95,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	legacy.Post("/joblog/logKill", h.killLogByRequestID)
 	legacy.Post("/joblog/clearLog", h.clearLog)
 	legacy.All("/user/pageList", h.requireAdmin, h.users)
+	legacy.All("/user/loadById", h.requireAdmin, h.loadUserByRequestID)
 	legacy.Post("/user/add", h.requireAdmin, h.saveUser)
 	legacy.Post("/user/update", h.requireAdmin, h.saveUser)
 	legacy.Post("/user/remove", h.requireAdmin, h.deleteUserByRequestID)
@@ -207,6 +208,18 @@ func (h Handler) userByID(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": user})
+}
+
+func (h Handler) loadUserByRequestID(c *fiber.Ctx) error {
+	id, err := requestInt64(c, "id")
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "id 必填"})
+	}
+	user, err := h.repo.GetUser(id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": user, "content": user})
 }
 
 func (h Handler) saveUser(c *fiber.Ctx) error {
