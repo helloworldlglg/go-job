@@ -24,9 +24,11 @@
 | 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |
 | 启动任务 | POST | `/api/jobs/{id}/start` | `id` | In Progress |
 | 停止任务 | POST | `/api/jobs/{id}/stop` | `id` | In Progress |
-| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 响应 `logId`, `logIds`, `childLogIds`, `status` | In Progress |
+| 手动触发 | POST | `/api/jobs/{id}/trigger` | `id`; 响应 `logId`, `logIds`, `childLogIds`, `status`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | 调度日志 | GET | `/api/logs` | `jobGroup`, `jobId`, `triggerCode`, `handleCode`；支持按 `jobGroup`, `jobId`, `logStatus`, `executorHandler`, `filterTime` 筛选，其中 `logStatus` 兼容上游 `1=成功、2=失败、3=运行中` | In Progress |
 | 日志详情 | GET | `/api/logs/{id}` | `id`, `jobGroup`, `jobId`, `executorAddress`, `executorHandler`, `triggerCode`, `handleCode`, `triggerMsg`, `handleMsg`；日志抽屉打开前会按 id 拉取最新详情 | In Progress |
+| 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
+| 清理日志 | POST | `/joblog/clearLog` | `jobGroup`, `jobId`, `type`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
 | 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计 | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
