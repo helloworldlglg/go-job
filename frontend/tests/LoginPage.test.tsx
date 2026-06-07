@@ -1542,6 +1542,51 @@ describe('JobsPage', () => {
     });
   });
 
+  it('submits a new job and closes the editor after refreshing the list', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return { data: { data: [] } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增任务/ }));
+    fireEvent.change(screen.getByLabelText('任务描述'), { target: { value: 'created job' } });
+    fireEvent.change(screen.getByLabelText('执行器 ID'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('负责人'), { target: { value: 'ops' } });
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: '0 0 6 * * ?' } });
+    fireEvent.change(screen.getByLabelText('JobHandler'), { target: { value: 'createdHandler' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs', {
+      jobGroup: 3,
+      scheduleType: 'CRON',
+      scheduleConf: '0 0 6 * * ?',
+      misfireStrategy: 'DO_NOTHING',
+      executorRouteStrategy: 'FIRST',
+      executorBlockStrategy: 'SERIAL_EXECUTION',
+      executorTimeout: 0,
+      executorFailRetryCount: 0,
+      glueType: 'BEAN',
+      jobDesc: 'created job',
+      author: 'ops',
+      executorHandler: 'createdHandler',
+      executorParam: '',
+      alarmEmail: '',
+      childJobId: ''
+    }));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑任务' })).not.toBeInTheDocument());
+  });
+
   it('starts a stopped job from the list', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
