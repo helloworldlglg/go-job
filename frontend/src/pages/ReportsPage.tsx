@@ -1,6 +1,8 @@
-import { Card, Col, Row, Statistic, Table, Typography } from 'antd';
-import { useQuery } from '@tanstack/react-query';
-import { listReports } from '../api/admin';
+import { Button, Card, Col, Drawer, Row, Space, Statistic, Switch, Table, Tag, Typography, message } from 'antd';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { getLog, getRollingLog, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
+import { getErrorMessage } from '../lib/api-error';
 
 function formatLocalDay(value: string | Date) {
   const date = value instanceof Date ? value : new Date(value);
@@ -14,8 +16,39 @@ function formatLocalDay(value: string | Date) {
 }
 
 export function ReportsPage() {
+  const [selectedDay, setSelectedDay] = useState<string>();
+  const [selectedLogId, setSelectedLogId] = useState<number>();
+  const [selectedLog, setSelectedLog] = useState<JobLog>();
+  const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
+  const [followLive, setFollowLive] = useState(false);
+  const eventSourceRef = useRef<EventSource>();
   const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
+  const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: () => listLogs() });
+  const openLogMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const detail = await getLog(id);
+      const firstChunk = await getRollingLog(id, 1);
+      return { detail, firstChunk };
+    },
+    onSuccess: ({ detail, firstChunk }, id) => {
+      setSelectedLogId(id);
+      setSelectedLog(detail);
+      setLogChunks([firstChunk]);
+    },
+    onError: (error) => {
+      setSelectedLogId(undefined);
+      setSelectedLog(undefined);
+      setLogChunks([]);
+      message.error(getErrorMessage(error, '加载日志详情失败'));
+    }
+  });
+  const rollingLog = useMutation({
+    mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
+    onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
+    onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
+  });
   const data = reportsData ?? [];
+  const logs = logsData ?? [];
   const latestReport = data[0];
   const totals = data.reduce((acc, item) => ({
     running: acc.running + item.runningCount,
@@ -26,6 +59,87 @@ export function ReportsPage() {
   const latestDay = data[0]?.triggerDay ? formatLocalDay(data[0].triggerDay) : '-';
   const earliestDay = data.length > 0 && data.at(-1)?.triggerDay ? formatLocalDay(data.at(-1)!.triggerDay) : '-';
   const maxCount = Math.max(1, ...data.flatMap((item) => [item.runningCount, item.sucCount, item.failCount]));
+  const latestChunk = logChunks.at(-1);
+  const logContent = logChunks
+    .map((chunk) => chunk.content)
+    .filter(Boolean)
+    .join('\n');
+  const selectedDayLogs = selectedDay
+    ? logs.filter((item) => {
+      const triggerDay = item.triggerTime ? formatLocalDay(item.triggerTime) : '';
+      const handleDay = item.handleTime ? formatLocalDay(item.handleTime) : '';
+      return triggerDay === selectedDay || handleDay === selectedDay;
+    })
+    : [];
+  const openReportDay = (day: string) => {
+    setSelectedDay(day);
+    setSelectedLogId(undefined);
+    setSelectedLog(undefined);
+    setLogChunks([]);
+    setFollowLive(false);
+    openLogMutation.reset();
+    rollingLog.reset();
+  };
+  const openLog = (id: number) => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+    setSelectedLogId(id);
+    setSelectedLog(undefined);
+    setLogChunks([]);
+    rollingLog.reset();
+    openLogMutation.mutate(id);
+  };
+  const loadNextChunk = () => {
+    if (selectedLogId === undefined || rollingLog.isPending || openLogMutation.isPending || latestChunk?.end) {
+      return;
+    }
+    rollingLog.mutate({ id: selectedLogId, fromLineNum: (latestChunk?.toLineNum ?? 0) + 1 });
+  };
+  const closeLog = () => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+    setSelectedLogId(undefined);
+    setSelectedLog(undefined);
+    setLogChunks([]);
+    setFollowLive(false);
+    openLogMutation.reset();
+    rollingLog.reset();
+  };
+  useEffect(() => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+    if (!followLive || selectedLogId === undefined) {
+      return;
+    }
+    const nextLine = (logChunks.at(-1)?.toLineNum ?? 0) + 1;
+    const source = streamRollingLog(selectedLogId, nextLine);
+    eventSourceRef.current = source;
+    source.addEventListener('chunk', (event) => {
+      const payload = JSON.parse((event as MessageEvent).data) as RollingLog;
+      setLogChunks((current) => [...current, payload]);
+    });
+    source.addEventListener('end', () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+      setFollowLive(false);
+    });
+    source.addEventListener('error', () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+      setFollowLive(false);
+      message.error('实时日志流已中断');
+    });
+    return () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+    };
+  }, [followLive, selectedLogId, logChunks]);
   return (
     <>
       <Typography.Title level={3}>运行报表</Typography.Title>
@@ -79,9 +193,110 @@ export function ReportsPage() {
           {
             title: '总量',
             render: (_, record) => record.runningCount + record.sucCount + record.failCount
+          },
+          {
+            title: '操作',
+            render: (_, record) => (
+              <Button type="link" onClick={() => openReportDay(formatLocalDay(record.triggerDay))}>
+                查看当日日志
+              </Button>
+            )
           }
         ]} />
       </Card>
+      <Drawer
+        title={selectedDay ? `${selectedDay} 日志概览` : '日报日志'}
+        open={Boolean(selectedDay)}
+        onClose={() => {
+          setSelectedDay(undefined);
+          closeLog();
+        }}
+        width={860}
+      >
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Typography.Text type="secondary">
+            {selectedDayLogs.length > 0 ? `共匹配 ${selectedDayLogs.length} 条日志` : '当前日期暂无日志明细'}
+          </Typography.Text>
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={{ pageSize: 5 }}
+            dataSource={selectedDayLogs}
+            columns={[
+              { title: '日志 ID', dataIndex: 'id', width: 96 },
+              { title: '任务 ID', dataIndex: 'jobId', width: 96 },
+              { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
+              {
+                title: 'Handler / 地址',
+                render: (_, record) => (
+                  <Space direction="vertical" size={4}>
+                    <Typography.Text>{record.executorHandler}</Typography.Text>
+                    <Typography.Text type="secondary">{record.executorAddress || '未返回执行器地址'}</Typography.Text>
+                  </Space>
+                )
+              },
+              {
+                title: '状态',
+                render: (_, record) => {
+                  if (record.triggerCode !== 200) {
+                    return <Tag>待触发</Tag>;
+                  }
+                  if (record.handleCode === 200) {
+                    return <Tag color="green">成功</Tag>;
+                  }
+                  if (record.handleCode > 0) {
+                    return <Tag color="red">失败</Tag>;
+                  }
+                  return <Tag color="processing">运行中</Tag>;
+                }
+              },
+              { title: '触发时间', dataIndex: 'triggerTime' },
+              { title: '完成时间', dataIndex: 'handleTime' },
+              {
+                title: '操作',
+                render: (_, record) => (
+                  <Button type="link" onClick={() => openLog(record.id)}>查看日志</Button>
+                )
+              }
+            ]}
+          />
+          {selectedLogId !== undefined ? (
+            <Card
+              size="small"
+              title={`Rolling Log #${selectedLogId}`}
+              extra={(
+                <Space>
+                  <Typography.Text type="secondary">
+                    {latestChunk ? `${latestChunk.fromLineNum}-${latestChunk.toLineNum}` : '1-0'}
+                  </Typography.Text>
+                  <Space size={4}>
+                    <Typography.Text type="secondary">实时跟随</Typography.Text>
+                    <Switch checked={followLive} onChange={setFollowLive} disabled={openLogMutation.isPending} />
+                  </Space>
+                  <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
+                    加载更多
+                  </Button>
+                </Space>
+              )}
+            >
+              {selectedLog ? (
+                <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
+                  <Typography.Text>{`Handler: ${selectedLog.executorHandler}`}</Typography.Text>
+                  <Typography.Text>{`状态: ${selectedLog.triggerCode !== 200 ? '待触发' : selectedLog.handleCode === 200 ? '成功' : selectedLog.handleCode > 0 ? '失败' : '运行中'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`触发时间: ${selectedLog.triggerTime || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`完成时间: ${selectedLog.handleTime || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`地址: ${selectedLog.executorAddress || '未返回执行器地址'}`}</Typography.Text>
+                  <Typography.Text>{`触发消息: ${selectedLog.triggerMsg || '无触发消息'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`执行消息: ${selectedLog.handleMsg || '无执行消息'}`}</Typography.Text>
+                </Space>
+              ) : null}
+              <pre className="log-viewer">
+                {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? '加载中...' : logContent || '暂无日志内容'}
+              </pre>
+            </Card>
+          ) : null}
+        </Space>
+      </Drawer>
     </>
   );
 }
