@@ -335,6 +335,31 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/jobs/next-trigger-times:
+    get:
+      summary: Preview next five trigger times
+      parameters:
+        - in: query
+          name: scheduleType
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: scheduleConf
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Previewed trigger times
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeStringList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/jobs/{id}:
     get:
       summary: Get job by id
@@ -970,6 +995,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/User"
+    EnvelopeStringList:
+      type: object
+      required: [code, data]
+      properties:
+        code:
+          type: integer
+        data:
+          type: array
+          items:
+            type: string
     EnvelopeUser:
       type: object
       required: [code, data]

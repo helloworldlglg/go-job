@@ -200,7 +200,7 @@ export async function saveJob(job: JobInfo) {
 }
 
 export async function previewNextTriggerTimes(scheduleType: string, scheduleConf: string): Promise<string[]> {
-  const { data } = await api.get('/jobinfo/nextTriggerTime', { params: { scheduleType, scheduleConf } });
+  const { data } = await api.get('/api/jobs/next-trigger-times', { params: { scheduleType, scheduleConf } });
   return data.data ?? data.content ?? [];
 }
 

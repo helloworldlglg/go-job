@@ -60,6 +60,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Post("/job-groups", h.requireAdmin, h.saveGroup)
 	api.Delete("/job-groups/:id", h.requireAdmin, h.deleteGroup)
 	api.Get("/jobs", h.jobs)
+	api.Get("/jobs/next-trigger-times", h.nextTriggerTime)
 	api.Get("/jobs/:id", h.jobByID)
 	api.Post("/jobs", h.saveJob)
 	api.Delete("/jobs/:id", h.deleteJob)
