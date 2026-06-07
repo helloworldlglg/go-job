@@ -1,5 +1,5 @@
 import { Spin } from 'antd';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { currentUser } from '../api/admin';
@@ -10,6 +10,7 @@ export function RequireAuth() {
   const setSession = useAuthStore((state) => state.setSession);
   const setUser = useAuthStore((state) => state.setUser);
   const clear = useAuthStore((state) => state.clear);
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ['me'],
     queryFn: currentUser,
@@ -27,8 +28,9 @@ export function RequireAuth() {
   useEffect(() => {
     if (query.isError) {
       clear();
+      queryClient.clear();
     }
-  }, [query.isError, clear]);
+  }, [query.isError, clear, queryClient]);
 
   if (token === '') {
     return <Navigate to="/login" replace />;
