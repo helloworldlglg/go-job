@@ -7,7 +7,7 @@
 3. 使用只读方式导出上游数据。
 4. 在 Go 版测试库运行迁移脚本。
 5. 依据 `docs/compatibility/api-compatibility.md`、`docs/compatibility/db-compatibility.md`、`docs/compatibility/xxl-job-feature-matrix.md` 做逐项验收。
-6. 只有兼容矩阵标记为 `Compatible` 的功能域才允许生产迁移。
+6. 仅当目标功能域在 `docs/compatibility/xxl-job-feature-matrix.md` 中已经具备与你业务范围匹配的实现状态与验证证据时，才允许进入生产迁移；当前矩阵以 `Tested`、`In Progress` 等状态追踪进度，并没有单独的 `Compatible` 状态。
 
 ## 建议迁移顺序
 
