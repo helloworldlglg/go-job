@@ -135,6 +135,13 @@ function isLogFinished(log?: Pick<JobLog, 'triggerCode' | 'handleCode'>) {
   return log.triggerCode !== 200 || log.handleCode !== 0;
 }
 
+function splitAddresses(value?: string) {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 function renderTriggerStatus(status?: string) {
   switch (status) {
     case 'handled':
@@ -296,6 +303,7 @@ export function JobsPage() {
     const group = groups.find((item) => item.id === jobGroup);
     return group?.title || `执行器 #${jobGroup ?? '-'}`;
   };
+  const resolveTriggerGroup = (jobGroup?: number) => groups.find((item) => item.id === jobGroup);
   const openLog = (id: number) => {
     eventSourceRef.current?.close();
     eventSourceRef.current = undefined;
@@ -750,7 +758,24 @@ export function JobsPage() {
                 <Typography.Text>{`执行器: ${resolveGroupTitle(triggerJobRecord.jobGroup)}`}</Typography.Text>
                 <Typography.Text>{`Handler: ${triggerJobRecord.executorHandler || '未配置'}`}</Typography.Text>
                 <Typography.Text type="secondary">
+                  {`路由 ${triggerJobRecord.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${triggerJobRecord.executorBlockStrategy ?? 'SERIAL_EXECUTION'} / 失败策略 ${triggerJobRecord.misfireStrategy ?? 'DO_NOTHING'}`}
+                </Typography.Text>
+                <Typography.Text type="secondary">
                   {`默认任务参数: ${triggerJobRecord.executorParam || '无任务参数'}`}
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  {(() => {
+                    const group = resolveTriggerGroup(triggerJobRecord.jobGroup);
+                    const registryAddresses = splitAddresses(group?.registryList);
+                    const manualAddresses = splitAddresses(group?.addressList);
+                    if (registryAddresses.length > 0) {
+                      return `当前优先使用自动注册节点，共 ${registryAddresses.length} 个在线地址。`;
+                    }
+                    if (manualAddresses.length > 0) {
+                      return `当前无注册节点，回退使用手动地址，共 ${manualAddresses.length} 个可选地址。`;
+                    }
+                    return '当前未发现可用执行器地址，触发时可能返回无可用执行器。';
+                  })()}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {triggerJobRecord.childJobId ? `成功后会继续触发子任务: ${triggerJobRecord.childJobId}` : '当前未配置子任务'}
