@@ -248,6 +248,17 @@ export async function getRollingLog(id: number, fromLineNum = 1): Promise<Rollin
   };
 }
 
+export function streamRollingLog(id: number, fromLineNum = 1) {
+  const baseURL = import.meta.env.VITE_API_BASE_URL ?? '';
+  const token = typeof window !== 'undefined' ? window.localStorage?.getItem('go_job_token') : null;
+  const url = new URL(`${baseURL}/api/logs/${id}/stream`, window.location.origin);
+  url.searchParams.set('fromLineNum', String(fromLineNum));
+  if (token) {
+    url.searchParams.set('token', token);
+  }
+  return new EventSource(url.toString(), { withCredentials: true });
+}
+
 export async function killLog(id: number) {
   await api.post('/joblog/logKill', new URLSearchParams({ id: String(id) }));
 }

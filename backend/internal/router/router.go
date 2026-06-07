@@ -1,8 +1,10 @@
 package router
 
 import (
+	"bufio"
 	"crypto/subtle"
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -23,6 +25,13 @@ import (
 type Handler struct {
 	cfg  config.Config
 	repo *service.Repository
+}
+
+type rollingLogChunk struct {
+	FromLineNum int    `json:"fromLineNum"`
+	ToLineNum   int    `json:"toLineNum"`
+	Content     string `json:"content"`
+	End         bool   `json:"end"`
 }
 
 func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
@@ -59,6 +68,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Post("/jobs/:id/trigger", h.triggerJob)
 	api.Get("/logs", h.logs)
 	api.Get("/logs/:id/rolling", h.rollingLog)
+	api.Get("/logs/:id/stream", h.streamLog)
 	api.Get("/reports", h.reports)
 
 	legacy := app.Group("", h.requireAuth)
@@ -822,6 +832,51 @@ func (h Handler) rollingLog(c *fiber.Ctx) error {
 	return h.rollingLogID(c, id)
 }
 
+func (h Handler) streamLog(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	c.Set("Content-Type", "text/event-stream")
+	c.Set("Cache-Control", "no-cache")
+	c.Set("Connection", "keep-alive")
+	c.Set("X-Accel-Buffering", "no")
+	fromLineNum, _ := strconv.Atoi(c.Query("fromLineNum", "1"))
+	if fromLineNum < 1 {
+		fromLineNum = 1
+	}
+	c.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
+		current := fromLineNum
+		for attempt := 0; attempt < 5; attempt++ {
+			chunk, err := h.rollingLogChunk(id, current)
+			if err != nil {
+				_, _ = w.WriteString("event: error\n")
+				_, _ = w.WriteString("data: {\"message\":\"加载日志失败\"}\n\n")
+				_ = w.Flush()
+				return
+			}
+			payload, err := json.Marshal(chunk)
+			if err != nil {
+				return
+			}
+			_, _ = w.WriteString("event: chunk\n")
+			_, _ = w.WriteString("data: ")
+			_, _ = w.Write(payload)
+			_, _ = w.WriteString("\n\n")
+			_ = w.Flush()
+			if chunk.End {
+				_, _ = w.WriteString("event: end\n")
+				_, _ = w.WriteString("data: end\n\n")
+				_ = w.Flush()
+				return
+			}
+			if chunk.ToLineNum < current {
+				return
+			}
+			current = chunk.ToLineNum + 1
+			time.Sleep(200 * time.Millisecond)
+		}
+	})
+	return nil
+}
+
 func (h Handler) rollingLogByRequestID(c *fiber.Ctx) error {
 	id, err := requestInt64(c, "id", "logId")
 	if err != nil {
@@ -831,17 +886,34 @@ func (h Handler) rollingLogByRequestID(c *fiber.Ctx) error {
 }
 
 func (h Handler) rollingLogID(c *fiber.Ctx, id int64) error {
-	logRow, err := h.repo.GetLog(id)
+	chunk, err := h.rollingLogChunk(id, requestLineNum(c))
 	if err != nil {
 		return err
 	}
+	return c.JSON(fiber.Map{"code": 200, "data": chunk})
+}
+
+func requestLineNum(c *fiber.Ctx) int {
 	fromLineNum, _ := strconv.Atoi(c.Query("fromLineNum", "1"))
 	if fromLineNum < 1 {
-		fromLineNum = 1
+		return 1
+	}
+	return fromLineNum
+}
+
+func (h Handler) rollingLogChunk(id int64, fromLineNum int) (rollingLogChunk, error) {
+	logRow, err := h.repo.GetLog(id)
+	if err != nil {
+		return rollingLogChunk{}, err
 	}
 	if logRow.ExecutorAddress != "" {
 		if remoteLog, err := h.executorLog(logRow, fromLineNum); err == nil && remoteLog.Code == 200 {
-			return c.JSON(fiber.Map{"code": 200, "data": remoteLog})
+			return rollingLogChunk{
+				FromLineNum: remoteLog.FromLineNum,
+				ToLineNum:   remoteLog.ToLineNum,
+				Content:     remoteLog.Content,
+				End:         remoteLog.End,
+			}, nil
 		}
 	}
 	content := strings.TrimSpace(strings.Join([]string{logRow.TriggerMsg, logRow.HandleMsg}, "\n"))
@@ -850,25 +922,19 @@ func (h Handler) rollingLogID(c *fiber.Ctx, id int64) error {
 	}
 	lines := strings.Split(content, "\n")
 	if fromLineNum > len(lines) {
-		return c.JSON(fiber.Map{
-			"code": 200,
-			"data": fiber.Map{
-				"fromLineNum": fromLineNum,
-				"toLineNum":   len(lines),
-				"content":     "",
-				"end":         logRow.HandleCode != 0,
-			},
-		})
+		return rollingLogChunk{
+			FromLineNum: fromLineNum,
+			ToLineNum:   len(lines),
+			Content:     "",
+			End:         logRow.HandleCode != 0,
+		}, nil
 	}
-	return c.JSON(fiber.Map{
-		"code": 200,
-		"data": fiber.Map{
-			"fromLineNum": fromLineNum,
-			"toLineNum":   len(lines),
-			"content":     strings.Join(lines[fromLineNum-1:], "\n"),
-			"end":         logRow.HandleCode != 0,
-		},
-	})
+	return rollingLogChunk{
+		FromLineNum: fromLineNum,
+		ToLineNum:   len(lines),
+		Content:     strings.Join(lines[fromLineNum-1:], "\n"),
+		End:         logRow.HandleCode != 0,
+	}, nil
 }
 
 func (h Handler) killLogByRequestID(c *fiber.Ctx) error {

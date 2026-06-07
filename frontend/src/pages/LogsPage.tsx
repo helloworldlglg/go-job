@@ -1,8 +1,8 @@
 import { DeleteOutlined, StopOutlined } from '@ant-design/icons';
-import { Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { clearLogs, getRollingLog, killLog, listLogs, type LogListFilters, type RollingLog } from '../api/admin';
+import { useEffect, useRef, useState } from 'react';
+import { clearLogs, getRollingLog, killLog, listLogs, streamRollingLog, type LogListFilters, type RollingLog } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 
 type LogSearchForm = Omit<LogListFilters, 'filterTime'> & {
@@ -41,6 +41,8 @@ export function LogsPage() {
   const [filters, setFilters] = useState<LogListFilters>({});
   const [selectedLogId, setSelectedLogId] = useState<number>();
   const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
+  const [followLive, setFollowLive] = useState(false);
+  const eventSourceRef = useRef<EventSource>();
   const { data = [] } = useQuery({ queryKey: ['logs', filters], queryFn: () => listLogs(filters) });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
@@ -80,10 +82,48 @@ export function LogsPage() {
     rollingLog.mutate({ id: selectedLogId, fromLineNum: (latestChunk?.toLineNum ?? 0) + 1 });
   };
   const closeLog = () => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
     setSelectedLogId(undefined);
     setLogChunks([]);
+    setFollowLive(false);
     rollingLog.reset();
   };
+  useEffect(() => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
+    if (!followLive || selectedLogId === undefined) {
+      return;
+    }
+    const nextLine = (logChunks.at(-1)?.toLineNum ?? 0) + 1;
+    const source = streamRollingLog(selectedLogId, nextLine);
+    eventSourceRef.current = source;
+    source.addEventListener('chunk', (event) => {
+      const payload = JSON.parse((event as MessageEvent).data) as RollingLog;
+      setLogChunks((current) => [...current, payload]);
+    });
+    source.addEventListener('end', () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+      setFollowLive(false);
+    });
+    source.addEventListener('error', () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+      setFollowLive(false);
+      message.error('实时日志流已中断');
+    });
+    return () => {
+      source.close();
+      if (eventSourceRef.current === source) {
+        eventSourceRef.current = undefined;
+      }
+    };
+  }, [followLive, selectedLogId]);
   const submitClear = async () => {
     const values = await clearForm.validateFields();
     const selectedJobGroup = values.jobGroup && values.jobGroup > 0 ? values.jobGroup : (filters.jobGroup ?? 0);
@@ -216,6 +256,10 @@ export function LogsPage() {
             <Typography.Text type="secondary">
               {latestChunk ? `${latestChunk.fromLineNum}-${latestChunk.toLineNum}` : '1-0'}
             </Typography.Text>
+            <Space size={4}>
+              <Typography.Text type="secondary">实时跟随</Typography.Text>
+              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined} />
+            </Space>
             <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end}>
               加载更多
             </Button>

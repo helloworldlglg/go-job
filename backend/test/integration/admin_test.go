@@ -1385,6 +1385,33 @@ func TestExecutorCallbackUpdatesLogHandle(t *testing.T) {
 	}
 }
 
+func TestRollingLogStreamReturnsSSEChunks(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"stream-executor","title":"Stream Executor","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"stream job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorHandler":"streamHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	logID := latestLogID(t, app, token)
+
+	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/stream?fromLineNum=1", logID), nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req, 3000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(body)
+	if !strings.Contains(text, "event: chunk") || !strings.Contains(text, "\"fromLineNum\":1") || !strings.Contains(text, "event: end") {
+		t.Fatalf("unexpected sse stream body: %s", text)
+	}
+}
+
 func TestExecutorRegistryUpdatesGroupOnlineAddress(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {

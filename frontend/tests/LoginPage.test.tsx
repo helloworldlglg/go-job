@@ -19,10 +19,39 @@ import { useAuthStore } from '../src/stores/auth';
 import { normalizePermission } from '../src/pages/UsersPage';
 import { toJobGroupPayload } from '../src/pages/JobGroupsPage';
 
+class FakeEventSource {
+  static instances: FakeEventSource[] = [];
+  url: string;
+  withCredentials: boolean;
+  listeners = new Map<string, ((event: MessageEvent) => void)[]>();
+  closed = false;
+
+  constructor(url: string, init?: EventSourceInit) {
+    this.url = url;
+    this.withCredentials = init?.withCredentials ?? false;
+    FakeEventSource.instances.push(this);
+  }
+
+  addEventListener(type: string, listener: (event: MessageEvent) => void) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  close() {
+    this.closed = true;
+  }
+
+  emit(type: string, data: unknown) {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener({ data: typeof data === 'string' ? data : JSON.stringify(data) } as MessageEvent);
+    }
+  }
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   useAuthStore.setState({ token: '', csrfToken: '', user: undefined });
+  FakeEventSource.instances.length = 0;
 });
 
 describe('LoginPage', () => {
@@ -906,6 +935,43 @@ describe('LogsPage', () => {
     fireEvent.click(within(row).getByRole('button', { name: '查看日志' }));
 
     await waitFor(() => expect(messageErrorSpy).toHaveBeenCalledWith('日志文件不存在'));
+  });
+
+  it('opens SSE rolling log follow mode and appends streamed chunks', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource as unknown as typeof EventSource);
+    vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
+      if (url === '/api/logs') {
+        return {
+          data: {
+            data: [
+              { id: 31, jobId: 1, executorAddress: 'http://executor', executorHandler: 'demo', triggerCode: 200, handleCode: 0, triggerTime: '2026-06-07 10:00:00' }
+            ]
+          }
+        };
+      }
+      if (url === '/api/logs/31/rolling' && config?.params?.fromLineNum === 1) {
+        return { data: { data: { fromLineNum: 1, toLineNum: 1, content: 'first line', end: false } } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LogsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByText('查看日志'));
+    await screen.findByText('first line');
+
+    fireEvent.click(screen.getByRole('switch'));
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(FakeEventSource.instances[0].url).toContain('/api/logs/31/stream');
+    expect(FakeEventSource.instances[0].url).toContain('fromLineNum=2');
+
+    FakeEventSource.instances[0].emit('chunk', { fromLineNum: 2, toLineNum: 2, content: 'second line', end: false });
+    await screen.findByText(/first line\s+second line/);
   });
 
   it('clears stale rolling log content after closing and reopening another log', async () => {
