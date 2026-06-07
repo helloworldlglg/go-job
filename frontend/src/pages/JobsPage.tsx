@@ -150,15 +150,34 @@ export function JobsPage() {
             render: (_, record) => (
               <Space direction="vertical" size={4}>
                 <Typography.Text>{record.jobDesc}</Typography.Text>
-                <Typography.Text type="secondary">{record.executorHandler}</Typography.Text>
+                <Typography.Text type="secondary">
+                  {`${record.executorHandler} · ID ${record.id ?? '-'}`}
+                </Typography.Text>
               </Space>
             )
           },
           { title: '负责人', dataIndex: 'author' },
           { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
-          { title: '调度类型', dataIndex: 'scheduleType' },
-          { title: '调度配置', dataIndex: 'scheduleConf' },
-          { title: '路由 / 阻塞', render: (_, record) => `${record.executorRouteStrategy ?? 'FIRST'} / ${record.executorBlockStrategy ?? 'SERIAL_EXECUTION'}` },
+          {
+            title: '调度配置',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.scheduleType}</Typography.Text>
+                <Typography.Text type="secondary" ellipsis={{ tooltip: record.scheduleConf || '无配置' }}>
+                  {record.scheduleConf || '无配置'}
+                </Typography.Text>
+              </Space>
+            )
+          },
+          {
+            title: '路由 / 阻塞',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.executorRouteStrategy ?? 'FIRST'}</Typography.Text>
+                <Typography.Text type="secondary">{record.executorBlockStrategy ?? 'SERIAL_EXECUTION'}</Typography.Text>
+              </Space>
+            )
+          },
           {
             title: '失败 / 超时策略',
             render: (_, record) => (
@@ -318,13 +337,28 @@ export function JobsPage() {
           columns={[
             { title: '保存时间', dataIndex: 'updateTime' },
             { title: '运行模式', dataIndex: 'glueType' },
-            { title: '备注', dataIndex: 'glueRemark' },
             {
-              title: '源码摘要',
+              title: '版本 / 备注',
               render: (_, record) => (
-                <Typography.Text ellipsis={{ tooltip: record.glueSource || '无源码' }}>
-                  {record.glueSource || '无源码'}
-                </Typography.Text>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text>{`版本 ${record.id ?? '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary" ellipsis={{ tooltip: record.glueRemark || '无备注' }}>
+                    {record.glueRemark || '无备注'}
+                  </Typography.Text>
+                </Space>
+              )
+            },
+            {
+              title: '源码 / 时间摘要',
+              render: (_, record) => (
+                <Space direction="vertical" size={4}>
+                  <Typography.Text ellipsis={{ tooltip: record.glueSource || '无源码' }}>
+                    {record.glueSource || '无源码'}
+                  </Typography.Text>
+                  <Typography.Text type="secondary">
+                    {record.addTime ? `创建 ${record.addTime}` : '创建时间缺失'}
+                  </Typography.Text>
+                </Space>
               )
             },
             {
