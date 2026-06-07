@@ -50,6 +50,63 @@ func TestAdminLoginAndProtectedAPI(t *testing.T) {
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("want unauthorized without token got %d", resp.StatusCode)
 	}
+	var unauthorizedBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&unauthorizedBody); err != nil {
+		t.Fatal(err)
+	}
+	if unauthorizedBody.Code != 401 || unauthorizedBody.Msg != "未登录或会话已过期" {
+		t.Fatalf("unexpected protected api unauthorized response: %+v", unauthorizedBody)
+	}
+}
+
+func TestAdminLoginRejectsInvalidCredentialsAndBadPayload(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"username":"admin","password":"wrong-password"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("invalid login: want 401 got %d", resp.StatusCode)
+	}
+	var invalidCredsBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidCredsBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidCredsBody.Code != 401 || invalidCredsBody.Msg != "用户名或密码错误" {
+		t.Fatalf("unexpected invalid login response: %+v", invalidCredsBody)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("invalid login payload: want 400 got %d", resp.StatusCode)
+	}
+	var invalidPayloadBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&invalidPayloadBody); err != nil {
+		t.Fatal(err)
+	}
+	if invalidPayloadBody.Code != 400 || invalidPayloadBody.Msg != "请求格式错误" {
+		t.Fatalf("unexpected invalid login payload response: %+v", invalidPayloadBody)
+	}
 }
 
 func TestAuthenticatedAdminSurfaces(t *testing.T) {
