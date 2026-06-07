@@ -130,6 +130,8 @@ export function DashboardPage() {
     }
     return acc;
   }, { running: 0, success: 0, fail: 0 });
+  const recentLogJobCount = new Set(logs.map((item) => item.jobId).filter((value): value is number => typeof value === 'number')).size;
+  const recentLogGroupCount = new Set(logs.map((item) => item.jobGroup).filter((value): value is number => typeof value === 'number')).size;
   const openLog = (id: number) => {
     eventSourceRef.current?.close();
     eventSourceRef.current = undefined;
@@ -270,7 +272,7 @@ export function DashboardPage() {
       <Card className="section-card" title={t.recentScheduleLogs}>
         <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
           <Typography.Text type="secondary">
-            {logs.length > 0 ? t.matchedLogs(logs.length) : t.noRecentLogs}
+            {logs.length > 0 ? t.matchedLogsCoverage(logs.length, recentLogJobCount, recentLogGroupCount) : t.noRecentLogs}
           </Typography.Text>
           {logs.length > 0 ? (
             <Typography.Text>
