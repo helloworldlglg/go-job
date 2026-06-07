@@ -196,6 +196,7 @@ export const enUS = {
   latestDailySummary: 'Latest Daily Summary',
   noReportData: 'No report data',
   dispatchTrend: 'Dispatch Trend',
+  dispatchTrendChartAriaLabel: 'Dispatch trend chart',
   reportDetails: 'Report Details',
   date: 'Date',
   dailyStats: 'Daily Stats',

@@ -196,6 +196,7 @@ export const zhCN = {
   latestDailySummary: '最新日报摘要',
   noReportData: '暂无报表数据',
   dispatchTrend: '调度趋势',
+  dispatchTrendChartAriaLabel: '调度趋势图',
   reportDetails: '报表明细',
   date: '日期',
   dailyStats: '日统计',

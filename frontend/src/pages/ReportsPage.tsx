@@ -266,7 +266,7 @@ export function ReportsPage() {
         </Col>
       </Row>
       <Card className="section-card" title={t.dispatchTrend}>
-        <div className="report-chart" aria-label="调度趋势图">
+        <div className="report-chart" aria-label={t.dispatchTrendChartAriaLabel}>
           {data.length === 0 ? (
             <div className="report-chart-empty">{t.noReportData}</div>
           ) : data.map((item) => (
