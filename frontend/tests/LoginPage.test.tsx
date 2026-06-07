@@ -2014,25 +2014,45 @@ describe('JobsPage', () => {
       if (url === '/api/jobs') {
         return {
           data: {
-            data: [{
-              id: 12,
-              jobGroup: 3,
-              jobDesc: 'advanced import',
-              author: 'ops',
-              scheduleType: 'CRON',
-              scheduleConf: '0 15 4 * * ?',
-              misfireStrategy: 'FIRE_ONCE_NOW',
-              executorRouteStrategy: 'ROUND',
-              executorBlockStrategy: 'DISCARD_LATER',
-              executorTimeout: 120,
-              executorFailRetryCount: 3,
-              glueType: 'GLUE_SHELL',
-              executorHandler: 'advancedHandler',
-              executorParam: 'region=cn',
-              childJobId: '9,10',
-              alarmEmail: 'ops@example.com',
-              triggerStatus: 1
-            }]
+            data: getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/jobs').length > 1
+              ? [{
+                  id: 12,
+                  jobGroup: 3,
+                  jobDesc: 'advanced import v2',
+                  author: 'platform',
+                  scheduleType: 'CRON',
+                  scheduleConf: '0 30 4 * * ?',
+                  misfireStrategy: 'FIRE_ONCE_NOW',
+                  executorRouteStrategy: 'ROUND',
+                  executorBlockStrategy: 'DISCARD_LATER',
+                  executorTimeout: 120,
+                  executorFailRetryCount: 3,
+                  glueType: 'GLUE_SHELL',
+                  executorHandler: 'advancedHandlerV2',
+                  executorParam: 'region=cn',
+                  childJobId: '9,10',
+                  alarmEmail: 'ops@example.com',
+                  triggerStatus: 1
+                }]
+              : [{
+                  id: 12,
+                  jobGroup: 3,
+                  jobDesc: 'advanced import',
+                  author: 'ops',
+                  scheduleType: 'CRON',
+                  scheduleConf: '0 15 4 * * ?',
+                  misfireStrategy: 'FIRE_ONCE_NOW',
+                  executorRouteStrategy: 'ROUND',
+                  executorBlockStrategy: 'DISCARD_LATER',
+                  executorTimeout: 120,
+                  executorFailRetryCount: 3,
+                  glueType: 'GLUE_SHELL',
+                  executorHandler: 'advancedHandler',
+                  executorParam: 'region=cn',
+                  childJobId: '9,10',
+                  alarmEmail: 'ops@example.com',
+                  triggerStatus: 1
+                }]
           }
         };
       }
@@ -2076,6 +2096,8 @@ describe('JobsPage', () => {
     }));
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑任务' })).not.toBeInTheDocument());
+    await screen.findByRole('row', { name: /advanced import v2 platform CRON 0 30 4 \* \* \? ROUND \/ DISCARD_LATER FIRE_ONCE_NOW \/ 重试 3 advancedHandlerV2 运行中/ });
+    expect(screen.queryByRole('row', { name: /advanced import ops CRON 0 15 4 \* \* \? ROUND \/ DISCARD_LATER FIRE_ONCE_NOW \/ 重试 3 advancedHandler 运行中/ })).not.toBeInTheDocument();
   });
 
   it('opens GLUE editor, backfills history, and saves a new version', async () => {
