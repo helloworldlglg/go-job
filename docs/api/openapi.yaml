@@ -672,7 +672,7 @@ paths:
       summary: List report rows
       responses:
         "200":
-          description: Daily report rows
+          description: Daily report rows with aggregated report metadata
           content:
             application/json:
               schema:
@@ -1420,6 +1420,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LogReport"
+        meta:
+          $ref: "#/components/schemas/ReportMeta"
+    ReportSummary:
+      type: object
+      required: [runningCount, sucCount, failCount, totalCount, reportDayCount]
+      properties:
+        runningCount:
+          type: integer
+        sucCount:
+          type: integer
+        failCount:
+          type: integer
+        totalCount:
+          type: integer
+        reportDayCount:
+          type: integer
+    ReportRange:
+      type: object
+      properties:
+        latestTriggerDay:
+          type: string
+          format: date-time
+        earliestTriggerDay:
+          type: string
+          format: date-time
+    ReportMeta:
+      type: object
+      properties:
+        summary:
+          $ref: "#/components/schemas/ReportSummary"
+        range:
+          $ref: "#/components/schemas/ReportRange"
+        latest:
+          $ref: "#/components/schemas/LogReport"
     TriggerJobRequest:
       type: object
       properties:

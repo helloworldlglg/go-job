@@ -30,7 +30,7 @@
 | 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | 清理日志 | POST | `/joblog/clearLog` | `jobGroup`, `jobId`, `type`；成功后前端会联动刷新日志与运行报表查询，日志页会显式提示清理表单对当前执行器/任务筛选范围的继承语义 | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
-| 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计，概览页和报表页顶部摘要及日报明细都会同时展示在线执行器总数及自动注册/手动回退来源摘要；报表页顶部 KPI 卡片会补充运行中/成功/失败占比、最新日报分布和最早日报覆盖天数；概览页顶部 KPI 也会补充今日分布占比、任务总数、在线执行器来源和报表覆盖天数摘要；报表页与概览中的日志列表会直接展示调度备注 / 执行备注摘要，并把触发/执行状态、触发/完成时间收敛为扫描友好的摘要列，报表明细中的总量列也会附带运行中/成功/失败分布摘要，Rolling Log 详情会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID | In Progress |
+| 运行报表 | GET | `/api/reports` | `data` 保留日报列表，新增 `meta.summary`（运行中/成功/失败/总量/覆盖天数）、`meta.range`（最新/最早报表日）、`meta.latest`（最新日报）；日志创建和执行回调会维护日维度统计，概览页和报表页顶部摘要及日报明细都会同时展示在线执行器总数及自动注册/手动回退来源摘要；报表页顶部 KPI 卡片会补充运行中/成功/失败占比、最新日报分布和最早日报覆盖天数；概览页顶部 KPI 也会补充今日分布占比、任务总数、在线执行器来源和报表覆盖天数摘要；报表页与概览中的日志列表会直接展示调度备注 / 执行备注摘要，并把触发/执行状态、触发/完成时间收敛为扫描友好的摘要列，报表明细中的总量列也会附带运行中/成功/失败分布摘要，Rolling Log 详情会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
 
 ## 上游旧路径别名
@@ -87,4 +87,4 @@ Go 版保留现代 `/api/*` 作为前端主路径，同时补齐第一批上游 
 
 - Go 版 API 目前使用 `/api/*` REST 命名，已补第一批上游 Admin 旧路径别名，并补充 `/jobinfo/nextTriggerTime` 调度预览、`/jobgroup/loadById` 执行器读取和日志列表筛选、终止、清理旧路径；上游响应 envelope golden 和更多页面级旧流程对照仍待补。
 - 错误消息优先中文，需继续与上游 i18n key 对照。
-- OpenAPI 现已覆盖现代 `/healthz`、`/readyz`、`/api/auth/*`、`/api/me`、`/api/users*`、`/api/profile/password`、`/api/job-groups*`、`/api/jobs*`、`/api/logs*`、`/api/reports`、`/api/executor/{registry,callback,beat}` 以及 sample executor `/idleBeat`、`/run`、`/kill`、`/log`；并由后端单测直接校验这些现代路由都存在于 `docs/api/openapi.yaml`。旧 Admin 兼容别名仍以本节“上游旧路径别名”为准。
+- OpenAPI 现已覆盖现代 `/healthz`、`/readyz`、`/api/auth/*`、`/api/me`、`/api/users*`、`/api/profile/password`、`/api/job-groups*`、`/api/jobs*`、`/api/logs*`、`/api/reports`、`/api/executor/{registry,callback,beat}` 以及 sample executor `/idleBeat`、`/run`、`/kill`、`/log`；其中 `/api/reports` 已同步声明 `meta.summary / meta.range / meta.latest` 聚合字段，并由后端单测直接校验这些现代路由都存在于 `docs/api/openapi.yaml`。旧 Admin 兼容别名仍以本节“上游旧路径别名”为准。
