@@ -239,12 +239,18 @@ export function JobsPage() {
   });
   const startMutation = useMutation({
     mutationFn: startJob,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      message.success(renderJobOperationStatus(t, result.status));
+    },
     onError: (error) => message.error(getErrorMessage(error, t.startJobFailed))
   });
   const stopMutation = useMutation({
     mutationFn: stopJob,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      message.success(renderJobOperationStatus(t, result.status));
+    },
     onError: (error) => message.error(getErrorMessage(error, t.stopJobFailed))
   });
   const triggerMutation = useMutation({
@@ -588,9 +594,7 @@ export function JobsPage() {
                   title={t.stop}
                   onConfirm={() =>
                     record.id &&
-                    stopMutation.mutate(record.id, {
-                      onSuccess: (result) => message.success(renderJobOperationStatus(t, result.status))
-                    })
+                    stopMutation.mutate(record.id)
                   }
                 >
                   <Button type="link">{t.stop}</Button>
@@ -600,9 +604,7 @@ export function JobsPage() {
                   title={t.start}
                   onConfirm={() =>
                     record.id &&
-                    startMutation.mutate(record.id, {
-                      onSuccess: (result) => message.success(renderJobOperationStatus(t, result.status))
-                    })
+                    startMutation.mutate(record.id)
                   }
                 >
                   <Button type="link">{t.start}</Button>
