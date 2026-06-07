@@ -346,9 +346,12 @@ export function streamRollingLog(id: number, fromLineNum = 1) {
 
 export async function killLog(id: number): Promise<KillLogResult> {
   const { data } = await api.post(`/api/logs/${id}/kill`);
+  const payload = data.data ?? {};
   return {
     success: Boolean(data.data),
-    summary: typeof data.msg === 'string' && data.msg.trim() ? data.msg.trim() : undefined
+    summary: typeof payload.summary === 'string' && payload.summary.trim()
+      ? payload.summary.trim()
+      : (typeof data.msg === 'string' && data.msg.trim() ? data.msg.trim() : undefined)
   };
 }
 
