@@ -1711,10 +1711,14 @@ components:
       type: object
       properties:
         latestTriggerDay:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
         earliestTriggerDay:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
     ReportMeta:
       type: object
@@ -1724,7 +1728,9 @@ components:
         range:
           $ref: "#/components/schemas/ReportRange"
         latest:
-          $ref: "#/components/schemas/LogReport"
+          anyOf:
+            - $ref: "#/components/schemas/LogReport"
+            - type: "null"
     SystemConfigItem:
       type: object
       required: [key, value]
@@ -1737,10 +1743,14 @@ components:
           type: string
           description: runtime or database
         createdAt:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
         updatedAt:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
     SystemConfigSaveRequest:
       type: object
