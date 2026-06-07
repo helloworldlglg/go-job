@@ -2,6 +2,7 @@ import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { User, UserListFilters, currentUser, deleteUser, getUser, listGroups, listUsers, saveUser } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 import { useAuthStore } from '../stores/auth';
@@ -56,11 +57,13 @@ export function UsersPage() {
   const [filters, setFilters] = useState<UserListFilters>({});
   const [form] = Form.useForm<UserFormValues>();
   const [filterForm] = Form.useForm<UserListFilters>();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const currentUsername = useAuthStore((state) => state.user?.username);
   const csrfToken = useAuthStore((state) => state.csrfToken);
   const setSession = useAuthStore((state) => state.setSession);
   const setUser = useAuthStore((state) => state.setUser);
+  const clearSession = useAuthStore((state) => state.clear);
   const { data = [] } = useQuery({ queryKey: ['users', filters], queryFn: () => listUsers(filters) });
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'permission-options'], queryFn: () => listGroups() });
   const mutation = useMutation({
@@ -81,7 +84,15 @@ export function UsersPage() {
   });
   const deleteMutation = useMutation({
     mutationFn: deleteUser,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+    onSuccess: (_, deletedUserId) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      const deletedUser = data.find((item) => item.id === deletedUserId);
+      if (deletedUser?.username === currentUsername) {
+        clearSession();
+        queryClient.clear();
+        navigate('/login', { replace: true });
+      }
+    },
     onError: (error) => message.error(getErrorMessage(error, '删除用户失败'))
   });
   const applyFilters = (values: UserListFilters) => {
