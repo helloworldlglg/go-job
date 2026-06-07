@@ -207,6 +207,9 @@ export function JobsPage() {
   const queryClient = useQueryClient();
   const { data = [] } = useQuery({ queryKey: ['jobs', filters], queryFn: () => listJobs(filters) });
   const { data: groups = [] } = useQuery({ queryKey: ['job-groups', 'job-options'], queryFn: () => listGroups() });
+  const matchedGroupCount = new Set(data.map((item) => item.jobGroup).filter((value): value is number => typeof value === 'number')).size;
+  const runningCount = data.filter((item) => item.triggerStatus === 1).length;
+  const stoppedCount = data.filter((item) => item.triggerStatus !== 1).length;
   const glueJobID = glueJob?.id ?? 0;
   const { data: glue } = useQuery({ queryKey: ['jobGlue', glueJobID], queryFn: () => getJobGlue(glueJobID), enabled: glueJobID > 0 });
   const { data: glueHistory = [] } = useQuery({ queryKey: ['jobGlueHistory', glueJobID], queryFn: () => listJobGlueHistory(glueJobID), enabled: glueJobID > 0 });
@@ -493,6 +496,14 @@ export function JobsPage() {
             </Space>
           </Form.Item>
         </Form>
+        <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
+          <Typography.Text type="secondary">
+            {data.length > 0 ? t.matchedLogsCoverage(data.length, data.length, matchedGroupCount) : t.totalJobs(0)}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {t.runningSuccessFailSummary(runningCount, stoppedCount, 0)}
+          </Typography.Text>
+        </Space>
         <Table rowKey="id" dataSource={data} columns={[
           { title: t.jobId, dataIndex: 'id', width: 88 },
           {
