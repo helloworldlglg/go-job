@@ -189,11 +189,17 @@ export function UsersPage() {
             render: (permission: string) => {
               const ids = splitPermission(permission);
               if (ids.length === 0) {
-                return <Tag color="green">全部执行器</Tag>;
+                return (
+                  <Space direction="vertical" size={4}>
+                    <Tag color="green">全部执行器</Tag>
+                    <Typography.Text type="secondary">当前账号可访问所有执行器。</Typography.Text>
+                  </Space>
+                );
               }
               return (
                 <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">{`指定 ${ids.length} 个执行器`}</Typography.Text>
+                  <Typography.Text type="secondary">当前账号仅可访问下列执行器。</Typography.Text>
                   <Space wrap>
                     {ids.map((id) => {
                       const group = groups.find((item) => String(item.id) === id);

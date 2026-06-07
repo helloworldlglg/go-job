@@ -229,7 +229,15 @@ export function ReportsPage() {
           },
           {
             title: '总量',
-            render: (_, record) => record.runningCount + record.sucCount + record.failCount
+            render: (_, record) => {
+              const total = record.runningCount + record.sucCount + record.failCount;
+              return (
+                <Space direction="vertical" size={4}>
+                  <Typography.Text>{total}</Typography.Text>
+                  <Typography.Text type="secondary">{`运行中 ${record.runningCount} / 成功 ${record.sucCount} / 失败 ${record.failCount}`}</Typography.Text>
+                </Space>
+              );
+            }
           },
           {
             title: '操作',

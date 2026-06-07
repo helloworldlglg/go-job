@@ -8,7 +8,7 @@
 | 登出 | POST | `/api/auth/logout` | Cookie / Token；前端退出入口会清理本地 session 并返回登录页 | Tested |
 | 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`, `createdAt`, `updatedAt`；前端认证守卫遇到 401 会清理本地 session 并返回登录页，顶栏会展示角色、权限摘要、CSRF 就绪状态、可复制的 CSRF 摘要与执行器权限名称 + ID | In Progress |
 | 用户详情 | GET | `/api/users/{id}` | `id`, `username`, `role`, `permission`, `createdAt`, `updatedAt`；用户编辑弹窗打开前会按 id 拉取最新详情，并展示当前账号概览、执行器权限名称 + ID 与时间信息 | In Progress |
-| 用户列表 | GET | `/api/users` | `username`, `role`, `permission`, `createdAt`, `updatedAt`；用户权限页会在主表展示角色账号类型、权限摘要、执行器权限名称 + ID 与创建/更新时间 | In Progress |
+| 用户列表 | GET | `/api/users` | `username`, `role`, `permission`, `createdAt`, `updatedAt`；用户权限页会在主表展示角色账号类型、权限摘要、执行器权限名称 + ID、可访问范围提示与创建/更新时间 | In Progress |
 | 保存用户 | POST | `/api/users` | `id`, `username`, `password`, `role`, `permission`；用户权限页提供新增和编辑入口，写请求携带 CSRF | In Progress |
 | 删除用户 | DELETE | `/api/users/{id}` | `id`；不允许删除当前登录用户，用户权限页提供删除入口，写请求携带 CSRF | In Progress |
 | 修改密码 | POST | `/api/profile/password` | `password`；个人信息页提供修改入口，写请求携带 CSRF，并展示当前角色、会话状态、执行器权限摘要、执行器权限名称 + ID、创建/更新时间、CSRF Token 以及顶部会话摘要里的时间/令牌缩略信息 | In Progress |
@@ -30,7 +30,7 @@
 | 终止日志 | POST | `/joblog/logKill` | `id` / `logId`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | 清理日志 | POST | `/joblog/clearLog` | `jobGroup`, `jobId`, `type`；成功后前端会联动刷新日志与运行报表查询 | In Progress |
 | Rolling Log | GET | `/api/logs/{id}/rolling` | `content`, `fromLineNum`, `toLineNum`, `end`; 可选 `fromLineNum` query | In Progress |
-| 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计，概览页和报表页顶部摘要及日报明细都会同时展示在线执行器总数及自动注册/手动回退来源摘要；报表页与概览中的日志列表会直接展示调度备注 / 执行备注摘要，并把触发/执行状态、触发/完成时间收敛为扫描友好的摘要列，日报日志明细表也使用同样的摘要结构，Rolling Log 详情会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID | In Progress |
+| 运行报表 | GET | `/api/reports` | `runningCount`, `sucCount`, `failCount`；日志创建和执行回调会维护日维度统计，概览页和报表页顶部摘要及日报明细都会同时展示在线执行器总数及自动注册/手动回退来源摘要；报表页与概览中的日志列表会直接展示调度备注 / 执行备注摘要，并把触发/执行状态、触发/完成时间收敛为扫描友好的摘要列，报表明细中的总量列也会附带运行中/成功/失败分布摘要，Rolling Log 详情会联动执行器列表把 `jobGroup` 显示为执行器名称 + ID | In Progress |
 | 告警通知 | POST / SMTP | 配置的 `GO_JOB_ALERT_WEBHOOK_URL` / `GO_JOB_ALERT_SMTP_*` | 失败任务的 `jobId`, `jobDesc`, `logId`, `alarmEmails`, `handleCode`, `handleMsg`；邮件主题和 HTML 正文包含任务、日志和失败原因；`GO_JOB_ALERT_RETRY_COUNT` 控制失败重试次数 | In Progress |
 
 ## 上游旧路径别名
