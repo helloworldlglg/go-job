@@ -52,6 +52,7 @@ export function toJobGroupPayload(values: JobGroup): JobGroup {
 
 export function JobGroupsPage() {
   const [open, setOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<JobGroup>();
   const [filters, setFilters] = useState<JobGroupListFilters>({});
   const [form] = Form.useForm<JobGroup>();
   const [filterForm] = Form.useForm<JobGroupListFilters>();
@@ -88,16 +89,19 @@ export function JobGroupsPage() {
     setFilters({});
   };
   const openEditor = (group?: JobGroup) => {
+    setEditingGroup(group);
     form.setFieldsValue(group ?? { appName: '', title: '', addressType: 0, addressList: '' });
     setOpen(true);
   };
   const openEditorByID = async (id: number) => {
     const group = await loadGroupMutation.mutateAsync(id);
+    setEditingGroup(group);
     form.setFieldsValue(group);
     setOpen(true);
   };
   const closeEditor = () => {
     setOpen(false);
+    setEditingGroup(undefined);
     form.resetFields();
   };
 
@@ -200,6 +204,27 @@ export function JobGroupsPage() {
           closeEditor();
         } })}>
           <Form.Item name="id" hidden><Input /></Form.Item>
+          {editingGroup?.id ? (
+            <Form.Item label="当前节点概览">
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space wrap>
+                  {renderAddressType(editingGroup.addressType)}
+                  {(() => {
+                    const addresses = collectOnlineAddresses(editingGroup);
+                    return addresses.length > 0 ? <Tag color="green">{addresses.length} 节点在线</Tag> : <Tag>离线</Tag>;
+                  })()}
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">注册地址</Typography.Text>
+                  {renderAddressBlock(splitAddresses(editingGroup.registryList), '无注册节点')}
+                </Space>
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">手动地址</Typography.Text>
+                  {renderAddressBlock(splitAddresses(editingGroup.addressList), '无手动地址')}
+                </Space>
+              </Space>
+            </Form.Item>
+          ) : null}
           <Form.Item name="appName" label="AppName" rules={[{ required: true }]}><Input data-testid="group-editor-appname" /></Form.Item>
           <Form.Item name="title" label="执行器名称" rules={[{ required: true }]}><Input data-testid="group-editor-title" /></Form.Item>
           <Form.Item name="addressType" label="地址类型" rules={[{ required: true }]}>
