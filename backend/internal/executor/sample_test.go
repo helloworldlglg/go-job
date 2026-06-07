@@ -118,6 +118,24 @@ func TestSampleExecutorKillIdleJobFails(t *testing.T) {
 	}
 }
 
+func TestSampleExecutorKillTargetsSpecificLogID(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	done := make(chan executorReturn, 1)
+	go func() {
+		done <- postExecutor(t, server, "/run", `{"jobId":14,"logId":1414,"executorBlockStrategy":"SERIAL_EXECUTION","executorParams":"sleepMillis=500"}`)
+	}()
+	waitForBusy(t, server, 14)
+
+	kill := postExecutor(t, server, "/kill", `{"jobId":14,"logId":1414}`)
+	if kill.Code != 200 {
+		t.Fatalf("unexpected kill response: %+v", kill)
+	}
+	run := <-done
+	if run.Code != 500 || !strings.Contains(run.Msg, "killed") {
+		t.Fatalf("unexpected killed run response: %+v", run)
+	}
+}
+
 func TestSampleExecutorRunSuccessEnvelope(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 
@@ -151,6 +169,18 @@ func TestSampleExecutorLogRespectsFromLineNum(t *testing.T) {
 	empty := postExecutorLog(t, server, `{"logId":66,"fromLineNum":3}`)
 	if empty.Code != 200 || empty.Content != "" || empty.FromLineNum != 3 || empty.ToLineNum != 2 || !empty.End {
 		t.Fatalf("unexpected empty tail log: %+v", empty)
+	}
+}
+
+func TestSampleExecutorLogAcceptsLogDateTimeField(t *testing.T) {
+	server := NewSampleServer(SampleConfig{Token: "token"})
+	run := postExecutor(t, server, "/run", `{"jobId":16,"logId":166,"executorBlockStrategy":"SERIAL_EXECUTION"}`)
+	if run.Code != 200 {
+		t.Fatalf("unexpected run response: %+v", run)
+	}
+	logResult := postExecutorLog(t, server, `{"logDateTime":1710000000000,"logId":166,"fromLineNum":2}`)
+	if logResult.Code != 200 || logResult.Content != "sample handler executed" || logResult.FromLineNum != 2 || logResult.ToLineNum != 2 || !logResult.End {
+		t.Fatalf("unexpected logDateTime result: %+v", logResult)
 	}
 }
 
