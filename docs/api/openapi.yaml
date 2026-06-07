@@ -1188,13 +1188,11 @@ components:
             type: string
     EnvelopeUser:
       type: object
-      required: [code, data, content]
+      required: [code, data]
       properties:
         code:
           type: integer
         data:
-          $ref: "#/components/schemas/User"
-        content:
           $ref: "#/components/schemas/User"
     ChangePasswordRequest:
       type: object
@@ -1238,13 +1236,11 @@ components:
             $ref: "#/components/schemas/JobGroup"
     EnvelopeJobGroup:
       type: object
-      required: [code, data, content]
+      required: [code, data]
       properties:
         code:
           type: integer
         data:
-          $ref: "#/components/schemas/JobGroup"
-        content:
           $ref: "#/components/schemas/JobGroup"
     JobInfo:
       type: object
