@@ -161,11 +161,17 @@ func (h Handler) logout(c *fiber.Ctx) error {
 
 func (h Handler) me(c *fiber.Ctx) error {
 	claims := c.Locals("claims").(*auth.Claims)
+	user, err := h.repo.FindUser(claims.Username)
+	if err != nil {
+		return err
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{
 		"username":   claims.Username,
 		"role":       claims.Role,
 		"permission": claims.Permission,
 		"csrfToken":  claims.CSRFToken,
+		"createdAt":  user.CreatedAt,
+		"updatedAt":  user.UpdatedAt,
 	}})
 }
 
@@ -175,18 +181,18 @@ func (h Handler) systemConfig(c *fiber.Ctx) error {
 		return err
 	}
 	configs := []fiber.Map{
-		{"key": "executor.token", "value": h.cfg.Executor.Token, "source": "runtime"},
-		{"key": "executor.registryTTLSeconds", "value": strconv.Itoa(h.cfg.Executor.RegistryTTLSeconds), "source": "runtime"},
-		{"key": "scheduler.enabled", "value": strconv.FormatBool(h.cfg.Scheduler.Enabled), "source": "runtime"},
-		{"key": "scheduler.maxConcurrentTriggers", "value": strconv.Itoa(h.cfg.Scheduler.MaxConcurrentTriggers), "source": "runtime"},
-		{"key": "alert.webhookURL", "value": h.cfg.Alert.WebhookURL, "source": "runtime"},
-		{"key": "alert.dingTalkWebhookURL", "value": h.cfg.Alert.DingTalkWebhookURL, "source": "runtime"},
-		{"key": "alert.wecomWebhookURL", "value": h.cfg.Alert.WeComWebhookURL, "source": "runtime"},
-		{"key": "alert.smtpHost", "value": h.cfg.Alert.SMTPHost, "source": "runtime"},
-		{"key": "alert.smtpPort", "value": strconv.Itoa(h.cfg.Alert.SMTPPort), "source": "runtime"},
-		{"key": "alert.smtpUsername", "value": h.cfg.Alert.SMTPUsername, "source": "runtime"},
-		{"key": "alert.smtpFrom", "value": h.cfg.Alert.SMTPFrom, "source": "runtime"},
-		{"key": "alert.retryCount", "value": strconv.Itoa(h.cfg.Alert.RetryCount), "source": "runtime"},
+		{"key": "executor.token", "value": h.cfg.Executor.Token, "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "executor.registryTTLSeconds", "value": strconv.Itoa(h.cfg.Executor.RegistryTTLSeconds), "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "scheduler.enabled", "value": strconv.FormatBool(h.cfg.Scheduler.Enabled), "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "scheduler.maxConcurrentTriggers", "value": strconv.Itoa(h.cfg.Scheduler.MaxConcurrentTriggers), "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.webhookURL", "value": h.cfg.Alert.WebhookURL, "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.dingTalkWebhookURL", "value": h.cfg.Alert.DingTalkWebhookURL, "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.wecomWebhookURL", "value": h.cfg.Alert.WeComWebhookURL, "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.smtpHost", "value": h.cfg.Alert.SMTPHost, "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.smtpPort", "value": strconv.Itoa(h.cfg.Alert.SMTPPort), "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.smtpUsername", "value": h.cfg.Alert.SMTPUsername, "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.smtpFrom", "value": h.cfg.Alert.SMTPFrom, "source": "runtime", "createdAt": nil, "updatedAt": nil},
+		{"key": "alert.retryCount", "value": strconv.Itoa(h.cfg.Alert.RetryCount), "source": "runtime", "createdAt": nil, "updatedAt": nil},
 	}
 	for _, row := range rows {
 		configs = append(configs, fiber.Map{
@@ -303,7 +309,7 @@ func (h Handler) saveUser(c *fiber.Ctx) error {
 	if req.ID == 0 {
 		summary = "用户已创建"
 	}
-	if err := h.repo.SaveUser(req.User, req.Password); err != nil {
+	if err := h.repo.SaveUser(&req.User, req.Password); err != nil {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": req.ID, "username": req.Username, "summary": summary}, "content": summary, "msg": summary})
@@ -411,7 +417,7 @@ func (h Handler) saveGroup(c *fiber.Ctx) error {
 	if group.ID == 0 {
 		summary = "执行器已创建"
 	}
-	if err := h.repo.UpsertGroup(group); err != nil {
+	if err := h.repo.UpsertGroup(&group); err != nil {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": group.ID, "appName": group.AppName, "title": group.Title, "summary": summary}, "content": summary, "msg": summary})
@@ -549,7 +555,9 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "请求格式错误"})
 	}
 	normalizeJobDefaults(&job)
-	if job.JobGroup == 0 || job.JobDesc == "" || job.Author == "" || job.ScheduleConf == "" || job.ExecutorHandler == "" {
+	scheduleType := strings.ToUpper(strings.TrimSpace(job.ScheduleType))
+	scheduleConfRequired := scheduleType != "" && scheduleType != "NONE"
+	if job.JobGroup == 0 || job.JobDesc == "" || job.Author == "" || job.ExecutorHandler == "" || (scheduleConfRequired && strings.TrimSpace(job.ScheduleConf) == "") {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "任务描述、执行器、负责人、调度配置和 JobHandler 必填"})
 	}
 	if !canAccessGroup(c.Locals("claims").(*auth.Claims), job.JobGroup) {
@@ -559,7 +567,7 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 	if job.ID == 0 {
 		summary = "任务已创建"
 	}
-	if err := h.repo.SaveJob(job); err != nil {
+	if err := h.repo.SaveJob(&job); err != nil {
 		return err
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": job.ID, "summary": summary}, "content": summary, "msg": summary})

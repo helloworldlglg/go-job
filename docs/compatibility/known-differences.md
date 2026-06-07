@@ -22,7 +22,7 @@
 ## 调度与执行器差异
 
 - 当前 scheduler 已覆盖 `FIX_RATE`、`FIX_DELAY` 和常见 6/7 字段 CRON 语义，但更细粒度执行线程池治理仍待补。
-- 当前已支持 `FIRST/LAST/ROUND/RANDOM/CONSISTENT_HASH/FAILOVER/BUSYOVER/SHARDING_BROADCAST` 等主要路由策略；其中 `FAILOVER` 与广播分片已有真实运行证据，`BUSYOVER` 在当前 SQLite shared-memory runtime 下仍缺更干净的强证据。
+- 当前已支持 `FIRST/LAST/ROUND/RANDOM/CONSISTENT_HASH/FAILOVER/BUSYOVER/SHARDING_BROADCAST` 等主要路由策略；其中 `FAILOVER`、`BUSYOVER` 与广播分片均已有真实运行证据。2026-06-07 继续排查确认，本地 SQLite runtime 的主要干扰项是 scheduler 默认开启后持续扫库/清理注册表带来的锁竞争；本轮已把 SQLite 连接调为 `WAL + synchronous=NORMAL + busy_timeout`，并将 scheduler 默认值收敛为显式开启，当前 registry/login/告警测试链路已恢复稳定。
 - 示例执行器已支持 `SERIAL_EXECUTION`、`DISCARD_LATER`、`COVER_EARLY`，但生产级执行器治理和多语言环境矩阵仍未收口。
 
 ## GLUE / 脚本任务差异

@@ -68,19 +68,27 @@ func (r *Repository) GetUser(id int64) (*model.User, error) {
 }
 
 func (r *Repository) ListUsers() ([]model.User, error) {
-	var rows []model.User
+	rows := make([]model.User, 0)
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_user ORDER BY id DESC`)
 	return rows, err
 }
 
-func (r *Repository) SaveUser(user model.User, password string) error {
+func (r *Repository) SaveUser(user *model.User, password string) error {
 	if user.ID == 0 {
 		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 		if err != nil {
 			return err
 		}
-		_, err = r.db.Exec(`INSERT INTO xxl_job_user(username, password, role, permission) VALUES (?, ?, ?, ?)`, user.Username, string(hash), user.Role, user.Permission)
-		return err
+		result, err := r.db.Exec(`INSERT INTO xxl_job_user(username, password, role, permission) VALUES (?, ?, ?, ?)`, user.Username, string(hash), user.Role, user.Permission)
+		if err != nil {
+			return err
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			return err
+		}
+		user.ID = id
+		return nil
 	}
 	_, err := r.db.Exec(`UPDATE xxl_job_user SET role=?, permission=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, user.Role, user.Permission, user.ID)
 	return err
@@ -108,7 +116,7 @@ func (r *Repository) ChangePassword(username, password string) error {
 }
 
 func (r *Repository) ListSystemConfigs() ([]model.SystemConfig, error) {
-	var rows []model.SystemConfig
+	rows := make([]model.SystemConfig, 0)
 	err := r.db.Select(&rows, `SELECT config_key, config_value, created_at, updated_at FROM job_system_config ORDER BY config_key ASC`)
 	return rows, err
 }
@@ -124,7 +132,7 @@ func (r *Repository) UpsertSystemConfig(key, value string) error {
 }
 
 func (r *Repository) ListGroups() ([]model.JobGroup, error) {
-	var rows []model.JobGroup
+	rows := make([]model.JobGroup, 0)
 	if err := r.db.Select(&rows, `SELECT * FROM xxl_job_group ORDER BY id DESC`); err != nil {
 		return nil, err
 	}
@@ -140,9 +148,17 @@ func (r *Repository) ListGroups() ([]model.JobGroup, error) {
 	return rows, nil
 }
 
-func (r *Repository) UpsertGroup(group model.JobGroup) error {
+func (r *Repository) UpsertGroup(group *model.JobGroup) error {
 	if group.ID == 0 {
-		_, err := r.db.Exec(`INSERT INTO xxl_job_group(app_name, title, address_type, address_list, registry_list) VALUES (?, ?, ?, ?, ?)`, group.AppName, group.Title, group.AddressType, group.AddressList, group.RegistryList)
+		result, err := r.db.Exec(`INSERT INTO xxl_job_group(app_name, title, address_type, address_list, registry_list) VALUES (?, ?, ?, ?, ?)`, group.AppName, group.Title, group.AddressType, group.AddressList, group.RegistryList)
+		if err != nil {
+			return err
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			return err
+		}
+		group.ID = id
 		return err
 	}
 	_, err := r.db.Exec(`UPDATE xxl_job_group SET app_name=?, title=?, address_type=?, address_list=?, registry_list=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, group.AppName, group.Title, group.AddressType, group.AddressList, group.RegistryList, group.ID)
@@ -203,7 +219,7 @@ func (r *Repository) activeRegistryByApp(cutoff time.Time) (map[string]string, e
 }
 
 func (r *Repository) ListJobs() ([]model.JobInfo, error) {
-	var rows []model.JobInfo
+	rows := make([]model.JobInfo, 0)
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_info ORDER BY id DESC`)
 	return rows, err
 }
@@ -265,12 +281,20 @@ func (r *Repository) GetGroup(id int64) (*model.JobGroup, error) {
 	return &row, nil
 }
 
-func (r *Repository) SaveJob(job model.JobInfo) error {
+func (r *Repository) SaveJob(job *model.JobInfo) error {
 	if job.ID == 0 {
-		_, err := r.db.Exec(`INSERT INTO xxl_job_info(job_group, job_desc, author, alarm_email, schedule_type, schedule_conf, misfire_strategy, executor_route_strategy, executor_handler, executor_param, executor_block_strategy, executor_timeout, executor_fail_retry_count, glue_type, child_jobid)
+		result, err := r.db.Exec(`INSERT INTO xxl_job_info(job_group, job_desc, author, alarm_email, schedule_type, schedule_conf, misfire_strategy, executor_route_strategy, executor_handler, executor_param, executor_block_strategy, executor_timeout, executor_fail_retry_count, glue_type, child_jobid)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			job.JobGroup, job.JobDesc, job.Author, job.AlarmEmail, job.ScheduleType, job.ScheduleConf, job.MisfireStrategy, job.ExecutorRouteStrategy, job.ExecutorHandler, job.ExecutorParam, job.ExecutorBlockStrategy, job.ExecutorTimeout, job.ExecutorFailRetryCount, job.GlueType, job.ChildJobID)
-		return err
+		if err != nil {
+			return err
+		}
+		id, err := result.LastInsertId()
+		if err != nil {
+			return err
+		}
+		job.ID = id
+		return nil
 	}
 	_, err := r.db.Exec(`UPDATE xxl_job_info SET job_group=?, job_desc=?, author=?, alarm_email=?, schedule_type=?, schedule_conf=?, misfire_strategy=?, executor_route_strategy=?, executor_handler=?, executor_param=?, executor_block_strategy=?, executor_timeout=?, executor_fail_retry_count=?, glue_type=?, child_jobid=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`,
 		job.JobGroup, job.JobDesc, job.Author, job.AlarmEmail, job.ScheduleType, job.ScheduleConf, job.MisfireStrategy, job.ExecutorRouteStrategy, job.ExecutorHandler, job.ExecutorParam, job.ExecutorBlockStrategy, job.ExecutorTimeout, job.ExecutorFailRetryCount, job.GlueType, job.ChildJobID, job.ID)
@@ -536,7 +560,7 @@ func uniqueAddresses(parts []string) []string {
 }
 
 func (r *Repository) ListLogs() ([]model.JobLog, error) {
-	var rows []model.JobLog
+	rows := make([]model.JobLog, 0)
 	err := r.db.Select(&rows, `SELECT id, job_group, job_id, executor_address, executor_handler, executor_param, trigger_time, trigger_code, COALESCE(trigger_msg, '') AS trigger_msg, handle_time, handle_code, COALESCE(handle_msg, '') AS handle_msg FROM xxl_job_log ORDER BY id DESC LIMIT 200`)
 	return rows, err
 }
@@ -642,7 +666,7 @@ func logFilterConditions(jobGroup int64, jobID int64) ([]string, []interface{}) 
 }
 
 func (r *Repository) ListReports() ([]model.LogReport, error) {
-	var rows []model.LogReport
+	rows := make([]model.LogReport, 0)
 	err := r.db.Select(&rows, `SELECT * FROM xxl_job_log_report ORDER BY trigger_day DESC LIMIT 30`)
 	return rows, err
 }
@@ -682,7 +706,7 @@ func (r *Repository) CreateAlertHistory(row model.AlertHistory) error {
 }
 
 func (r *Repository) ListAlertHistory() ([]model.AlertHistory, error) {
-	var rows []model.AlertHistory
+	rows := make([]model.AlertHistory, 0)
 	err := r.db.Select(&rows, `SELECT id, channel, target, job_id, job_desc, log_id, executor_address, handle_code, handle_msg, status, response_body, created_at
 		FROM alert_history ORDER BY id DESC LIMIT 200`)
 	return rows, err

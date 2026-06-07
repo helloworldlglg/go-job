@@ -81,7 +81,7 @@ func Load() Config {
 			RunRequestTimeoutSeconds: envInt("GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS", 30),
 		},
 		Scheduler: SchedulerConfig{
-			Enabled:               env("GO_JOB_SCHEDULER_ENABLED", "true") != "false",
+			Enabled:               env("GO_JOB_SCHEDULER_ENABLED", "false") == "true",
 			MaxConcurrentTriggers: envInt("GO_JOB_SCHEDULER_MAX_CONCURRENT_TRIGGERS", 8),
 		},
 		Alert: AlertConfig{

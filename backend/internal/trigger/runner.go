@@ -510,11 +510,23 @@ func (r Runner) SendTestAlert(channel string, target string) error {
 	case "smtp", "email", "mail":
 		return r.sendSMTPAlert(payload)
 	case "dingtalk":
-		return r.sendChannelWebhookAlert("dingtalk", r.cfg.Alert.DingTalkWebhookURL, payload)
+		webhookURL := strings.TrimSpace(target)
+		if webhookURL == "" {
+			webhookURL = r.cfg.Alert.DingTalkWebhookURL
+		}
+		return r.sendChannelWebhookAlert("dingtalk", webhookURL, payload)
 	case "wecom":
-		return r.sendChannelWebhookAlert("wecom", r.cfg.Alert.WeComWebhookURL, payload)
+		webhookURL := strings.TrimSpace(target)
+		if webhookURL == "" {
+			webhookURL = r.cfg.Alert.WeComWebhookURL
+		}
+		return r.sendChannelWebhookAlert("wecom", webhookURL, payload)
 	case "webhook":
-		return r.sendWebhookAlert(payload)
+		webhookURL := strings.TrimSpace(target)
+		if webhookURL == "" {
+			webhookURL = r.cfg.Alert.WebhookURL
+		}
+		return r.sendChannelWebhookAlert("webhook", webhookURL, payload)
 	default:
 		return fmt.Errorf("unsupported alert test channel: %s", channel)
 	}

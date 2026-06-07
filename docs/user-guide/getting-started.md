@@ -31,6 +31,12 @@ make dev
 # backend/admin
 cd backend
 GO_JOB_HTTP_ADDR=":8080" go run ./cmd/admin
+
+如需启用周期调度，再显式追加：
+
+```bash
+GO_JOB_SCHEDULER_ENABLED="true" GO_JOB_HTTP_ADDR=":8080" go run ./cmd/admin
+```
 ```
 
 ```bash

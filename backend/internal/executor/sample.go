@@ -80,6 +80,17 @@ func (s *SampleServer) idleBeat(c *fiber.Ctx) error {
 	if current == nil {
 		current = s.running[runningKey(param.JobID, 0)]
 	}
+	if current == nil {
+		for key, state := range s.running {
+			if state == nil {
+				continue
+			}
+			if strings.HasSuffix(key, ":0") {
+				current = state
+				break
+			}
+		}
+	}
 	s.mu.Unlock()
 	if current != nil {
 		return c.JSON(fiber.Map{"code": 500, "msg": "job is running"})

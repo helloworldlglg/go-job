@@ -25,6 +25,12 @@ func Connect(cfg config.DatabaseConfig) (*sqlx.DB, error) {
 		database.SetMaxOpenConns(1)
 		database.SetMaxIdleConns(1)
 		database.SetConnMaxLifetime(0)
+		if _, err := database.Exec(`PRAGMA journal_mode = WAL`); err != nil {
+			return nil, err
+		}
+		if _, err := database.Exec(`PRAGMA synchronous = NORMAL`); err != nil {
+			return nil, err
+		}
 		if _, err := database.Exec(`PRAGMA busy_timeout = 5000`); err != nil {
 			return nil, err
 		}

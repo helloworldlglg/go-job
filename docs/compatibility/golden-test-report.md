@@ -441,6 +441,300 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
 - FAILOVER
 - BUSYOVER
 
+## 2026-06-07 SQLite runtime 排障补充
+
+本轮为了继续补 `BUSYOVER` 与告警链路，先把 Admin 从 shared-memory SQLite 切到文件型 SQLite，再追加运行时排障：
+
+1. `GET /healthz`、`GET /readyz` 在文件型 SQLite runtime 下继续返回 `200`。
+2. 直接查询 `.omx/runtime/go-job-runtime.db` 可见 `xxl_job_user` 管理员种子与 `alert_history` 等表已正确建立。
+3. 进一步用 repo 级最小探针复现发现：`FindUser("admin")` 可瞬时返回，但 `RegisterExecutor("go-job-executor-sample", "http://127.0.0.1:9999")` 在当前 SQLite runtime 下仍可能阻塞，导致依赖注册表写入的自动注册、`BUSYOVER` 和告警联调证据不稳定。
+4. 为降低锁竞争，本轮已把 SQLite 连接参数补强为：
+   - `PRAGMA journal_mode = WAL`
+   - `PRAGMA synchronous = NORMAL`
+   - `PRAGMA busy_timeout = 5000`
+   - `SetMaxOpenConns(1)` / `SetMaxIdleConns(1)`
+
+当前结论：
+
+- 这是后端 runtime 真实差距，不是前端问题。
+- `FAILOVER`、广播分片、kill、阻塞策略、重试等既有运行证据仍然成立。
+- `BUSYOVER` 与基于 `xxl_job_registry` 的更强联调证据还需要在后续更稳定 runtime 下继续补。
+
+## 2026-06-07 scheduler 默认值与 registry 修复回归
+
+继续排查后确认：文件型 SQLite runtime 下，`/api/auth/login` 与 `/api/executor/registry` 的阻塞主要不是 handler 逻辑错误，而是 scheduler 默认开启后持续扫库/清理注册表带来的锁竞争。
+
+本轮修复与回归：
+
+1. `backend/internal/config/config.go` 将 `GO_JOB_SCHEDULER_ENABLED` 的默认值调整为关闭，周期调度改为显式开启。
+2. 保留 SQLite runtime 优化：
+   - `PRAGMA journal_mode = WAL`
+   - `PRAGMA synchronous = NORMAL`
+   - `PRAGMA busy_timeout = 5000`
+3. 在未显式开启 scheduler 的文件型 SQLite runtime 下重新验证：
+   - `POST /api/auth/login` 返回 `200`
+   - `POST /api/executor/registry` 返回 `200`
+   - `xxl_job_registry` 可查询到 `http://127.0.0.1:9999` 与 `http://127.0.0.1:10001`
+
+结论：
+
+- 本地后端主链的阻塞点已收敛并得到可行修复。
+- 当前 Admin + executor 的登录、注册、告警测试链路已经恢复稳定联调能力。
+
+## 2026-06-07 告警测试历史补证据
+
+为让管理端能直接验证告警链路，本轮补充了 `POST /api/alerts/test` 的持久化语义：测试告警现在会沿用正式 webhook/dingtalk/wecom 发送逻辑，并把发送结果写入 `alert_history`。
+
+本地回归：
+
+1. `POST /api/alerts/test`，请求：
+   - `channel=webhook`
+   - `target=http://127.0.0.1:18080/webhook`
+2. 接口返回：
+   - `code=200`
+   - `summary=测试通知已发送`
+3. `GET /api/alerts` 返回最近两条 `webhook` 历史，字段包括：
+   - `target=http://127.0.0.1:18080/webhook`
+   - `jobDesc=system test alert`
+   - `status=sent`
+   - `responseBody={"ok":true}`
+4. 直接查询 `alert_history` 表也可读到同样记录。
+
+结论：
+
+- 管理端现在已经具备“发测试告警 -> 写历史 -> 列表回读”的完整后端链路。
+
+## 2026-06-07 当前 BUSYOVER 路由链路结论
+
+在修正 sample executor 的 `idleBeat` 语义后，本地已拿到 `BUSYOVER` 的真实运行证据：
+
+1. 创建手动地址执行器组：
+   - `addressType=1`
+   - `addressList=http://127.0.0.1:9999,http://127.0.0.1:10001`
+2. 创建两条任务：
+   - `busyover-hold`
+     - `executorRouteStrategy=FIRST`
+     - `executorParam=sleepMillis=8000`
+   - `busyover-target`
+     - `executorRouteStrategy=BUSYOVER`
+     - `executorParam=sleepMillis=1000`
+3. 先手动触发 `busyover-hold`，并通过 `addressList=http://127.0.0.1:9999` 明确占住 `9999`。
+4. 约 1 秒后手动触发 `busyover-target`。
+5. 最终查询 `xxl_job_log` 与 `/api/logs/{id}`：
+   - `logId=5` / `jobId=3` -> `executorAddress=http://127.0.0.1:9999`
+   - `logId=6` / `jobId=4` -> `executorAddress=http://127.0.0.1:10001`
+
+当前结论：
+
+- 当 `9999` 上已有运行中任务时，`BUSYOVER` 会正确跳过忙节点并选择空闲的 `10001`。
+- 这条证据已经覆盖到真实的 Admin -> route selection -> executor `/idleBeat` -> `/run` -> log persistence 主链，而不是单纯命令级探针。
+
+## 2026-06-07 创建接口主键回填补证据
+
+继续推进后端联调时，发现创建执行器/任务接口虽然成功写库，但响应中的 `data.id` 一直是 `0`，这会妨碍前端在新增后直接进入编辑、详情、触发等后续链路。
+
+本轮修复：
+
+1. `backend/internal/service/repository.go`
+   - `UpsertGroup` 在新增时读取 `LastInsertId()` 并回填到 `group.ID`
+   - `SaveJob` 在新增时读取 `LastInsertId()` 并回填到 `job.ID`
+2. `backend/internal/router/router.go`
+   - `saveGroup` / `saveJob` 改为把指针传入 repository，以便响应直接返回回填后的主键
+
+本地回归：
+
+1. 新增执行器：
+   - 接口返回 `data.id = 3`
+   - 数据库 `xxl_job_group.id = 3`
+2. 新增任务：
+   - 接口返回 `data.id = 5`
+   - 数据库 `xxl_job_info.id = 5`
+
+当前结论：
+
+- 创建执行器与任务的现代 API 现在都能返回真实主键，后续前后端联调不再需要依赖列表回查主键。
+
+## 2026-06-07 空列表接口契约补证据
+
+继续推进现代 API 契约时，发现多个空列表接口会把 `nil slice` 编码成 `data=null`，不利于前端稳定消费。
+
+本轮修复：
+
+1. `backend/internal/service/repository.go`
+   - `ListUsers`
+   - `ListSystemConfigs`
+   - `ListGroups`
+   - `ListJobs`
+   - `ListLogs`
+   - `ListReports`
+   - `ListAlertHistory`
+   统一改为在查询前初始化为空切片，确保空结果编码为 `[]`
+
+本地回归：
+
+1. 清空 `xxl_job_group`、`xxl_job_info`、`xxl_job_log`、`alert_history`、`xxl_job_log_report`
+2. 依次请求：
+   - `GET /api/job-groups`
+   - `GET /api/jobs`
+   - `GET /api/logs`
+   - `GET /api/alerts`
+   - `GET /api/reports`
+3. 返回结果：
+   - 前四者均为 `code=200, data=[]`
+   - `GET /api/reports` 为 `code=200, data=[]`，并保留空的 `meta.summary/range/latest`
+
+当前结论：
+
+- 现代列表接口的空集契约已经更稳定，前端不再需要把 `null` 和 `[]` 两种语义混用处理。
+
+## 2026-06-07 NONE 调度类型保存契约补证据
+
+继续推进手动触发主链时，发现后端保存任务接口虽然调度器与运行时都支持 `scheduleType=NONE`，但保存阶段仍强制要求 `scheduleConf` 非空，这会阻碍“仅手动触发任务”的表达。
+
+本轮修复：
+
+1. `backend/internal/router/router.go`
+   - `saveJob` 在校验必填字段时，改为仅在 `scheduleType != NONE` 时要求 `scheduleConf` 非空
+
+本地回归：
+
+1. 新增执行器组：
+   - `id=4`
+   - `appName=none-schedule-probe`
+2. 新增任务：
+   - `jobDesc=manual-only-job`
+   - `scheduleType=NONE`
+   - `scheduleConf=""`
+   - 接口返回 `data.id = 6`
+3. 直接查询数据库：
+   - `xxl_job_info.id = 6`
+   - `schedule_type = NONE`
+   - `schedule_conf = ""`
+
+当前结论：
+
+- 现代任务保存接口现在已经支持真正的“仅手动触发任务”语义，不再需要为 `NONE` 类型伪造调度配置。
+
+## 2026-06-07 报表空结果元数据形状补证据
+
+继续推进现代 API 契约时，发现 `/api/reports` 在空报表场景下虽然已经返回 `data=[]`，但 `meta.range` 会退化成空对象 `{}`，字段形状不稳定。
+
+本轮修复：
+
+1. `backend/internal/model/models.go`
+   - `LogReportRange.latestTriggerDay`
+   - `LogReportRange.earliestTriggerDay`
+   - `LogReportOverview.latest`
+   去掉 `omitempty`，让空值时稳定编码为 `null`
+
+本地回归：
+
+1. 清空 `xxl_job_log_report`
+2. 请求 `GET /api/reports`
+3. 返回结果：
+   - `data=[]`
+   - `meta.latest = null`
+   - `meta.range.latestTriggerDay = null`
+   - `meta.range.earliestTriggerDay = null`
+   - `meta.summary` 保持全零结构
+
+当前结论：
+
+- 报表空结果下的元数据形状已经稳定，前端不再需要区分“字段缺失”和“字段存在但为空”两种情况。
+
+## 2026-06-07 当前用户接口时间字段补证据
+
+继续推进 modern API 契约时，发现 `/api/me` 只返回认证字段，不包含文档与前端摘要都在消费的 `createdAt` / `updatedAt`。
+
+本轮修复：
+
+1. `backend/internal/router/router.go`
+   - `me` 处理器改为按 `claims.Username` 回查当前用户，并把 `createdAt`、`updatedAt` 一并回写到响应
+
+本地回归：
+
+1. `POST /api/auth/login` 获取 Bearer token
+2. `GET /api/me`
+3. 返回结果包含：
+   - `username=admin`
+   - `role=1`
+   - `permission=""`
+   - `csrfToken=...`
+   - `createdAt=2026-06-07T14:08:30Z`
+   - `updatedAt=2026-06-07T14:08:30Z`
+
+当前结论：
+
+- `/api/me` 现在已经补齐时间字段，前端 Profile/顶栏摘要不再需要把当前用户时间信息视为缺失。
+
+## 2026-06-07 用户创建接口主键回填补证据
+
+继续扫 modern API 创建契约时，发现 `/api/users` 新增成功后仍返回 `data.id = 0`，会拖慢用户管理页新增后的后续编辑/详情链路。
+
+本轮修复：
+
+1. `backend/internal/service/repository.go`
+   - `SaveUser` 在新增路径上读取 `LastInsertId()` 并回填到 `user.ID`
+2. `backend/internal/router/router.go`
+   - `saveUser` 改为把指针传入 repository，以便响应直接返回回填后的主键
+
+本地回归：
+
+1. `POST /api/users`
+   - 请求：`username=id-user-probe-2`, `password=password123`, `role=0`
+   - 返回：`data.id = 3`
+2. 直接查询数据库：
+   - `xxl_job_user.id = 3`
+   - `username = id-user-probe-2`
+
+当前结论：
+
+- 用户创建接口现在也能返回真实主键，modern API 的新增返回值契约已经和执行器/任务创建保持一致。
+
+## 2026-06-07 系统配置列表字段结构补证据
+
+继续扫 modern API 契约时，发现 `/api/system-config` 的 runtime 项虽然包含 `key/value/source`，但没有和数据库项对齐的 `createdAt/updatedAt` 字段，前端需要做额外分支处理。
+
+本轮修复：
+
+1. `backend/internal/router/router.go`
+   - `systemConfig` 组装 runtime 配置项时，统一补上 `createdAt: null`、`updatedAt: null`
+
+本地回归：
+
+1. `GET /api/system-config`
+2. 取返回列表前三项，可见：
+   - `key=executor.token`
+   - `source=runtime`
+   - `createdAt=null`
+   - `updatedAt=null`
+   - 其余 runtime 项同样保持该字段结构
+
+当前结论：
+
+- `/api/system-config` 列表项现在拥有稳定一致的字段集合，runtime 项和 database 项都可按同一结构消费。
+
+## 2026-06-07 系统配置 runtime/database 双记录语义补证据
+
+继续推进 system-config 管理语义时，验证了“保存成功，重启后生效”在列表上的实际表现。
+
+本地回归：
+
+1. `POST /api/system-config`
+   - `key=alert.retryCount`
+   - `value=2`
+2. 随后请求 `GET /api/system-config`
+3. 返回中同一个 key 会出现两条记录：
+   - `source=runtime`, `value=0`, `createdAt=null`, `updatedAt=null`
+   - `source=database`, `value=2`, `createdAt=2026-06-07T14:55:49Z`, `updatedAt=2026-06-07T14:55:49Z`
+4. 直接查询 `job_system_config` 也能读到：
+   - `alert.retryCount|2|2026-06-07 14:55:49|2026-06-07 14:55:49`
+
+当前结论：
+
+- `/api/system-config` 当前明确采用“runtime 当前值 + database 保存值并存”的展示语义。
+- 这和接口返回的“保存成功，重启后生效”摘要是一致的，不是重复数据 bug。
+
 ### 前端流程
 
 - 登录

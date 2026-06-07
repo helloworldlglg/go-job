@@ -88,14 +88,14 @@ type LogReportSummary struct {
 }
 
 type LogReportRange struct {
-	LatestTriggerDay   *time.Time `json:"latestTriggerDay,omitempty"`
-	EarliestTriggerDay *time.Time `json:"earliestTriggerDay,omitempty"`
+	LatestTriggerDay   *time.Time `json:"latestTriggerDay"`
+	EarliestTriggerDay *time.Time `json:"earliestTriggerDay"`
 }
 
 type LogReportOverview struct {
 	Summary LogReportSummary `json:"summary"`
 	Range   LogReportRange   `json:"range"`
-	Latest  *LogReport       `json:"latest,omitempty"`
+	Latest  *LogReport       `json:"latest"`
 	Items   []LogReport      `json:"items"`
 }
 
