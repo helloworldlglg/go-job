@@ -351,6 +351,9 @@ export function ReportsPage() {
               {t.runningSuccessFailSummary(selectedDaySummary.running, selectedDaySummary.success, selectedDaySummary.fail)}
             </Typography.Text>
           ) : null}
+          <Typography.Text type="secondary">
+            {t.onlineExecutorBreakdown(onlineExecutors, registryOnlineExecutors, manualFallbackExecutors)}
+          </Typography.Text>
           <Table
             rowKey="id"
             size="small"
