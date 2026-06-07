@@ -70,6 +70,8 @@ export interface CurrentUser {
   role: number;
   permission: string;
   csrfToken: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface JobLog {

@@ -31,7 +31,9 @@ export function ProfilePage() {
     username: authUser.username,
     role: authUser.role,
     permission: authUser.permission,
-    csrfToken: authCsrfToken
+    csrfToken: authCsrfToken,
+    createdAt: undefined,
+    updatedAt: undefined
   } : undefined);
   const permissionIds = user?.permission
     ? user.permission.split(',').map((item) => item.trim()).filter(Boolean)
@@ -78,6 +80,8 @@ export function ProfilePage() {
               ) : null}
             </Space>
           </Descriptions.Item>
+          <Descriptions.Item label="创建时间">{user?.createdAt || '-'}</Descriptions.Item>
+          <Descriptions.Item label="更新时间">{user?.updatedAt || '-'}</Descriptions.Item>
           <Descriptions.Item label="CSRF Token">
             <Typography.Text copyable code>{user?.csrfToken || '-'}</Typography.Text>
           </Descriptions.Item>
