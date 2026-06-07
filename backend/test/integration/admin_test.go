@@ -221,18 +221,28 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 		t.Fatalf("legacy chartInfo: want 200 got %d", resp.StatusCode)
 	}
 	var chartBody struct {
-		Code int `json:"code"`
-		Data []struct {
+		Code    int `json:"code"`
+		Data    []struct {
 			RunningCount int `json:"runningCount"`
 			SucCount     int `json:"sucCount"`
 			FailCount    int `json:"failCount"`
 		} `json:"data"`
+		Content []struct {
+			RunningCount int `json:"runningCount"`
+			SucCount     int `json:"sucCount"`
+			FailCount    int `json:"failCount"`
+		} `json:"content"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&chartBody); err != nil {
 		t.Fatal(err)
 	}
-	if chartBody.Code != 200 || len(chartBody.Data) == 0 {
+	if chartBody.Code != 200 || len(chartBody.Data) == 0 || len(chartBody.Content) != len(chartBody.Data) {
 		t.Fatalf("unexpected legacy chartInfo response: %+v", chartBody)
+	}
+	for i, item := range chartBody.Data {
+		if chartBody.Content[i] != item {
+			t.Fatalf("legacy chartInfo content/data mismatch at %d: %+v != %+v", i, chartBody.Content[i], item)
+		}
 	}
 }
 

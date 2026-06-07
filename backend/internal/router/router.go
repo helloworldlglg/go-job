@@ -1029,6 +1029,9 @@ func (h Handler) reports(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if c.Path() == "/chartInfo" {
+		return c.JSON(fiber.Map{"code": 200, "data": rows, "content": rows})
+	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
 }
 
