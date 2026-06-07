@@ -1970,6 +1970,75 @@ describe('JobsPage', () => {
     expect(screen.getByDisplayValue('ops@example.com')).toBeInTheDocument();
   });
 
+  it('submits an edited job and closes the editor after refreshing the list', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/jobs') {
+        return {
+          data: {
+            data: [{
+              id: 12,
+              jobGroup: 3,
+              jobDesc: 'advanced import',
+              author: 'ops',
+              scheduleType: 'CRON',
+              scheduleConf: '0 15 4 * * ?',
+              misfireStrategy: 'FIRE_ONCE_NOW',
+              executorRouteStrategy: 'ROUND',
+              executorBlockStrategy: 'DISCARD_LATER',
+              executorTimeout: 120,
+              executorFailRetryCount: 3,
+              glueType: 'GLUE_SHELL',
+              executorHandler: 'advancedHandler',
+              executorParam: 'region=cn',
+              childJobId: '9,10',
+              alarmEmail: 'ops@example.com',
+              triggerStatus: 1
+            }]
+          }
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: true } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    const row = await screen.findByRole('row', { name: /advanced import ops CRON 0 15 4 \* \* \? ROUND \/ DISCARD_LATER FIRE_ONCE_NOW \/ 重试 3 advancedHandler 运行中/ });
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }));
+
+    fireEvent.change(await screen.findByLabelText('任务描述'), { target: { value: 'advanced import v2' } });
+    fireEvent.change(screen.getByLabelText('负责人'), { target: { value: 'platform' } });
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: '0 30 4 * * ?' } });
+    fireEvent.change(screen.getByLabelText('JobHandler'), { target: { value: 'advancedHandlerV2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+
+    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/api/jobs', {
+      jobGroup: 3,
+      scheduleType: 'CRON',
+      scheduleConf: '0 30 4 * * ?',
+      misfireStrategy: 'FIRE_ONCE_NOW',
+      executorRouteStrategy: 'ROUND',
+      executorBlockStrategy: 'DISCARD_LATER',
+      executorTimeout: 120,
+      executorFailRetryCount: 3,
+      glueType: 'GLUE_SHELL',
+      jobDesc: 'advanced import v2',
+      author: 'platform',
+      executorHandler: 'advancedHandlerV2',
+      executorParam: 'region=cn',
+      alarmEmail: 'ops@example.com',
+      childJobId: '9,10',
+      id: 12,
+      triggerStatus: 1
+    }));
+    await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/jobs')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑任务' })).not.toBeInTheDocument());
+  });
+
   it('opens GLUE editor, backfills history, and saves a new version', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {

@@ -26,6 +26,7 @@ const jobDefaults: Partial<JobInfo> = {
 export function JobsPage() {
   const [open, setOpen] = useState(false);
   const [glueJob, setGlueJob] = useState<JobInfo | null>(null);
+  const [editingJob, setEditingJob] = useState<JobInfo | null>(null);
   const [filters, setFilters] = useState<JobListFilters>({});
   const [nextTriggerTimes, setNextTriggerTimes] = useState<string[]>([]);
   const [form] = Form.useForm<JobInfo>();
@@ -78,6 +79,7 @@ export function JobsPage() {
     }
   });
   const openEditor = (job?: JobInfo) => {
+    setEditingJob(job ?? null);
     form.setFieldsValue({ ...jobDefaults, ...job });
     setNextTriggerTimes([]);
     previewMutation.reset();
@@ -171,8 +173,28 @@ export function JobsPage() {
           ) }
         ]} />
       </Card>
-      <Modal title="新增 / 编辑任务" open={open} width={760} onCancel={() => setOpen(false)} onOk={() => form.submit()}>
-        <Form name="jobEditor" form={form} layout="vertical" onFinish={(values) => mutation.mutate({ ...jobDefaults, ...values } as JobInfo, { onSuccess: () => setOpen(false) })} initialValues={jobDefaults}>
+      <Modal
+        title="新增 / 编辑任务"
+        open={open}
+        width={760}
+        onCancel={() => {
+          setOpen(false);
+          setEditingJob(null);
+        }}
+        onOk={() => form.submit()}
+      >
+        <Form
+          name="jobEditor"
+          form={form}
+          layout="vertical"
+          onFinish={(values) => mutation.mutate({ ...jobDefaults, ...editingJob, ...values } as JobInfo, {
+            onSuccess: () => {
+              setOpen(false);
+              setEditingJob(null);
+            }
+          })}
+          initialValues={jobDefaults}
+        >
           <Form.Item name="id" hidden><Input /></Form.Item>
           <Form.Item name="jobDesc" label="任务描述" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="jobGroup" label="执行器 ID" rules={[{ required: true }]}><InputNumber min={1} /></Form.Item>
