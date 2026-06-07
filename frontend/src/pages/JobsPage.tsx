@@ -316,7 +316,7 @@ export function JobsPage() {
     .join('\n');
   const resolveGroupTitle = (jobGroup?: number) => {
     const group = groups.find((item) => item.id === jobGroup);
-    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+    return group?.title || t.executorNumber(jobGroup);
   };
   const resolveTriggerGroup = (jobGroup?: number) => groups.find((item) => item.id === jobGroup);
   const openLog = (id: number) => {
@@ -939,7 +939,7 @@ export function JobsPage() {
                     {record.glueSource || t.noSourceCode}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {record.addTime ? `创建 ${record.addTime}` : t.missingCreatedTime}
+                    {record.addTime ? t.createdAtSummary(record.addTime) : t.missingCreatedTime}
                   </Typography.Text>
                 </Space>
               )

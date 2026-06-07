@@ -112,7 +112,7 @@ export function DashboardPage() {
   const todayDispatches = (todayReport?.runningCount ?? 0) + (todayReport?.sucCount ?? 0) + (todayReport?.failCount ?? 0);
   const resolveGroupTitle = (jobGroup?: number) => {
     const group = groups.find((item) => item.id === jobGroup);
-    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+    return group?.title || t.executorNumber(jobGroup);
   };
   const latestChunk = logChunks.at(-1);
   const logContent = logChunks

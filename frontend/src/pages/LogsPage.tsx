@@ -119,7 +119,7 @@ export function LogsPage() {
     .join('\n');
   const resolveGroupTitle = (jobGroup?: number) => {
     const group = groups.find((item) => item.id === jobGroup);
-    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+    return group?.title || t.executorNumber(jobGroup);
   };
   const openLog = (id: number) => {
     eventSourceRef.current?.close();
@@ -384,7 +384,7 @@ export function LogsPage() {
                   title={t.terminateLog}
                   okText={t.terminate}
                   cancelText={t.cancel}
-                  okButtonProps={{ 'aria-label': `确认终止 ${record.id}` }}
+                  okButtonProps={{ 'aria-label': t.confirmTerminateLogAriaLabel(record.id) }}
                   onConfirm={() => killMutation.mutate(record.id)}
                 >
                   <Button

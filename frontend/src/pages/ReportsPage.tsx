@@ -98,7 +98,7 @@ export function ReportsPage() {
   const logs = logsData ?? [];
   const resolveGroupTitle = (jobGroup?: number) => {
     const group = groups.find((item) => item.id === jobGroup);
-    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+    return group?.title || t.executorNumber(jobGroup);
   };
   const latestReport = data[0];
   const totals = data.reduce((acc, item) => ({
