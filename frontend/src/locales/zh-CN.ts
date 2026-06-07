@@ -16,6 +16,8 @@ export const zhCN = {
   scopedExecutors: (count: number) => `指定 ${count} 个执行器`,
   csrfReady: 'CSRF 已就绪',
   csrfMissing: 'CSRF 缺失',
+  sessionExpiredRelogin: '登录状态已过期，请重新登录',
+  csrfExpiredRelogin: '当前登录态已失效，请重新登录',
   languageZh: '中文',
   languageEn: 'EN',
   currentAccount: '当前账号',
