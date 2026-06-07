@@ -177,6 +177,7 @@ export function JobsPage() {
         title="新增 / 编辑任务"
         open={open}
         width={760}
+        confirmLoading={mutation.isPending}
         onCancel={() => {
           setOpen(false);
           setEditingJob(null);

@@ -1652,6 +1652,38 @@ describe('JobsPage', () => {
     expect(within(newRow).getByText('createdHandler')).toBeInTheDocument();
   });
 
+  it('shows a pending submit state while saving a new job', async () => {
+    let resolvePost: ((value: { data: { data: boolean } }) => void) | undefined;
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { data: [] } });
+    vi.spyOn(api, 'post').mockImplementation(() => new Promise((resolve) => {
+      resolvePost = resolve;
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <JobsPage />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /新增任务/ }));
+    fireEvent.change(screen.getByLabelText('任务描述'), { target: { value: 'pending job' } });
+    fireEvent.change(screen.getByLabelText('执行器 ID'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('负责人'), { target: { value: 'ops' } });
+    fireEvent.change(screen.getByLabelText('Cron / 间隔配置'), { target: { value: '0 0 6 * * ?' } });
+    fireEvent.change(screen.getByLabelText('JobHandler'), { target: { value: 'pendingHandler' } });
+
+    await screen.findByRole('dialog', { name: '新增 / 编辑任务' });
+    const confirmButton = () => document.body.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement | null;
+    expect(confirmButton()).not.toBeNull();
+    fireEvent.click(confirmButton()!);
+
+    await waitFor(() => expect(confirmButton()).toHaveClass('ant-btn-loading'));
+
+    resolvePost?.({ data: { data: true } });
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增 / 编辑任务' })).not.toBeInTheDocument());
+  });
+
   it('starts a stopped job from the list', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/jobs') {
