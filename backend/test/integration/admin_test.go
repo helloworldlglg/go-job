@@ -238,8 +238,27 @@ func TestJobLifecycleActions(t *testing.T) {
 	}
 	logID := latestLogID(t, app, token)
 	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/rolling", logID), nil)
-	setAuthHeaders(req, token)
 	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("rolling log without auth: want 401 got %d", resp.StatusCode)
+	}
+	var unauthorizedBody struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&unauthorizedBody); err != nil {
+		t.Fatal(err)
+	}
+	if unauthorizedBody.Code != 401 || unauthorizedBody.Msg != "未登录或会话已过期" {
+		t.Fatalf("unexpected rolling log unauthorized response: %+v", unauthorizedBody)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/rolling", logID), nil)
+	setAuthHeaders(req, token)
+	resp, err = app.Test(req)
 	if err != nil {
 		t.Fatal(err)
 	}
