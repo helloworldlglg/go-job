@@ -156,7 +156,7 @@ export function DashboardPage() {
         eventSourceRef.current = undefined;
       }
       setFollowLive(false);
-      message.error('实时日志流已中断');
+      message.error(t.runtimeInterrupted);
     });
     return () => {
       source.close();
@@ -172,14 +172,14 @@ export function DashboardPage() {
         <Col span={4}>
           <Card>
             <Statistic title={t.runningJobs} value={runningJobs} />
-            <Typography.Text type="secondary">{`任务总数 ${jobs.length}`}</Typography.Text>
+            <Typography.Text type="secondary">{t.totalJobs(jobs.length)}</Typography.Text>
           </Card>
         </Col>
         <Col span={4}>
           <Card>
             <Statistic title={t.todayRunning} value={todayReport?.runningCount ?? 0} />
             <Typography.Text type="secondary">
-              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.runningCount ?? 0) / todayDispatches) * 100)}%` : '今日暂无调度'}
+              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.runningCount ?? 0) / todayDispatches) * 100)}%` : t.noDispatchToday}
             </Typography.Text>
           </Card>
         </Col>
@@ -187,7 +187,7 @@ export function DashboardPage() {
           <Card>
             <Statistic title={t.todaySuccess} value={todayReport?.sucCount ?? 0} />
             <Typography.Text type="secondary">
-              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.sucCount ?? 0) / todayDispatches) * 100)}%` : '今日暂无调度'}
+              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.sucCount ?? 0) / todayDispatches) * 100)}%` : t.noDispatchToday}
             </Typography.Text>
           </Card>
         </Col>
@@ -195,14 +195,14 @@ export function DashboardPage() {
           <Card>
             <Statistic title={t.todayFail} value={todayReport?.failCount ?? 0} />
             <Typography.Text type="secondary">
-              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.failCount ?? 0) / todayDispatches) * 100)}%` : '今日暂无调度'}
+              {todayDispatches > 0 ? `占今日总量 ${Math.round(((todayReport?.failCount ?? 0) / todayDispatches) * 100)}%` : t.noDispatchToday}
             </Typography.Text>
           </Card>
         </Col>
         <Col span={4}>
           <Card>
             <Statistic title={t.todayTotal} value={todayDispatches} />
-            <Typography.Text type="secondary">{`统计日期 ${String(todayReport?.triggerDay ?? '-').slice(0, 10)}`}</Typography.Text>
+            <Typography.Text type="secondary">{t.statsDate(String(todayReport?.triggerDay ?? '-').slice(0, 10))}</Typography.Text>
           </Card>
         </Col>
         <Col span={4}>
@@ -214,35 +214,35 @@ export function DashboardPage() {
       </Row>
       <Row gutter={16} style={{ marginTop: 16 }}>
         <Col span={12}>
-          <Card title="报表范围">
+          <Card title={t.reportRange}>
             <Row gutter={16}>
               <Col span={12}>
-                <Statistic title="最新报表日期" value={latestReportDay} />
+                <Statistic title={t.latestReportDate} value={latestReportDay} />
                 <Typography.Text type="secondary">
                   {todayReport
                     ? `运行中 ${todayReport.runningCount} / 成功 ${todayReport.sucCount} / 失败 ${todayReport.failCount}`
-                    : '暂无最新报表'}
+                    : t.noLatestReportSummary}
                 </Typography.Text>
               </Col>
               <Col span={12}>
-                <Statistic title="最早报表日期" value={earliestReportDay} />
-                <Typography.Text type="secondary">{reports.length > 0 ? `累计 ${reports.length} 天报表` : '暂无历史报表'}</Typography.Text>
+                <Statistic title={t.earliestReportDate} value={earliestReportDay} />
+                <Typography.Text type="secondary">{reports.length > 0 ? t.totalReportDaysSummary(reports.length) : t.noHistoryReport}</Typography.Text>
               </Col>
             </Row>
           </Card>
         </Col>
         <Col span={12}>
-          <Card title="今日报表摘要">
+          <Card title={t.todayReportSummary}>
             <Space direction="vertical" size={4}>
               <Typography.Text>{`运行中 ${todayReport?.runningCount ?? 0} / 成功 ${todayReport?.sucCount ?? 0} / 失败 ${todayReport?.failCount ?? 0}`}</Typography.Text>
               <Typography.Text type="secondary">{`在线执行器 ${onlineExecutors}，其中自动注册 ${registryOnlineExecutors} / 手动回退 ${manualFallbackExecutors}`}</Typography.Text>
             </Space>
             <br />
-            <Typography.Text type="secondary">{`统计日期 ${String(todayReport?.triggerDay ?? '-').slice(0, 10)}`}</Typography.Text>
+            <Typography.Text type="secondary">{t.statsDate(String(todayReport?.triggerDay ?? '-').slice(0, 10))}</Typography.Text>
           </Card>
         </Col>
       </Row>
-      <Card className="section-card" title="最近调度日志">
+      <Card className="section-card" title={t.recentScheduleLogs}>
         <Table rowKey="id" dataSource={logs} columns={[
           { title: '日志 ID', dataIndex: 'id', width: 96 },
           {

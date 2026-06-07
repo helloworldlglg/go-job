@@ -384,7 +384,7 @@ export function JobsPage() {
         eventSourceRef.current = undefined;
       }
       setFollowLive(false);
-      message.error('实时日志流已中断');
+      message.error(t.runtimeInterrupted);
     });
     return () => {
       source.close();
@@ -760,12 +760,12 @@ export function JobsPage() {
                   <Tag>{triggerJobRecord.glueType ?? 'BEAN'}</Tag>
                 </Space>
                 <Typography.Text>{`执行器: ${resolveGroupTitle(triggerJobRecord.jobGroup)}`}</Typography.Text>
-                <Typography.Text>{`Handler: ${triggerJobRecord.executorHandler || '未配置'}`}</Typography.Text>
+                <Typography.Text>{`Handler: ${triggerJobRecord.executorHandler || t.unconfigured}`}</Typography.Text>
                 <Typography.Text type="secondary">
                   {`路由 ${triggerJobRecord.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${triggerJobRecord.executorBlockStrategy ?? 'SERIAL_EXECUTION'} / 失败策略 ${triggerJobRecord.misfireStrategy ?? 'DO_NOTHING'}`}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {`默认任务参数: ${triggerJobRecord.executorParam || '无任务参数'}`}
+                  {`默认任务参数: ${triggerJobRecord.executorParam || t.noJobParam}`}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {(() => {
@@ -778,25 +778,25 @@ export function JobsPage() {
                     if (manualAddresses.length > 0) {
                       return `当前无注册节点，回退使用手动地址，共 ${manualAddresses.length} 个可选地址。`;
                     }
-                    return '当前未发现可用执行器地址，触发时可能返回无可用执行器。';
+                    return t.noExecutorAddressFound;
                   })()}
                 </Typography.Text>
                 <Typography.Text type="secondary">
-                  {triggerJobRecord.childJobId ? `成功后会继续触发子任务: ${triggerJobRecord.childJobId}` : '当前未配置子任务'}
+                  {triggerJobRecord.childJobId ? `成功后会继续触发子任务: ${triggerJobRecord.childJobId}` : t.noConfiguredChildJob}
                 </Typography.Text>
               </Space>
             </Form.Item>
           ) : null}
-          <Form.Item name="executorParam" label="本次任务参数">
-            <Input.TextArea rows={4} placeholder="留空则沿用任务默认参数" />
+          <Form.Item name="executorParam" label={t.currentTaskParam}>
+            <Input.TextArea rows={4} placeholder={t.useDefaultTaskParam} />
           </Form.Item>
-          <Form.Item name="addressList" label="指定执行器地址">
-            <Input.TextArea rows={4} placeholder="可选；多个地址使用逗号、分号或换行分隔，留空则按路由策略选择" />
+          <Form.Item name="addressList" label={t.targetExecutorAddress}>
+            <Input.TextArea rows={4} placeholder={t.targetExecutorAddressHint} />
           </Form.Item>
         </Form>
       </Modal>
       <Drawer
-        title={`Rolling Log #${selectedLogId ?? ''}`}
+        title={t.rollingLogTitle(selectedLogId)}
         open={selectedLogId !== undefined}
         onClose={closeLog}
         width={720}
@@ -806,11 +806,11 @@ export function JobsPage() {
               {latestChunk ? `${latestChunk.fromLineNum}-${latestChunk.toLineNum}` : '1-0'}
             </Typography.Text>
             <Space size={4}>
-              <Typography.Text type="secondary">实时跟随</Typography.Text>
+              <Typography.Text type="secondary">{t.followLive}</Typography.Text>
               <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending || isLogFinished(selectedLog)} />
             </Space>
             <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
-              加载更多
+              {t.loadMore}
             </Button>
           </Space>
         }
@@ -828,16 +828,16 @@ export function JobsPage() {
           </Space>
         ) : null}
         <pre className="log-viewer">
-          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? '加载中...' : logContent || '暂无日志内容'}
+          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? t.loading : logContent || t.noLogContent}
         </pre>
       </Drawer>
       <Modal
-        title={glueJob ? `GLUE 源码 - ${glueJob.jobDesc}` : 'GLUE 源码'}
+        title={glueJob ? `${t.glueSourceTitle} - ${glueJob.jobDesc}` : t.glueSourceTitle}
         open={Boolean(glueJob)}
         width={860}
         onCancel={() => setGlueJob(null)}
         onOk={() => glueForm.submit()}
-        okText="保存版本"
+        okText={t.saveVersion}
         confirmLoading={glueMutation.isPending}
       >
         <Form
@@ -847,7 +847,7 @@ export function JobsPage() {
           onFinish={(values) => glueMutation.mutate(values, { onSuccess: () => message.success('GLUE 源码已保存') })}
         >
           {glueJob?.id ? (
-            <Form.Item label="当前任务上下文">
+            <Form.Item label={t.currentTaskContext}>
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space wrap>
                   {renderJobStatus(glueJob.triggerStatus)}
@@ -856,13 +856,13 @@ export function JobsPage() {
                   <Tag>{glueJob.glueType ?? 'BEAN'}</Tag>
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text>{`任务描述: ${glueJob.jobDesc || '未配置'}`}</Typography.Text>
+                  <Typography.Text>{`${t.taskDescription}: ${glueJob.jobDesc || t.unconfigured}`}</Typography.Text>
                   <Typography.Text type="secondary">{`执行器: ${resolveGroupTitle(glueJob.jobGroup)}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`Handler: ${glueJob.executorHandler || '未配置'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`负责人: ${glueJob.author || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`Handler: ${glueJob.executorHandler || t.unconfigured}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`负责人: ${glueJob.author || t.unconfigured}`}</Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text type="secondary">{`调度: ${glueJob.scheduleType || '-'} / ${glueJob.scheduleConf || '未配置'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.scheduleLabel}: ${glueJob.scheduleType || '-'} / ${glueJob.scheduleConf || t.unconfigured}`}</Typography.Text>
                   <Typography.Text type="secondary">
                     {`路由 ${glueJob.executorRouteStrategy ?? 'FIRST'} / 阻塞 ${glueJob.executorBlockStrategy ?? 'SERIAL_EXECUTION'}`}
                   </Typography.Text>
@@ -870,75 +870,75 @@ export function JobsPage() {
                     {`失败策略 ${glueJob.misfireStrategy ?? 'DO_NOTHING'} / 重试 ${glueJob.executorFailRetryCount ?? 0} 次 / 超时 ${glueJob.executorTimeout ?? 0} 秒`}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {glueJob.alarmEmail ? `告警邮箱 ${glueJob.alarmEmail}` : '未配置告警邮箱'}
+                    {glueJob.alarmEmail ? `告警邮箱 ${glueJob.alarmEmail}` : t.unconfiguredAlarmEmail}
                   </Typography.Text>
                 </Space>
                 <Space direction="vertical" size={4}>
-                  <Typography.Text ellipsis={{ tooltip: glueJob.executorParam || '无任务参数' }}>
-                    {`当前参数: ${glueJob.executorParam || '无任务参数'}`}
+                  <Typography.Text ellipsis={{ tooltip: glueJob.executorParam || t.noJobParam }}>
+                    {`当前参数: ${glueJob.executorParam || t.noJobParam}`}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {glueJob.childJobId ? `当前子任务: ${glueJob.childJobId}` : '当前无子任务'}
+                    {glueJob.childJobId ? `当前子任务: ${glueJob.childJobId}` : t.noChildJob}
                   </Typography.Text>
                   <Typography.Text type="secondary">{`最近调度：${formatTriggerEpoch(glueJob.triggerLastTime)}`}</Typography.Text>
                   <Typography.Text type="secondary">{`下次调度：${formatTriggerEpoch(glueJob.triggerNextTime)}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`当前版本时间: ${glue?.updateTime || '未保存'}`}</Typography.Text>
-                  <Typography.Text type="secondary">{`首个版本时间: ${glue?.addTime || '未保存'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.currentVersionTime}: ${glue?.updateTime || t.unsaved}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`${t.firstVersionTime}: ${glue?.addTime || t.unsaved}`}</Typography.Text>
                 </Space>
               </Space>
             </Form.Item>
           ) : null}
-          <Form.Item name="glueType" label="运行模式">
+          <Form.Item name="glueType" label={t.runMode}>
             <Select options={[{ value: 'BEAN' }, { value: 'GLUE_GROOVY' }, { value: 'GLUE_SHELL' }, { value: 'GLUE_PYTHON' }, { value: 'GLUE_PHP' }, { value: 'GLUE_NODEJS' }, { value: 'GLUE_POWERSHELL' }]} />
           </Form.Item>
-          <Form.Item name="glueSource" label="源码">
-            <Input.TextArea rows={12} placeholder="输入脚本源码，保存后会作为新的 GLUE 版本下发给执行器" />
+          <Form.Item name="glueSource" label={t.sourceCode}>
+            <Input.TextArea rows={12} placeholder={t.sourceCodePlaceholder} />
           </Form.Item>
-          <Form.Item name="glueRemark" label="备注" rules={[{ required: true }]}>
+          <Form.Item name="glueRemark" label={t.remark} rules={[{ required: true }]}>
             <Input maxLength={128} />
           </Form.Item>
         </Form>
-        <Typography.Title level={5}>版本历史</Typography.Title>
+        <Typography.Title level={5}>{t.versionHistory}</Typography.Title>
         <Table
           size="small"
           rowKey="id"
           dataSource={glueHistory}
           pagination={false}
           columns={[
-            { title: '保存时间', dataIndex: 'updateTime' },
-            { title: '运行模式', dataIndex: 'glueType' },
+            { title: t.saveTime, dataIndex: 'updateTime' },
+            { title: t.runMode, dataIndex: 'glueType' },
             {
-              title: '版本 / 备注',
+              title: t.versionRemark,
               render: (_, record) => (
                 <Space direction="vertical" size={4}>
                   <Typography.Text>{`版本 ${record.id ?? '-'}`}</Typography.Text>
-                  <Typography.Text type="secondary" ellipsis={{ tooltip: record.glueRemark || '无备注' }}>
-                    {record.glueRemark || '无备注'}
+                  <Typography.Text type="secondary" ellipsis={{ tooltip: record.glueRemark || t.noRemark }}>
+                    {record.glueRemark || t.noRemark}
                   </Typography.Text>
                 </Space>
               )
             },
             {
-              title: '源码 / 时间摘要',
+              title: t.sourceTimeSummary,
               render: (_, record) => (
                 <Space direction="vertical" size={4}>
-                  <Typography.Text ellipsis={{ tooltip: record.glueSource || '无源码' }}>
-                    {record.glueSource || '无源码'}
+                  <Typography.Text ellipsis={{ tooltip: record.glueSource || t.noSourceCode }}>
+                    {record.glueSource || t.noSourceCode}
                   </Typography.Text>
                   <Typography.Text type="secondary">
-                    {record.addTime ? `创建 ${record.addTime}` : '创建时间缺失'}
+                    {record.addTime ? `创建 ${record.addTime}` : t.missingCreatedTime}
                   </Typography.Text>
                 </Space>
               )
             },
             {
-              title: '操作',
+              title: t.actions,
               render: (_, record) => (
                 <Button
                   type="link"
                   onClick={() => glueForm.setFieldsValue({ glueType: record.glueType, glueSource: record.glueSource, glueRemark: record.glueRemark })}
                 >
-                  回填
+                  {t.backfill}
                 </Button>
               )
             }

@@ -44,7 +44,7 @@ export function ProfilePage() {
   const mutation = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
-      message.success('密码已更新，请重新登录');
+      message.success(t.passwordUpdatedRelogin);
       form.resetFields();
       clearSession();
       queryClient.clear();
@@ -70,18 +70,18 @@ export function ProfilePage() {
             <Tag color={user?.csrfToken ? 'processing' : 'default'}>{user?.csrfToken ? t.csrfReady : t.csrfMissing}</Tag>
           </Space>
           <Typography.Text type="secondary">
-            {permissionIds.length === 0 ? '当前账号可访问全部执行器。' : `当前账号可访问 ${permissionIds.length} 个指定执行器。`}
+            {permissionIds.length === 0 ? t.currentAccountAccessAll : t.currentAccountAccessScoped(permissionIds.length)}
           </Typography.Text>
           <Typography.Text type="secondary">
             {`创建 ${user?.createdAt || '-'} / 更新 ${user?.updatedAt || '-'} / CSRF ${user?.csrfToken ? `${user.csrfToken.slice(0, 8)}...` : '缺失'}`}
           </Typography.Text>
         </Space>
         <Descriptions column={1} size="small">
-          <Descriptions.Item label="用户名">{user?.username || '-'}</Descriptions.Item>
-          <Descriptions.Item label="角色">
-            {user?.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
+          <Descriptions.Item label={t.userNameLabel}>{user?.username || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t.role}>
+            {user?.role === 1 ? <Tag color="blue">{t.adminRole}</Tag> : <Tag>{t.userRole}</Tag>}
           </Descriptions.Item>
-          <Descriptions.Item label="权限范围">
+          <Descriptions.Item label={t.permissionScope}>
             <Space direction="vertical" size={8}>
               <Tag color={permissionIds.length === 0 ? 'green' : 'blue'}>{permissionSummary}</Tag>
               {permissionIds.length > 0 ? (
@@ -95,9 +95,9 @@ export function ProfilePage() {
               ) : null}
             </Space>
           </Descriptions.Item>
-          <Descriptions.Item label="创建时间">{user?.createdAt || '-'}</Descriptions.Item>
-          <Descriptions.Item label="更新时间">{user?.updatedAt || '-'}</Descriptions.Item>
-          <Descriptions.Item label="CSRF Token">
+          <Descriptions.Item label={t.createdTime}>{user?.createdAt || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t.updatedTime}>{user?.updatedAt || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t.csrfTokenLabel}>
             <Typography.Text copyable code>{user?.csrfToken || '-'}</Typography.Text>
           </Descriptions.Item>
         </Descriptions>
@@ -108,7 +108,7 @@ export function ProfilePage() {
             <Input.Password autoComplete="new-password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={mutation.isPending}>
-            保存
+            {t.saveChanges}
           </Button>
         </Form>
       </Card>
