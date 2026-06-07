@@ -196,6 +196,15 @@ export function UsersPage() {
             }
           },
           {
+            title: '创建 / 更新',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text type="secondary">{record.createdAt || '-'}</Typography.Text>
+                <Typography.Text type="secondary">{record.updatedAt || '-'}</Typography.Text>
+              </Space>
+            )
+          },
+          {
             title: '操作',
             render: (_, record) => (
               <Space>
@@ -233,6 +242,10 @@ export function UsersPage() {
                 </Space>
                 <Typography.Text type="secondary">{renderPermissionSummary(editingUser.permission)}</Typography.Text>
                 {renderPermissionTags(editingUser.permission, groups)}
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">{`创建时间：${editingUser.createdAt || '-'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`更新时间：${editingUser.updatedAt || '-'}`}</Typography.Text>
+                </Space>
               </Space>
             </Form.Item>
           ) : null}

@@ -54,6 +54,8 @@ export interface User {
   role: number;
   permission: string;
   password?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface UserListFilters {

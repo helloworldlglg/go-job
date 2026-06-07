@@ -7,8 +7,8 @@
 | 登录 | POST | `/api/auth/login` | `username`, `password`; 响应 `token`, `csrfToken`, `user` | Tested |
 | 登出 | POST | `/api/auth/logout` | Cookie / Token；前端退出入口会清理本地 session 并返回登录页 | Tested |
 | 当前用户 | GET | `/api/me` | `username`, `role`, `permission`, `csrfToken`；前端认证守卫遇到 401 会清理本地 session 并返回登录页 | Tested |
-| 用户详情 | GET | `/api/users/{id}` | `id`, `username`, `role`, `permission`；用户编辑弹窗打开前会按 id 拉取最新详情 | In Progress |
-| 用户列表 | GET | `/api/users` | `username`, `role`, `permission` | In Progress |
+| 用户详情 | GET | `/api/users/{id}` | `id`, `username`, `role`, `permission`, `createdAt`, `updatedAt`；用户编辑弹窗打开前会按 id 拉取最新详情，并展示当前账号概览与时间信息 | In Progress |
+| 用户列表 | GET | `/api/users` | `username`, `role`, `permission`, `createdAt`, `updatedAt`；用户权限页会展示角色、权限摘要与创建/更新时间 | In Progress |
 | 保存用户 | POST | `/api/users` | `id`, `username`, `password`, `role`, `permission`；用户权限页提供新增和编辑入口，写请求携带 CSRF | In Progress |
 | 删除用户 | DELETE | `/api/users/{id}` | `id`；不允许删除当前登录用户，用户权限页提供删除入口，写请求携带 CSRF | In Progress |
 | 修改密码 | POST | `/api/profile/password` | `password`；个人信息页提供修改入口，写请求携带 CSRF | Tested |
