@@ -1140,6 +1140,14 @@ components:
             format: int64
         status:
           type: string
+          enum: [triggered, handled, failed, no_executor, broadcast_handled]
+          description: |
+            本次手动触发的聚合结果：
+            - `triggered`: 已创建触发日志，后续执行结果仍在处理中
+            - `handled`: 主任务已成功执行
+            - `failed`: 至少一个主任务执行失败
+            - `no_executor`: 没有可用执行器地址
+            - `broadcast_handled`: 广播路由下的多主日志都已成功执行
     EnvelopeJobTrigger:
       type: object
       required: [code, data]
