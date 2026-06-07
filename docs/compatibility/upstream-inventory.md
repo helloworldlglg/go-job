@@ -12,13 +12,13 @@
 | Admin 接口 | `xxl-job-admin` Controller | `backend/internal/router` | In Progress |
 | Executor 协议 | `xxl-job-core` | `backend/pkg/protocol` | In Progress |
 | OpenAPI | 上游无完整现代 OpenAPI | `docs/api/openapi.yaml` | In Progress |
-| 调度策略 | admin/core | `backend/internal/scheduler` 初版间隔触发 | In Progress |
-| 路由策略 | core route | `backend/internal/trigger` 初版地址选择和分片广播 | In Progress |
-| 阻塞策略 | core/admin | API 字段已预留 | In Progress |
-| GLUE / 脚本任务 | admin/core | 后端已保存 GLUE 源码历史并触发下发最新源码；IDE、版本回溯和脚本执行待补 | In Progress |
-| 日志和报表 | admin | 表结构和页面占位 | In Progress |
-| 告警 | admin | 字段已预留 | In Progress |
-| 权限 | admin | JWT + 权限字段雏形 | In Progress |
+| 调度策略 | admin/core | `backend/internal/scheduler` 已支持 `FIX_RATE`、`FIX_DELAY` 和常见 6/7 字段 CRON 解析，后台并发受 `GO_JOB_SCHEDULER_MAX_CONCURRENT_TRIGGERS` 控制 | In Progress |
+| 路由策略 | core route | `backend/internal/trigger` 已支持手动地址/注册地址选路、`FIRST/LAST/ROUND/RANDOM/CONSISTENT_HASH/FAILOVER/BUSYOVER/SHARDING_BROADCAST` | In Progress |
+| 阻塞策略 | core/admin | 任务触发与示例执行器已实现 `SERIAL_EXECUTION`、`DISCARD_LATER`、`COVER_EARLY` | In Progress |
+| GLUE / 脚本任务 | admin/core | 后端已保存 GLUE 源码历史并触发下发最新源码；前端已提供编辑、历史回填和版本摘要；生产级沙箱与完整语言环境矩阵待补 | In Progress |
+| 日志和报表 | admin | 已实现日志查询、Rolling Log、本地 fallback、终止/清理、概览最近日志和日报统计页面；统计口径与上游 golden 对照待补 | In Progress |
+| 告警 | admin | 已支持 webhook 与 SMTP 失败告警、HTML 邮件正文和失败重试；上游邮件 golden 对照待补 | In Progress |
+| 权限 | admin | 已实现 JWT + CSRF、管理员/普通用户隔离、执行器维度 permission 过滤与任务写操作权限校验 | In Progress |
 | 国际化 | resources/i18n | `frontend/src/locales` | In Progress |
 | 审计日志 | 上游有限 | `audit_log` | In Progress |
 | Docker Compose | doc/deploy | `docker-compose.yml` | In Progress |
