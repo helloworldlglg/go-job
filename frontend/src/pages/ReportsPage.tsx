@@ -21,14 +21,22 @@ export function ReportsPage() {
     success: acc.success + item.sucCount,
     fail: acc.fail + item.failCount
   }), { running: 0, success: 0, fail: 0 });
+  const totalDispatches = totals.running + totals.success + totals.fail;
+  const latestDay = data[0]?.triggerDay ? formatLocalDay(data[0].triggerDay) : '-';
+  const earliestDay = data.length > 0 && data.at(-1)?.triggerDay ? formatLocalDay(data.at(-1)!.triggerDay) : '-';
   const maxCount = Math.max(1, ...data.flatMap((item) => [item.runningCount, item.sucCount, item.failCount]));
   return (
     <>
       <Typography.Title level={3}>运行报表</Typography.Title>
       <Row gutter={16}>
-        <Col span={8}><Card><Statistic title="运行中" value={totals.running} /></Card></Col>
-        <Col span={8}><Card><Statistic title="成功" value={totals.success} /></Card></Col>
-        <Col span={8}><Card><Statistic title="失败" value={totals.fail} /></Card></Col>
+        <Col span={6}><Card><Statistic title="运行中" value={totals.running} /></Card></Col>
+        <Col span={6}><Card><Statistic title="成功" value={totals.success} /></Card></Col>
+        <Col span={6}><Card><Statistic title="失败" value={totals.fail} /></Card></Col>
+        <Col span={6}><Card><Statistic title="累计调度总量" value={totalDispatches} /></Card></Col>
+      </Row>
+      <Row gutter={16} style={{ marginTop: 16 }}>
+        <Col span={12}><Card><Statistic title="最新报表日期" value={latestDay} /></Card></Col>
+        <Col span={12}><Card><Statistic title="最早报表日期" value={earliestDay} /></Card></Col>
       </Row>
       <Card className="section-card" title="调度趋势">
         <div className="report-chart" aria-label="调度趋势图">
