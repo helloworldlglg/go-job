@@ -40,6 +40,18 @@ function renderAddressBlock(addresses: string[], emptyText: string, modeLabel?: 
   );
 }
 
+function renderOnlineSource(group: Pick<JobGroup, 'registryList' | 'addressList'>) {
+  const registryAddresses = splitAddresses(group.registryList);
+  if (registryAddresses.length > 0) {
+    return <Tag color="green">当前在线来源：自动注册</Tag>;
+  }
+  const manualAddresses = splitAddresses(group.addressList);
+  if (manualAddresses.length > 0) {
+    return <Tag color="blue">当前在线来源：手动回退</Tag>;
+  }
+  return <Tag>当前无在线节点</Tag>;
+}
+
 export function toJobGroupPayload(values: JobGroup): JobGroup {
   return {
     id: values.id,
@@ -213,6 +225,7 @@ export function JobGroupsPage() {
                     const addresses = collectOnlineAddresses(editingGroup);
                     return addresses.length > 0 ? <Tag color="green">{addresses.length} 节点在线</Tag> : <Tag>离线</Tag>;
                   })()}
+                  {renderOnlineSource(editingGroup)}
                 </Space>
                 <Space direction="vertical" size={4}>
                   <Typography.Text type="secondary">注册地址</Typography.Text>
@@ -235,7 +248,9 @@ export function JobGroupsPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item name="addressList" label="手动地址"><Input.TextArea data-testid="group-editor-address-list" /></Form.Item>
+          <Form.Item extra="多个地址使用逗号分隔；当没有注册节点在线时，会回退使用这里的手动地址。" name="addressList" label="手动地址">
+            <Input.TextArea data-testid="group-editor-address-list" />
+          </Form.Item>
         </Form>
       </Modal>
     </>
