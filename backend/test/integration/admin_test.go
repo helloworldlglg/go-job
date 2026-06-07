@@ -81,6 +81,51 @@ func TestAuthenticatedAdminSurfaces(t *testing.T) {
 	}
 }
 
+func TestLegacyLoginAliasAcceptsUserNameAndSetsCookie(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, "/auth/doLogin", strings.NewReader("userName=admin&password=admin123"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("legacy login: want 200 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Code int `json:"code"`
+		Data struct {
+			Token     string `json:"token"`
+			CSRFToken string `json:"csrfToken"`
+			User      struct {
+				Username string `json:"username"`
+			} `json:"user"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 200 || body.Data.Token == "" || body.Data.CSRFToken == "" || body.Data.User.Username != "admin" {
+		t.Fatalf("unexpected legacy login response: %+v", body)
+	}
+	foundCookie := false
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "go_job_token" {
+			foundCookie = true
+			if cookie.Value == "" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+				t.Fatalf("legacy login cookie invalid: %+v", cookie)
+			}
+		}
+	}
+	if !foundCookie {
+		t.Fatal("legacy login missing go_job_token cookie")
+	}
+}
+
 func TestLegacyLogoutAliasClearsCookie(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
