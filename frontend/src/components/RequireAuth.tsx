@@ -5,6 +5,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { currentUser } from '../api/admin';
 import { useAuthStore } from '../stores/auth';
 import { useLocaleText } from '../locales';
+import { ErrorPage } from '../pages/ErrorPage';
 
 export function RequireAuth() {
   const token = useAuthStore((state) => state.token);
@@ -47,11 +48,11 @@ export function RequireAdmin() {
   const role = useAuthStore((state) => state.user?.role);
   useEffect(() => {
     if (role !== undefined && role !== 1) {
-      message.warning(t.adminPageRestricted);
+      message.warning(t.adminPageRestrictedInline);
     }
   }, [role, t]);
   if (role !== 1) {
-    return <Navigate to="/" replace />;
+    return <ErrorPage code={403} />;
   }
   return <Outlet />;
 }

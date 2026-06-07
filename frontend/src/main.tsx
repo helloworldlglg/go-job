@@ -14,6 +14,7 @@ import { UsersPage } from './pages/UsersPage';
 import { LogsPage } from './pages/LogsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ErrorPage } from './pages/ErrorPage';
 import { RequireAdmin, RequireAuth } from './components/RequireAuth';
 import { useLocaleStore } from './stores/locale';
 import './styles/global.css';
@@ -21,6 +22,7 @@ import './styles/global.css';
 const queryClient = new QueryClient();
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/403', element: <ErrorPage code={403} /> },
   {
     element: <RequireAuth />,
     children: [
@@ -39,11 +41,13 @@ const router = createBrowserRouter([
             children: [
               { path: 'users', element: <UsersPage /> }
             ]
-          }
+          },
+          { path: '*', element: <ErrorPage code={404} /> }
         ]
       }
     ]
-  }
+  },
+  { path: '*', element: <ErrorPage code={404} /> }
 ]);
 
 function AppRoot() {
