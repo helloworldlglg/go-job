@@ -18,7 +18,7 @@
 | 任务详情 | GET | `/api/jobs/{id}` | XXL-JOB 任务核心字段，包含 `triggerLastTime`, `triggerNextTime`, `createdAt`, `updatedAt`；任务编辑与 GLUE 抽屉打开前都会按 id 拉取最新详情，任务编辑弹窗会展示当前任务概览、最近调度和下次调度时间 | In Progress |
 | 任务列表 | GET | `/api/jobs` | `jobGroup`, `jobDesc`, `scheduleType`, `scheduleConf`, `misfireStrategy`, `executorRouteStrategy`, `executorBlockStrategy`, `executorTimeout`, `executorFailRetryCount`, `glueType`, `childJobId`, `alarmEmail`, `executorHandler`, `triggerLastTime`, `triggerNextTime`, `createdAt`, `updatedAt`；支持按 `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, `author` 搜索，任务列表会展示最近调度与下次调度时间 | In Progress |
 | 保存任务 | POST | `/api/jobs` | XXL-JOB 任务核心字段；缺省时补齐 `CRON`、`DO_NOTHING`、`FIRST`、`SERIAL_EXECUTION`、`BEAN` | In Progress |
-| 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
+| 读取 GLUE 源码 | GET | `/api/jobs/{id}/glue` | `jobId`, `glueType`, `glueSource`, `glueRemark`, `addTime`, `updateTime`；GLUE 弹窗会展示当前版本时间和首个版本时间 | In Progress |
 | 保存 GLUE 源码 | POST | `/api/jobs/{id}/glue` | `glueType`, `glueSource`, `glueRemark`；按任务保留历史版本 | In Progress |
 | GLUE 历史版本 | GET | `/api/jobs/{id}/glue/history` | 最近 20 个 `glueType`, `glueSource`, `glueRemark`, `updateTime` | In Progress |
 | 删除任务 | DELETE | `/api/jobs/{id}` | `id` | In Progress |

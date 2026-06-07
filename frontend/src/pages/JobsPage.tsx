@@ -806,6 +806,8 @@ export function JobsPage() {
                   <Typography.Text type="secondary">
                     {glueJob.childJobId ? `当前子任务: ${glueJob.childJobId}` : '当前无子任务'}
                   </Typography.Text>
+                  <Typography.Text type="secondary">{`当前版本时间: ${glue?.updateTime || '未保存'}`}</Typography.Text>
+                  <Typography.Text type="secondary">{`首个版本时间: ${glue?.addTime || '未保存'}`}</Typography.Text>
                 </Space>
               </Space>
             </Form.Item>
