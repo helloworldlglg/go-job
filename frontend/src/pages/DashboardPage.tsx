@@ -39,14 +39,17 @@ export function DashboardPage() {
     const addressList = group.addressList?.trim();
     return Boolean(registryList || addressList);
   }).length;
+  const todayDispatches = (todayReport?.runningCount ?? 0) + (todayReport?.sucCount ?? 0) + (todayReport?.failCount ?? 0);
   return (
     <>
       <Typography.Title level={3}>运行概览</Typography.Title>
       <Row gutter={16}>
-        <Col span={6}><Card><Statistic title="运行中任务" value={runningJobs} /></Card></Col>
-        <Col span={6}><Card><Statistic title="今日成功" value={todayReport?.sucCount ?? 0} /></Card></Col>
-        <Col span={6}><Card><Statistic title="今日失败" value={todayReport?.failCount ?? 0} /></Card></Col>
-        <Col span={6}><Card><Statistic title="在线执行器" value={onlineExecutors} /></Card></Col>
+        <Col span={4}><Card><Statistic title="运行中任务" value={runningJobs} /></Card></Col>
+        <Col span={4}><Card><Statistic title="今日运行中" value={todayReport?.runningCount ?? 0} /></Card></Col>
+        <Col span={4}><Card><Statistic title="今日成功" value={todayReport?.sucCount ?? 0} /></Card></Col>
+        <Col span={4}><Card><Statistic title="今日失败" value={todayReport?.failCount ?? 0} /></Card></Col>
+        <Col span={4}><Card><Statistic title="今日总量" value={todayDispatches} /></Card></Col>
+        <Col span={4}><Card><Statistic title="在线执行器" value={onlineExecutors} /></Card></Col>
       </Row>
       <Card className="section-card" title="最近调度日志">
         <Table rowKey="id" dataSource={logs} columns={[
@@ -69,7 +72,8 @@ export function DashboardPage() {
             title: '状态',
             render: (_, record) => renderRecentLogStatus(record.triggerCode, record.handleCode)
           },
-          { title: '触发时间', dataIndex: 'triggerTime' }
+          { title: '触发时间', dataIndex: 'triggerTime' },
+          { title: '完成时间', dataIndex: 'handleTime' }
         ]} />
       </Card>
     </>
