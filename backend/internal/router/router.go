@@ -70,6 +70,7 @@ func New(app *fiber.App, cfg config.Config, repo *service.Repository) {
 	api.Post("/jobs/:id/stop", h.stopJob)
 	api.Post("/jobs/:id/trigger", h.triggerJob)
 	api.Get("/logs", h.logs)
+	api.Get("/logs/:id", h.logDetail)
 	api.Get("/logs/:id/rolling", h.rollingLog)
 	api.Get("/logs/:id/stream", h.streamLog)
 	api.Get("/reports", h.reports)
@@ -714,6 +715,18 @@ func (h Handler) logs(c *fiber.Ctx) error {
 		return c.JSON(dataTablesPage(rows, parsePageBounds(c, total), total))
 	}
 	return c.JSON(fiber.Map{"code": 200, "data": rows})
+}
+
+func (h Handler) logDetail(c *fiber.Ctx) error {
+	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
+	row, err := h.repo.GetLog(id)
+	if err != nil {
+		return err
+	}
+	if !canAccessGroup(c.Locals("claims").(*auth.Claims), row.JobGroup) {
+		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
+	}
+	return c.JSON(fiber.Map{"code": 200, "data": row})
 }
 
 type pageBounds struct {

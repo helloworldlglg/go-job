@@ -249,6 +249,11 @@ export async function listLogs(filters?: LogListFilters): Promise<JobLog[]> {
   return unwrapListData<JobLog>(data);
 }
 
+export async function getLog(id: number): Promise<JobLog> {
+  const { data } = await api.get(`/api/logs/${id}`);
+  return unwrapItemData<JobLog>(data);
+}
+
 export async function getRollingLog(id: number, fromLineNum = 1): Promise<RollingLog> {
   const { data } = await api.get(`/api/logs/${id}/rolling`, { params: { fromLineNum } });
   if (data.data) {

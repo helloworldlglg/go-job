@@ -2,7 +2,7 @@ import { DeleteOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { clearLogs, getRollingLog, killLog, listLogs, streamRollingLog, type LogListFilters, type RollingLog } from '../api/admin';
+import { clearLogs, getLog, getRollingLog, killLog, listLogs, streamRollingLog, type JobLog, type LogListFilters, type RollingLog } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 
 type LogSearchForm = Omit<LogListFilters, 'filterTime'> & {
@@ -40,11 +40,29 @@ export function LogsPage() {
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<LogListFilters>({});
   const [selectedLogId, setSelectedLogId] = useState<number>();
+  const [selectedLog, setSelectedLog] = useState<JobLog>();
   const [logChunks, setLogChunks] = useState<RollingLog[]>([]);
   const [followLive, setFollowLive] = useState(false);
   const eventSourceRef = useRef<EventSource>();
   const { data = [] } = useQuery({ queryKey: ['logs', filters], queryFn: () => listLogs(filters) });
-  const selectedLog = data.find((item) => item.id === selectedLogId);
+  const openLogMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const detail = await getLog(id);
+      const firstChunk = await getRollingLog(id, 1);
+      return { detail, firstChunk };
+    },
+    onSuccess: ({ detail, firstChunk }, id) => {
+      setSelectedLogId(id);
+      setSelectedLog(detail);
+      setLogChunks([firstChunk]);
+    },
+    onError: (error) => {
+      setSelectedLogId(undefined);
+      setSelectedLog(undefined);
+      setLogChunks([]);
+      message.error(getErrorMessage(error, '加载日志详情失败'));
+    }
+  });
   const rollingLog = useMutation({
     mutationFn: ({ id, fromLineNum }: { id: number; fromLineNum: number }) => getRollingLog(id, fromLineNum),
     onSuccess: (chunk) => setLogChunks((current) => [...current, chunk]),
@@ -72,12 +90,16 @@ export function LogsPage() {
     .filter(Boolean)
     .join('\n');
   const openLog = (id: number) => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = undefined;
     setSelectedLogId(id);
+    setSelectedLog(undefined);
     setLogChunks([]);
-    rollingLog.mutate({ id, fromLineNum: 1 });
+    rollingLog.reset();
+    openLogMutation.mutate(id);
   };
   const loadNextChunk = () => {
-    if (selectedLogId === undefined || rollingLog.isPending || latestChunk?.end) {
+    if (selectedLogId === undefined || rollingLog.isPending || openLogMutation.isPending || latestChunk?.end) {
       return;
     }
     rollingLog.mutate({ id: selectedLogId, fromLineNum: (latestChunk?.toLineNum ?? 0) + 1 });
@@ -86,8 +108,10 @@ export function LogsPage() {
     eventSourceRef.current?.close();
     eventSourceRef.current = undefined;
     setSelectedLogId(undefined);
+    setSelectedLog(undefined);
     setLogChunks([]);
     setFollowLive(false);
+    openLogMutation.reset();
     rollingLog.reset();
   };
   useEffect(() => {
@@ -306,9 +330,9 @@ export function LogsPage() {
             </Typography.Text>
             <Space size={4}>
               <Typography.Text type="secondary">实时跟随</Typography.Text>
-              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined} />
+              <Switch checked={followLive} onChange={setFollowLive} disabled={selectedLogId === undefined || openLogMutation.isPending} />
             </Space>
-            <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end}>
+            <Button onClick={loadNextChunk} loading={rollingLog.isPending} disabled={!latestChunk || latestChunk.end || openLogMutation.isPending}>
               加载更多
             </Button>
           </Space>
@@ -326,7 +350,7 @@ export function LogsPage() {
           </Space>
         ) : null}
         <pre className="log-viewer">
-          {rollingLog.isPending && logChunks.length === 0 ? '加载中...' : logContent || '暂无日志内容'}
+          {openLogMutation.isPending || (rollingLog.isPending && logChunks.length === 0) ? '加载中...' : logContent || '暂无日志内容'}
         </pre>
       </Drawer>
     </>
