@@ -848,12 +848,24 @@ func (h Handler) rollingLogID(c *fiber.Ctx, id int64) error {
 	if content == "" {
 		content = "暂无日志内容"
 	}
+	lines := strings.Split(content, "\n")
+	if fromLineNum > len(lines) {
+		return c.JSON(fiber.Map{
+			"code": 200,
+			"data": fiber.Map{
+				"fromLineNum": fromLineNum,
+				"toLineNum":   len(lines),
+				"content":     "",
+				"end":         logRow.HandleCode != 0,
+			},
+		})
+	}
 	return c.JSON(fiber.Map{
 		"code": 200,
 		"data": fiber.Map{
-			"fromLineNum": 1,
-			"toLineNum":   len(strings.Split(content, "\n")),
-			"content":     content,
+			"fromLineNum": fromLineNum,
+			"toLineNum":   len(lines),
+			"content":     strings.Join(lines[fromLineNum-1:], "\n"),
 			"end":         logRow.HandleCode != 0,
 		},
 	})

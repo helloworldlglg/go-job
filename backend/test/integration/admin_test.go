@@ -187,6 +187,52 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	}
 }
 
+func TestRollingLogFallsBackToLocalLineWindow(t *testing.T) {
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := loginToken(t, app)
+	postJSON(t, app, token, "/api/job-groups", `{"appName":"local-log-executor","title":"Local Log Executor","addressType":0}`)
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"local log job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"localHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+	logID := latestLogID(t, app, token)
+
+	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/rolling?fromLineNum=2", logID), nil)
+	setAuthHeaders(req, token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Data struct {
+			Content     string `json:"content"`
+			FromLineNum int    `json:"fromLineNum"`
+			ToLineNum   int    `json:"toLineNum"`
+			End         bool   `json:"end"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Data.FromLineNum != 2 || body.Data.ToLineNum != 2 || body.Data.Content != "未找到可用执行器地址" || !body.Data.End {
+		t.Fatalf("unexpected local rolling log chunk: %+v", body.Data)
+	}
+
+	req, _ = http.NewRequest(http.MethodGet, fmt.Sprintf("/api/logs/%d/rolling?fromLineNum=3", logID), nil)
+	setAuthHeaders(req, token)
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Data.FromLineNum != 3 || body.Data.ToLineNum != 2 || body.Data.Content != "" || !body.Data.End {
+		t.Fatalf("unexpected local rolling log tail: %+v", body.Data)
+	}
+}
+
 func TestJobAdvancedFieldsPersistAndDefault(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
