@@ -1,6 +1,6 @@
 import { Button, Card, Descriptions, Form, Input, Space, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { changePassword, currentUser } from '../api/admin';
+import { changePassword, currentUser, listGroups } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 import { useAuthStore } from '../stores/auth';
 
@@ -18,6 +18,10 @@ export function ProfilePage() {
       setSession(token, current.csrfToken);
       setUser(current);
     }
+  });
+  const { data: groups = [] } = useQuery({
+    queryKey: ['job-groups', 'permission-options'],
+    queryFn: () => listGroups()
   });
   const user = me ?? (authUser ? {
     username: authUser.username,
@@ -56,7 +60,13 @@ export function ProfilePage() {
             {permissionIds.length === 0 ? (
               <Tag color="green">全部执行器</Tag>
             ) : (
-              <Typography.Text>{`指定 ${permissionIds.length} 个执行器`}</Typography.Text>
+              <Space wrap>
+                {permissionIds.map((id) => {
+                  const group = groups.find((item) => String(item.id) === id);
+                  const label = group ? `${group.title} (#${id})` : `执行器 #${id}`;
+                  return <Tag key={id}>{label}</Tag>;
+                })}
+              </Space>
             )}
           </Descriptions.Item>
           <Descriptions.Item label="CSRF Token">
