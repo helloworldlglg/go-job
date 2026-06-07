@@ -18,6 +18,7 @@ export const zhCN = {
   csrfMissing: 'CSRF 缺失',
   sessionExpiredRelogin: '登录状态已过期，请重新登录',
   csrfExpiredRelogin: '当前登录态已失效，请重新登录',
+  adminPageRestricted: '当前账号无权访问管理员页面，已返回运行概览',
   languageZh: '中文',
   languageEn: 'EN',
   currentAccount: '当前账号',

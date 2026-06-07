@@ -1,9 +1,10 @@
-import { Spin } from 'antd';
+import { Spin, message } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { currentUser } from '../api/admin';
 import { useAuthStore } from '../stores/auth';
+import { useLocaleText } from '../locales';
 
 export function RequireAuth() {
   const token = useAuthStore((state) => state.token);
@@ -42,7 +43,13 @@ export function RequireAuth() {
 }
 
 export function RequireAdmin() {
+  const t = useLocaleText();
   const role = useAuthStore((state) => state.user?.role);
+  useEffect(() => {
+    if (role !== undefined && role !== 1) {
+      message.warning(t.adminPageRestricted);
+    }
+  }, [role, t]);
   if (role !== 1) {
     return <Navigate to="/" replace />;
   }

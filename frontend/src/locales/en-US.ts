@@ -18,6 +18,7 @@ export const enUS = {
   csrfMissing: 'CSRF Missing',
   sessionExpiredRelogin: 'Your session has expired. Please sign in again.',
   csrfExpiredRelogin: 'Your authenticated session is no longer valid. Please sign in again.',
+  adminPageRestricted: 'This account cannot access admin pages. Redirected to Overview.',
   languageZh: '中文',
   languageEn: 'EN',
   currentAccount: 'Current Account',
