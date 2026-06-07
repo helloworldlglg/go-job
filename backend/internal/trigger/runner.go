@@ -310,7 +310,7 @@ func (r Runner) selectAddresses(job model.JobInfo, addresses []string) []string 
 		})
 	case "BUSYOVER":
 		return r.firstResponsiveAddress(addresses, func(client executorclient.ExecutorClient) bool {
-			ret, err := client.IdleBeat(protocol.IdleBeatParam{JobID: job.ID})
+			ret, err := client.IdleBeat(protocol.IdleBeatParam{JobID: job.ID, LogID: logRow.ID})
 			return err == nil && ret.Code == 200
 		})
 	default:

@@ -1474,12 +1474,16 @@ func TestManualTriggerBusyoverRoutesToIdleExecutor(t *testing.T) {
 		case "/idleBeat":
 			var req struct {
 				JobID int64 `json:"jobId"`
+				LogID int64 `json:"logId"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				t.Fatal(err)
 			}
 			if req.JobID != 1 {
 				t.Fatalf("unexpected idleBeat job id: %+v", req)
+			}
+			if req.LogID <= 0 {
+				t.Fatalf("unexpected idleBeat log id: %+v", req)
 			}
 			_, _ = w.Write([]byte(`{"code":500,"msg":"busy"}`))
 		case "/run":
