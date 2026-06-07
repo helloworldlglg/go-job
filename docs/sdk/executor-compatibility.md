@@ -7,7 +7,6 @@
 管理端提供以下执行器相关接口：
 
 - `POST /api/executor/registry`
-- `POST /api/executor/registryRemove`
 - `POST /api/executor/callback`
 - `POST /api/executor/beat`
 
@@ -35,7 +34,7 @@
 
 1. 启动时调用 `/api/executor/registry`
 2. 周期性续约，周期建议小于 `GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS`
-3. 停机前调用 `/api/executor/registryRemove`
+3. 停机前停止续约循环，等待当前任务收口
 
 `go-job` 当前在线节点判断依赖注册表与 TTL；如果没有自动注册，也可以在执行器管理页维护手动地址列表作为回退。
 
@@ -60,7 +59,7 @@
 
 当前已对齐的关键兼容点：
 
-- 注册、摘除、回调、健康检查主协议
+- 注册、回调、健康检查主协议
 - `run` / `kill` / `log` / `idleBeat` 主协议
 - `glueType`、`glueSource`、`executorTimeout`、`executorBlockStrategy`、分片参数等核心调度字段
 - 管理端路由策略：`FIRST`、`LAST`、`ROUND`、`RANDOM`、`CONSISTENT_HASH`、`LEAST_FREQUENTLY_USED`、`LEAST_RECENTLY_USED`、`FAILOVER`、`BUSYOVER`、`SHARDING_BROADCAST`

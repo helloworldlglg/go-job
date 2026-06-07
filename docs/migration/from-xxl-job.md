@@ -2,9 +2,31 @@
 
 当前 Go 版尚处于兼容实现阶段，迁移流程必须先在测试库验证：
 
-1. 锁定上游版本：`v3.4.0`。
+1. 锁定当前仓库记录的兼容基线：`v3.2.0`，对应 `cfcd29390179b2d6add8226a8c5b928b3167e5d8`。
 2. 对照 `docs/compatibility/db-compatibility.md` 检查表字段。
 3. 使用只读方式导出上游数据。
 4. 在 Go 版测试库运行迁移脚本。
-5. 执行 API、调度、执行器协议和前端 E2E 兼容测试。
+5. 依据 `docs/compatibility/api-compatibility.md`、`docs/compatibility/db-compatibility.md`、`docs/compatibility/xxl-job-feature-matrix.md` 做逐项验收。
 6. 只有兼容矩阵标记为 `Compatible` 的功能域才允许生产迁移。
+
+## 建议迁移顺序
+
+1. 先迁移配置和账号：
+   - 管理员账号
+   - 执行器 token
+   - 调度器与告警配置
+2. 再迁移核心静态数据：
+   - `xxl_job_group`
+   - `xxl_job_user`
+   - `xxl_job_info`
+3. 最后迁移运行期数据：
+   - `xxl_job_log`
+   - `xxl_job_log_report`
+   - `xxl_job_log_glue`
+   - `xxl_job_registry`
+
+## 当前已知限制
+
+- 当前仓库没有完成生产部署与 Docker 交付闭环，这部分需要单独验收。
+- 当前仓库保留现代化前端信息架构，不逐像素复刻上游页面。
+- 当前仓库已经具备 Go executor SDK 和 sample executor，但 Java 执行器仍以协议兼容为主，不提供 Spring 侧源码适配层。

@@ -55,6 +55,42 @@ func main() {
 }
 ```
 
+## 推荐接入步骤
+
+1. 初始化 SDK client，并配置：
+   - `AdminURL`
+   - `Token`
+2. 启动时调用 `Registry`
+3. 本地暴露 `/run`、`/kill`、`/log`、`/idleBeat`、`/beat`
+4. 任务执行完成后调用 `Callback`
+5. 进程退出前调用 `RegistryRemove`
+
+如果只想先完成最小接入，建议优先跑通：
+
+- `Registry`
+- `Beat`
+- `Run`
+- `Callback`
+
+再逐步补：
+
+- `Kill`
+- `IdleBeat`
+- `Log`
+
+## 与 sample executor 的关系
+
+`backend/cmd/executor-sample` 是当前最完整的 Go 接入参考，已经覆盖：
+
+- 自动注册与续约
+- 任务执行与回调
+- Rolling Log
+- 并发阻塞策略
+- GLUE 脚本执行
+- 优雅停机
+
+如果要在业务项目中落地，通常做法是复用 `backend/pkg/executor` 的协议 client，同时参考 `backend/internal/executor/sample.go` 实现自己的 handler 注册、日志管理和运行时控制。
+
 ## 当前边界
 
 - 当前 SDK 主要封装协议调用，不包含 worker 池、任务注册表、业务 Handler 生命周期管理。

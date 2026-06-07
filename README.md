@@ -125,7 +125,7 @@ sqlite3 go-job.db < backend/migrations/001_init.up.sql
 - `xxl_job_group`
 - `xxl_job_info`
 - `xxl_job_log`
-- `xxl_job_logglue`
+- `xxl_job_log_glue`
 - `xxl_job_log_report`
 - `xxl_job_registry`
 - `xxl_job_user`
@@ -144,7 +144,6 @@ sqlite3 go-job.db < backend/migrations/001_init.up.sql
 当前管理端提供：
 
 - `/api/executor/registry`
-- `/api/executor/registryRemove`
 - `/api/executor/callback`
 - `/api/executor/beat`
 
@@ -161,6 +160,12 @@ sqlite3 go-job.db < backend/migrations/001_init.up.sql
 - README 延伸快速开始：`docs/user-guide/getting-started.md`
 - Go SDK：`docs/sdk/go-executor-sdk.md`
 - 多语言执行器兼容：`docs/sdk/executor-compatibility.md`
+- 前端设计说明：`docs/frontend/antd-react-admin-design.md`
+- 从 XXL-JOB 迁移：`docs/migration/from-xxl-job.md`
+- 常见问题：`docs/faq.md`
+- 故障排查：`docs/troubleshooting.md`
+- 安全说明：`docs/security.md`
+- 许可证说明：`docs/license.md`
 - OpenAPI：`docs/api/openapi.yaml`
 - curl 示例：`docs/api/curl-examples.md`
 - Postman 集合：`docs/api/go-job.postman_collection.json`
