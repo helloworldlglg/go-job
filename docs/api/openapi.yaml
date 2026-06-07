@@ -594,6 +594,86 @@ paths:
                 $ref: "#/components/schemas/EnvelopeMessage"
         "401":
           $ref: "#/components/responses/ExecutorUnauthorized"
+  /idleBeat:
+    post:
+      summary: Sample executor idle beat probe
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdleBeatParam"
+      responses:
+        "200":
+          description: Idle probe result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "401":
+          $ref: "#/components/responses/ExecutorUnauthorized"
+  /run:
+    post:
+      summary: Sample executor run job
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriggerParam"
+      responses:
+        "200":
+          description: Run request result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "401":
+          $ref: "#/components/responses/ExecutorUnauthorized"
+  /kill:
+    post:
+      summary: Sample executor kill running job
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KillParam"
+      responses:
+        "200":
+          description: Kill request result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "401":
+          $ref: "#/components/responses/ExecutorUnauthorized"
+  /log:
+    post:
+      summary: Sample executor read rolling log window
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogParam"
+      responses:
+        "200":
+          description: Rolling log chunk
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogResult"
+        "401":
+          $ref: "#/components/responses/ExecutorUnauthorized"
 components:
   parameters:
     PathID:
@@ -1073,6 +1153,64 @@ components:
           type: string
         registryValue:
           type: string
+    IdleBeatParam:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: integer
+          format: int64
+    TriggerParam:
+      type: object
+      required: [jobId, executorHandler, executorBlockStrategy, logId, logDateTime]
+      properties:
+        jobId:
+          type: integer
+          format: int64
+        executorHandler:
+          type: string
+        executorParams:
+          type: string
+        executorBlockStrategy:
+          type: string
+        executorTimeout:
+          type: integer
+        logId:
+          type: integer
+          format: int64
+        logDateTime:
+          type: integer
+          format: int64
+        glueType:
+          type: string
+        glueSource:
+          type: string
+        glueUpdatetime:
+          type: integer
+          format: int64
+        broadcastIndex:
+          type: integer
+        broadcastTotal:
+          type: integer
+    KillParam:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: integer
+          format: int64
+    LogParam:
+      type: object
+      required: [logId, fromLineNum]
+      properties:
+        logDateTim:
+          type: integer
+          format: int64
+        logId:
+          type: integer
+          format: int64
+        fromLineNum:
+          type: integer
     HandleCallbackParam:
       type: object
       required: [logId, logDateTim, handleCode, handleMsg]
@@ -1087,3 +1225,19 @@ components:
           type: integer
         handleMsg:
           type: string
+    LogResult:
+      type: object
+      required: [code, content, fromLineNum, toLineNum, end]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        content:
+          type: string
+        fromLineNum:
+          type: integer
+        toLineNum:
+          type: integer
+        end:
+          type: boolean

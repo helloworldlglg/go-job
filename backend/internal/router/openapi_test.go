@@ -49,6 +49,10 @@ func TestOpenAPIDocCoversModernRoutes(t *testing.T) {
 		"/api/executor/registry": {"post"},
 		"/api/executor/callback": {"post"},
 		"/api/executor/beat":     {"post"},
+		"/idleBeat":              {"post"},
+		"/run":                   {"post"},
+		"/kill":                  {"post"},
+		"/log":                   {"post"},
 	}
 
 	for route, methods := range required {
