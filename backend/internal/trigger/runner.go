@@ -134,10 +134,43 @@ func (r Runner) trigger(jobID int64, depth int, options ManualTriggerOptions) (R
 			result.ChildLogIDs = append(result.ChildLogIDs, childResult.LogID)
 		}
 	}
+	if depth == 0 && len(result.ChildLogIDs) > 0 {
+		childSummary := formatChildTriggerSummary(parseChildJobIDs(job.ChildJobID), result.ChildLogIDs)
+		for _, logID := range result.LogIDs {
+			logRow, err := r.repo.GetLog(logID)
+			if err != nil {
+				return result, err
+			}
+			handleMsg := strings.TrimSpace(logRow.HandleMsg)
+			if handleMsg != "" {
+				handleMsg += "\n\n"
+			}
+			handleMsg += childSummary
+			if err := r.repo.UpdateLogHandle(logID, logRow.HandleCode, handleMsg); err != nil {
+				return result, err
+			}
+		}
+	}
 	if len(messages) > 1 {
 		result.Status = "broadcast_handled"
 	}
 	return result, nil
+}
+
+func formatChildTriggerSummary(childIDs []int64, childLogIDs []int64) string {
+	lines := []string{"子任务触发结果:"}
+	for index, childJobID := range childIDs {
+		var childLogID int64
+		if index < len(childLogIDs) {
+			childLogID = childLogIDs[index]
+		}
+		if childLogID > 0 {
+			lines = append(lines, fmt.Sprintf("%d. 子任务 #%d 已触发，日志 #%d", index+1, childJobID, childLogID))
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("%d. 子任务 #%d 已触发", index+1, childJobID))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (r Runner) sendFailureAlert(job model.JobInfo, logRow *model.JobLog, code int, msg string) {
