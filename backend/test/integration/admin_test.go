@@ -2019,6 +2019,62 @@ func TestLegacyLogKillPropagatesExecutorErrors(t *testing.T) {
 	}
 }
 
+func TestLegacyLogKillReturnsBadGatewayOnExecutorTransportErrors(t *testing.T) {
+	executor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/run" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":200,"msg":"run ok"}`))
+			return
+		}
+		if r.URL.Path != "/kill" {
+			t.Fatalf("unexpected executor path: %s", r.URL.Path)
+		}
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			t.Fatal("response writer does not support hijacking")
+		}
+		conn, _, err := hj.Hijack()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.Close()
+	}))
+	defer executor.Close()
+
+	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := loginTokenAndCSRFWithPath(t, app, "/auth/doLogin")
+	postJSON(t, app, token, "/api/job-groups", fmt.Sprintf(`{"appName":"transport-kill","title":"Transport Kill","addressType":1,"addressList":%q}`, executor.URL))
+	postJSON(t, app, token, "/api/jobs", `{"jobGroup":1,"jobDesc":"transport kill job","author":"tester","scheduleType":"CRON","scheduleConf":"0/5 * * * * ?","executorRouteStrategy":"FIRST","executorHandler":"transportKillHandler"}`)
+	postJSON(t, app, token, "/api/jobs/1/trigger", `{}`)
+
+	reqPath := fmt.Sprintf("/joblog/logKill?id=%d", latestLogID(t, app, token))
+	req, _ := http.NewRequest(http.MethodPost, reqPath, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	if csrfValue, ok := csrfByToken.Load(token); ok {
+		req.Header.Set("X-CSRF-Token", csrfValue.(string))
+	}
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadGateway {
+		t.Fatalf("legacy kill transport error: want 502 got %d", resp.StatusCode)
+	}
+	var body struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 502 || body.Msg == "" {
+		t.Fatalf("unexpected transport error response: %+v", body)
+	}
+}
+
 func TestAuthenticatedWritesRequireCSRFToken(t *testing.T) {
 	app, err := admin.NewApp(testConfig(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
