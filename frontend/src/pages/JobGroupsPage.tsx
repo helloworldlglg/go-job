@@ -59,7 +59,10 @@ export function JobGroupsPage() {
   const { data = [] } = useQuery({ queryKey: ['groups', filters], queryFn: () => listGroups(filters) });
   const mutation = useMutation({
     mutationFn: saveGroup,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['job-groups', 'permission-options'] });
+    },
     onError: (error) => message.error(getErrorMessage(error, '保存执行器失败'))
   });
   const loadGroupMutation = useMutation({
@@ -68,7 +71,10 @@ export function JobGroupsPage() {
   });
   const deleteMutation = useMutation({
     mutationFn: deleteGroup,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['groups'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['job-groups', 'permission-options'] });
+    },
     onError: (error) => message.error(getErrorMessage(error, '删除执行器失败'))
   });
   const applyFilters = (values: JobGroupListFilters) => {
