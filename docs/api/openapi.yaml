@@ -1558,7 +1558,7 @@ components:
           description: 本次日志清理的人类可读摘要。
     EnvelopeClearLogs:
       type: object
-      required: [code, data]
+      required: [code, data, content, msg]
       properties:
         code:
           type: integer
@@ -1771,7 +1771,7 @@ components:
           description: Optional executor addresses for this manual trigger, separated by commas, semicolons, or newlines.
     ClearLogsRequest:
       type: object
-      required: [jobGroup, jobId, type]
+      required: [type]
       properties:
         jobGroup:
           type: integer
