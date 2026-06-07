@@ -209,7 +209,10 @@ export function JobsPage() {
   const { data: glueHistory = [] } = useQuery({ queryKey: ['jobGlueHistory', glueJobID], queryFn: () => listJobGlueHistory(glueJobID), enabled: glueJobID > 0 });
   const mutation = useMutation({
     mutationFn: saveJob,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      message.success(result.summary || t.saveSuccess);
+    },
     onError: (error) => message.error(getErrorMessage(error, t.saveJobFailed))
   });
   const loadJobMutation = useMutation({
@@ -218,16 +221,20 @@ export function JobsPage() {
   });
   const glueMutation = useMutation({
     mutationFn: (values: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) => saveJobGlue(glueJobID, values),
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       queryClient.invalidateQueries({ queryKey: ['jobGlue', glueJobID] });
       queryClient.invalidateQueries({ queryKey: ['jobGlueHistory', glueJobID] });
+      message.success(result.summary || t.saveSuccess);
     },
     onError: (error) => message.error(getErrorMessage(error, t.saveGlueFailed))
   });
   const deleteMutation = useMutation({
     mutationFn: deleteJob,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      message.success(result.summary || t.deleteSuccess);
+    },
     onError: (error) => message.error(getErrorMessage(error, t.deleteJobFailed))
   });
   const startMutation = useMutation({

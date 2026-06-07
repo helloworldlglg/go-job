@@ -489,10 +489,14 @@ func (h Handler) saveJob(c *fiber.Ctx) error {
 	if !canAccessGroup(c.Locals("claims").(*auth.Claims), job.JobGroup) {
 		return c.Status(403).JSON(fiber.Map{"code": 403, "msg": "无执行器权限"})
 	}
+	summary := "任务已更新"
+	if job.ID == 0 {
+		summary = "任务已创建"
+	}
 	if err := h.repo.SaveJob(job); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": job.ID, "summary": summary}, "msg": summary})
 }
 
 func normalizeJobDefaults(job *model.JobInfo) {
@@ -535,7 +539,8 @@ func (h Handler) deleteJobID(c *fiber.Ctx, id int64) error {
 	if err := h.repo.DeleteJob(id); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	summary := "任务已删除"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary}, "msg": summary})
 }
 
 func (h Handler) jobByID(c *fiber.Ctx) error {
@@ -627,7 +632,8 @@ func (h Handler) saveGlueID(c *fiber.Ctx, id int64) error {
 	if err := h.repo.SaveGlue(glue); err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"code": 200, "data": true})
+	summary := "GLUE 已保存"
+	return c.JSON(fiber.Map{"code": 200, "data": fiber.Map{"success": true, "id": id, "summary": summary, "title": glue.GlueType}, "msg": summary})
 }
 
 func (h Handler) startJob(c *fiber.Ctx) error {

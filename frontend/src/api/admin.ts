@@ -222,7 +222,8 @@ export async function getJob(id: number): Promise<JobInfo> {
 }
 
 export async function saveJob(job: JobInfo) {
-  await api.post('/api/jobs', job);
+  const { data } = await api.post('/api/jobs', job);
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function previewNextTriggerTimes(scheduleType: string, scheduleConf: string): Promise<string[]> {
@@ -231,7 +232,8 @@ export async function previewNextTriggerTimes(scheduleType: string, scheduleConf
 }
 
 export async function deleteJob(id: number) {
-  await api.delete(`/api/jobs/${id}`);
+  const { data } = await api.delete(`/api/jobs/${id}`);
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function startJob(id: number): Promise<JobStatusResult> {
@@ -274,7 +276,8 @@ export async function listJobGlueHistory(id: number): Promise<JobGlue[]> {
 }
 
 export async function saveJobGlue(id: number, glue: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) {
-  await api.post(`/api/jobs/${id}/glue`, glue);
+  const { data } = await api.post(`/api/jobs/${id}/glue`, glue);
+  return unwrapItemData<EntityMutationResult>(data);
 }
 
 export async function listUsers(filters?: UserListFilters): Promise<User[]> {
