@@ -1,7 +1,7 @@
 import { Button, Card, Col, Drawer, Row, Space, Statistic, Switch, Table, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { getLog, getRollingLog, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
+import { getLog, getRollingLog, listGroups, listLogs, listReports, streamRollingLog, type JobLog, type RollingLog } from '../api/admin';
 import { LogMessageBlock } from '../components/LogMessageBlock';
 import { getErrorMessage } from '../lib/api-error';
 
@@ -31,6 +31,7 @@ export function ReportsPage() {
   const [followLive, setFollowLive] = useState(false);
   const eventSourceRef = useRef<EventSource>();
   const { data: reportsData } = useQuery({ queryKey: ['reports'], queryFn: listReports });
+  const { data: groupsData } = useQuery({ queryKey: ['groups'], queryFn: () => listGroups() });
   const { data: logsData } = useQuery({ queryKey: ['logs'], queryFn: () => listLogs() });
   const openLogMutation = useMutation({
     mutationFn: async (id: number) => {
@@ -57,7 +58,12 @@ export function ReportsPage() {
     onError: (error) => message.error(getErrorMessage(error, '加载日志失败'))
   });
   const data = reportsData ?? [];
+  const groups = groupsData ?? [];
   const logs = logsData ?? [];
+  const resolveGroupTitle = (jobGroup?: number) => {
+    const group = groups.find((item) => item.id === jobGroup);
+    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+  };
   const latestReport = data[0];
   const totals = data.reduce((acc, item) => ({
     running: acc.running + item.runningCount,
@@ -234,7 +240,15 @@ export function ReportsPage() {
             columns={[
               { title: '日志 ID', dataIndex: 'id', width: 96 },
               { title: '任务 ID', dataIndex: 'jobId', width: 96 },
-              { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
+              {
+                title: '执行器',
+                render: (_, record) => (
+                  <Space direction="vertical" size={4}>
+                    <Typography.Text>{resolveGroupTitle(record.jobGroup)}</Typography.Text>
+                    <Typography.Text type="secondary">{`ID ${record.jobGroup}`}</Typography.Text>
+                  </Space>
+                )
+              },
               {
                 title: 'Handler / 地址',
                 render: (_, record) => (

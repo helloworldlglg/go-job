@@ -81,6 +81,10 @@ export function DashboardPage() {
     return Boolean(registryList || addressList);
   }).length;
   const todayDispatches = (todayReport?.runningCount ?? 0) + (todayReport?.sucCount ?? 0) + (todayReport?.failCount ?? 0);
+  const resolveGroupTitle = (jobGroup?: number) => {
+    const group = groups.find((item) => item.id === jobGroup);
+    return group?.title || `执行器 #${jobGroup ?? '-'}`;
+  };
   const latestChunk = logChunks.at(-1);
   const logContent = logChunks
     .map((chunk) => chunk.content)
@@ -181,7 +185,15 @@ export function DashboardPage() {
       <Card className="section-card" title="最近调度日志">
         <Table rowKey="id" dataSource={logs} columns={[
           { title: '日志 ID', dataIndex: 'id', width: 96 },
-          { title: '执行器 ID', dataIndex: 'jobGroup', width: 96 },
+          {
+            title: '执行器',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{resolveGroupTitle(record.jobGroup)}</Typography.Text>
+                <Typography.Text type="secondary">{`ID ${record.jobGroup}`}</Typography.Text>
+              </Space>
+            )
+          },
           {
             title: '任务 / 执行器',
             render: (_, record) => (
