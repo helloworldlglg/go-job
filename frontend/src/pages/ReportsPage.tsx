@@ -285,22 +285,35 @@ export function ReportsPage() {
                 render: (_, record) => <LogMessageBlock compact triggerMsg={record.triggerMsg} handleMsg={record.handleMsg} />
               },
               {
-                title: '状态',
-                render: (_, record) => {
-                  if (record.triggerCode !== 200) {
-                    return <Tag>待触发</Tag>;
-                  }
-                  if (record.handleCode === 200) {
-                    return <Tag color="green">成功</Tag>;
-                  }
-                  if (record.handleCode > 0) {
-                    return <Tag color="red">失败</Tag>;
-                  }
-                  return <Tag color="processing">运行中</Tag>;
-                }
+                title: '触发 / 执行状态',
+                render: (_, record) => (
+                  <Space direction="vertical" size={4}>
+                    <Space wrap>
+                      <Typography.Text>{`触发码 ${record.triggerCode}`}</Typography.Text>
+                      {record.triggerCode !== 200 ? <Tag>待触发</Tag> : <Tag color="green">已触发</Tag>}
+                    </Space>
+                    <Space wrap>
+                      <Typography.Text type="secondary">{`执行码 ${record.handleCode}`}</Typography.Text>
+                      {record.triggerCode !== 200
+                        ? <Tag>待触发</Tag>
+                        : record.handleCode === 200
+                          ? <Tag color="green">成功</Tag>
+                          : record.handleCode > 0
+                            ? <Tag color="red">失败</Tag>
+                            : <Tag color="processing">运行中</Tag>}
+                    </Space>
+                  </Space>
+                )
               },
-              { title: '触发时间', dataIndex: 'triggerTime' },
-              { title: '完成时间', dataIndex: 'handleTime' },
+              {
+                title: '触发 / 完成时间',
+                render: (_, record) => (
+                  <Space direction="vertical" size={4}>
+                    <Typography.Text type="secondary">{`触发：${record.triggerTime || '-'}`}</Typography.Text>
+                    <Typography.Text type="secondary">{`完成：${record.handleTime || '-'}`}</Typography.Text>
+                  </Space>
+                )
+              },
               {
                 title: '操作',
                 render: (_, record) => (
