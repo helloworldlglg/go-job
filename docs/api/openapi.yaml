@@ -759,14 +759,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [channel, target]
-              properties:
-                channel:
-                  type: string
-                  description: webhook | smtp | dingtalk | wecom
-                target:
-                  type: string
+              $ref: "#/components/schemas/TestAlertRequest"
       responses:
         "200":
           description: Test alert sent
@@ -1852,7 +1845,29 @@ components:
       properties:
         key:
           type: string
+          enum:
+            - executor.token
+            - executor.registryTTLSeconds
+            - scheduler.enabled
+            - scheduler.maxConcurrentTriggers
+            - alert.webhookURL
+            - alert.dingTalkWebhookURL
+            - alert.wecomWebhookURL
+            - alert.smtpHost
+            - alert.smtpPort
+            - alert.smtpUsername
+            - alert.smtpFrom
+            - alert.retryCount
         value:
+          type: string
+    TestAlertRequest:
+      type: object
+      required: [channel, target]
+      properties:
+        channel:
+          type: string
+          description: Required. The current handler trims and lowercases this field before dispatch. Supported values are `webhook`, `smtp`, `dingtalk`, and `wecom`.
+        target:
           type: string
     EnvelopeSystemConfigList:
       type: object
