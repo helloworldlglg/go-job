@@ -1,0 +1,270 @@
+{
+  "info": {
+    "name": "go-job admin and executor",
+    "_postman_id": "4a5fdf11-6e61-4f9f-8e77-2b9340f0e201",
+    "description": "Core admin and executor API flows for go-job.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "executorUrl",
+      "value": "http://127.0.0.1:9999"
+    },
+    {
+      "key": "adminUser",
+      "value": "admin"
+    },
+    {
+      "key": "adminPassword",
+      "value": "admin123"
+    },
+    {
+      "key": "bearerToken",
+      "value": ""
+    },
+    {
+      "key": "executorToken",
+      "value": "default_token"
+    },
+    {
+      "key": "jobId",
+      "value": "1"
+    },
+    {
+      "key": "logId",
+      "value": "1001"
+    }
+  ],
+  "item": [
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUser}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Current User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/me"
+          }
+        },
+        {
+          "name": "List Jobs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/jobs?jobDesc=demo&triggerStatus=1"
+          }
+        },
+        {
+          "name": "Trigger Job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"executorParam\": \"manual-run\",\n  \"addressList\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}/trigger"
+          }
+        },
+        {
+          "name": "Rolling Log",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/logs/{{logId}}/rolling?fromLineNum=1"
+          }
+        },
+        {
+          "name": "Reports",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reports"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Executor",
+      "item": [
+        {
+          "name": "Registry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "XXL-JOB-ACCESS-TOKEN",
+                "value": "{{executorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"registryGroup\": \"EXECUTOR\",\n  \"registryKey\": \"sample-executor\",\n  \"registryValue\": \"{{executorUrl}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/executor/registry"
+          }
+        },
+        {
+          "name": "Callback",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "XXL-JOB-ACCESS-TOKEN",
+                "value": "{{executorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"logId\": {{logId}},\n    \"logDateTime\": 1710000000000,\n    \"handleCode\": 200,\n    \"handleMsg\": \"success\"\n  }\n]"
+            },
+            "url": "{{baseUrl}}/api/executor/callback"
+          }
+        },
+        {
+          "name": "Beat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "XXL-JOB-ACCESS-TOKEN",
+                "value": "{{executorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/executor/beat"
+          }
+        },
+        {
+          "name": "Run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "XXL-JOB-ACCESS-TOKEN",
+                "value": "{{executorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobId\": {{jobId}},\n  \"executorHandler\": \"demoHandler\",\n  \"executorParams\": \"hello\",\n  \"logId\": 2001,\n  \"logDateTime\": 1710000000000,\n  \"glueType\": \"BEAN\"\n}"
+            },
+            "url": "{{executorUrl}}/run"
+          }
+        },
+        {
+          "name": "Kill",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "XXL-JOB-ACCESS-TOKEN",
+                "value": "{{executorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobId\": {{jobId}},\n  \"logId\": 2001\n}"
+            },
+            "url": "{{executorUrl}}/kill"
+          }
+        },
+        {
+          "name": "Log",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "XXL-JOB-ACCESS-TOKEN",
+                "value": "{{executorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"logDateTim\": 1710000000000,\n  \"logId\": 2001,\n  \"fromLineNum\": 1\n}"
+            },
+            "url": "{{executorUrl}}/log"
+          }
+        }
+      ]
+    }
+  ]
+}

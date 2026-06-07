@@ -27,6 +27,7 @@ make docker-build
 - `backend/`：Go Admin、执行器示例、协议 SDK、migration、测试。
 - `frontend/`：React + Ant Design 管理端。
 - `docs/compatibility/`：上游基线、功能矩阵、API/DB/许可证兼容记录。
+- `docs/api/`：OpenAPI、curl 示例、Postman 集合。
 - `docs/sdk/`：对外 SDK 与集成说明。
 - `docker/`：后端、前端、示例执行器 Dockerfile。
 
@@ -37,3 +38,4 @@ make docker-build
 - Admin 后端已覆盖认证、用户、执行器、任务、日志、报表、调度、OpenAPI 和 executor registry/callback/beat 入口。
 - 示例执行器已覆盖 `beat`、`idleBeat`、`run`、`kill`、`log`、自动注册、GLUE 脚本、日志落盘和优雅停机。
 - Go executor SDK 入口位于 `backend/pkg/executor`，协议结构位于 `backend/pkg/protocol`，对接说明见 `docs/sdk/go-executor-sdk.md`。
+- 手工联调示例见 `docs/api/curl-examples.md`，可导入集合见 `docs/api/go-job.postman_collection.json`。
