@@ -2,6 +2,7 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Typography, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { login } from '../api/admin';
+import { getErrorMessage } from '../lib/api-error';
 import { useAuthStore } from '../stores/auth';
 
 export function LoginPage() {
@@ -12,6 +13,9 @@ export function LoginPage() {
     <main className="login-page">
       <section className="login-panel">
         <Typography.Title level={2}>Go Job</Typography.Title>
+        <Typography.Paragraph type="secondary">
+          XXL-JOB 兼容调度中心
+        </Typography.Paragraph>
         <Form
           layout="vertical"
           onFinish={async (values) => {
@@ -20,8 +24,8 @@ export function LoginPage() {
               setSession(data.token, data.csrfToken);
               setUser(data.user);
               navigate('/');
-            } catch {
-              message.error('用户名或密码错误');
+            } catch (error) {
+              message.error(getErrorMessage(error, '用户名或密码错误'));
             }
           }}
         >
