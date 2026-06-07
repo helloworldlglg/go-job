@@ -198,6 +198,7 @@ export const enUS = {
   noDispatchTotal: 'No dispatch total yet',
   latestReportDate: 'Latest Report Day',
   earliestReportDate: 'Earliest Report Day',
+  dispatchTotalSummary: (count: number) => `Day total ${count}`,
   noLatestReport: 'No latest daily report',
   totalReportDays: (count: number) => `${count} report days`,
   noEarliestReport: 'No earliest daily report',

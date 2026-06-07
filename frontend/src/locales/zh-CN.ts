@@ -198,6 +198,7 @@ export const zhCN = {
   noDispatchTotal: '暂无调度总量',
   latestReportDate: '最新报表日期',
   earliestReportDate: '最早报表日期',
+  dispatchTotalSummary: (count: number) => `当日总量 ${count}`,
   noLatestReport: '暂无最新日报',
   totalReportDays: (count: number) => `累计 ${count} 天报表`,
   noEarliestReport: '暂无最早日报',

@@ -112,6 +112,9 @@ export function ReportsPage() {
   const totalDispatches = totals.running + totals.success + totals.fail;
   const latestDay = data[0]?.triggerDay ? formatLocalDay(data[0].triggerDay) : '-';
   const earliestDay = data.length > 0 && data.at(-1)?.triggerDay ? formatLocalDay(data.at(-1)!.triggerDay) : '-';
+  const latestDispatches = latestReport ? latestReport.runningCount + latestReport.sucCount + latestReport.failCount : 0;
+  const earliestReport = data.length > 0 ? data.at(-1) : undefined;
+  const earliestDispatches = earliestReport ? earliestReport.runningCount + earliestReport.sucCount + earliestReport.failCount : 0;
   const maxCount = Math.max(1, ...data.flatMap((item) => [item.runningCount, item.sucCount, item.failCount]));
   const latestChunk = logChunks.at(-1);
   const logContent = logChunks
@@ -251,6 +254,9 @@ export function ReportsPage() {
                 ? t.runningSuccessFailSummary(latestReport.runningCount, latestReport.sucCount, latestReport.failCount)
                 : t.noLatestReport}
             </Typography.Text>
+            {latestReport ? (
+              <Typography.Text type="secondary">{t.dispatchTotalSummary(latestDispatches)}</Typography.Text>
+            ) : null}
           </Card>
         </Col>
         <Col span={12}>
@@ -261,6 +267,9 @@ export function ReportsPage() {
                 ? t.totalReportDays(data.length)
                 : t.noEarliestReport}
             </Typography.Text>
+            {earliestReport ? (
+              <Typography.Text type="secondary">{t.dispatchTotalSummary(earliestDispatches)}</Typography.Text>
+            ) : null}
           </Card>
         </Col>
       </Row>
