@@ -320,6 +320,14 @@ export function JobsPage() {
             { title: '运行模式', dataIndex: 'glueType' },
             { title: '备注', dataIndex: 'glueRemark' },
             {
+              title: '源码摘要',
+              render: (_, record) => (
+                <Typography.Text ellipsis={{ tooltip: record.glueSource || '无源码' }}>
+                  {record.glueSource || '无源码'}
+                </Typography.Text>
+              )
+            },
+            {
               title: '操作',
               render: (_, record) => (
                 <Button
