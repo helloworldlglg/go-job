@@ -2766,11 +2766,21 @@ describe('UsersPage', () => {
   it('submits a new user with selected executor permissions', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/api/users') {
-        return {
-          data: {
-            data: [{ id: 1, username: 'admin', role: 1, permission: '' }]
-          }
-        };
+        const userListCallCount = getSpy.mock.calls.filter(([calledUrl]) => calledUrl === '/api/users').length;
+        return userListCallCount >= 2
+          ? {
+              data: {
+                data: [
+                  { id: 1, username: 'admin', role: 1, permission: '' },
+                  { id: 11, username: 'new-user', role: 0, permission: '2,5' }
+                ]
+              }
+            }
+          : {
+              data: {
+                data: [{ id: 1, username: 'admin', role: 1, permission: '' }]
+              }
+            };
       }
       if (url === '/api/job-groups') {
         return {
@@ -2816,6 +2826,10 @@ describe('UsersPage', () => {
     });
     await waitFor(() => expect(getSpy.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(2));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新增用户' })).not.toBeInTheDocument());
+    const newRow = await screen.findByRole('row', { name: /new-user/ });
+    expect(within(newRow).getByText('普通用户')).toBeInTheDocument();
+    expect(within(newRow).getByText('执行器 A (#2)')).toBeInTheDocument();
+    expect(within(newRow).getByText('执行器 B (#5)')).toBeInTheDocument();
   });
 
   it('shows backend validation message when saving a user fails', async () => {
