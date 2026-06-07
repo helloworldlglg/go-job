@@ -536,6 +536,31 @@ paths:
                 $ref: "#/components/schemas/EnvelopeJobLogList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/logs/clear:
+    post:
+      summary: Clear logs by retention strategy
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClearLogsRequest"
+      responses:
+        "200":
+          description: Logs cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/logs/{id}/rolling:
     get:
       summary: Read rolling log chunk
@@ -569,6 +594,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeJobLog"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/logs/{id}/kill:
+    post:
+      summary: Terminate a running log execution
+      security:
+        - bearerAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/PathID"
+      responses:
+        "200":
+          description: Log terminated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeBoolean"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1269,6 +1315,18 @@ components:
         addressList:
           type: string
           description: Optional executor addresses for this manual trigger, separated by commas, semicolons, or newlines.
+    ClearLogsRequest:
+      type: object
+      required: [jobGroup, jobId, type]
+      properties:
+        jobGroup:
+          type: integer
+          format: int64
+        jobId:
+          type: integer
+          format: int64
+        type:
+          type: integer
     RegistryRequest:
       type: object
       required: [registryKey, registryValue]

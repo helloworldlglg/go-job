@@ -308,15 +308,11 @@ export function streamRollingLog(id: number, fromLineNum = 1) {
 }
 
 export async function killLog(id: number) {
-  await api.post('/joblog/logKill', new URLSearchParams({ id: String(id) }));
+  await api.post(`/api/logs/${id}/kill`);
 }
 
 export async function clearLogs(params: { jobGroup: number; jobId: number; type: number }) {
-  await api.post('/joblog/clearLog', new URLSearchParams({
-    jobGroup: String(params.jobGroup),
-    jobId: String(params.jobId),
-    type: String(params.type)
-  }));
+  await api.post('/api/logs/clear', params);
 }
 
 export async function listReports(): Promise<LogReport[]> {
