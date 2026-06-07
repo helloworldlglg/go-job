@@ -882,7 +882,17 @@ func (h Handler) rollingLogByRequestID(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(400).JSON(fiber.Map{"code": 400, "msg": "logId 必填"})
 	}
-	return h.rollingLogID(c, id)
+	chunk, err := h.rollingLogChunk(id, requestLineNum(c))
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{
+		"code":        200,
+		"content":     chunk.Content,
+		"fromLineNum": chunk.FromLineNum,
+		"toLineNum":   chunk.ToLineNum,
+		"end":         chunk.End,
+	})
 }
 
 func (h Handler) rollingLogID(c *fiber.Ctx, id int64) error {

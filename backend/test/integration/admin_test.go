@@ -169,6 +169,19 @@ func TestLegacyAdminPathAliases(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("legacy rolling log: want 200 got %d", resp.StatusCode)
 	}
+	var rollingBody struct {
+		Code        int    `json:"code"`
+		Content     string `json:"content"`
+		FromLineNum int    `json:"fromLineNum"`
+		ToLineNum   int    `json:"toLineNum"`
+		End         bool   `json:"end"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&rollingBody); err != nil {
+		t.Fatal(err)
+	}
+	if rollingBody.Code != 200 || rollingBody.Content != "legacy remote log" || rollingBody.FromLineNum != 1 || rollingBody.ToLineNum != 1 || !rollingBody.End {
+		t.Fatalf("unexpected legacy rolling log response: %+v", rollingBody)
+	}
 	req, _ = http.NewRequest(http.MethodPost, "/joblog/logKill", strings.NewReader(fmt.Sprintf("id=%d", logID)))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", "Bearer "+token)
