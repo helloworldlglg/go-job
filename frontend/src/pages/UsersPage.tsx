@@ -72,6 +72,14 @@ export function UsersPage() {
     setEditingUser(undefined);
     form.resetFields();
   };
+
+  const renderPermissionSummary = (permission: string) => {
+    const ids = splitPermission(permission);
+    if (ids.length === 0) {
+      return '全部执行器';
+    }
+    return `指定 ${ids.length} 个执行器`;
+  };
   return (
     <>
       <div className="page-title">
@@ -104,8 +112,18 @@ export function UsersPage() {
         </Form>
         <Table rowKey="username" dataSource={data} columns={[
           { title: '用户 ID', dataIndex: 'id', width: 96 },
-          { title: '用户名', dataIndex: 'username' },
-          { title: '角色', dataIndex: 'role', render: (role: number) => role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag> },
+          {
+            title: '账号',
+            render: (_, record) => (
+              <Space direction="vertical" size={4}>
+                <Typography.Text>{record.username}</Typography.Text>
+                <Space wrap>
+                  {record.role === 1 ? <Tag color="blue">管理员</Tag> : <Tag>普通用户</Tag>}
+                  <Tag>{renderPermissionSummary(record.permission)}</Tag>
+                </Space>
+              </Space>
+            )
+          },
           {
             title: '执行器权限',
             dataIndex: 'permission',
