@@ -2,7 +2,7 @@ import { CodeOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Collapse, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { JobGlue, JobInfo, JobListFilters, deleteJob, getJobGlue, listJobGlueHistory, listJobs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
+import { JobGlue, JobInfo, JobListFilters, deleteJob, getJob, getJobGlue, listJobGlueHistory, listJobs, previewNextTriggerTimes, saveJob, saveJobGlue, startJob, stopJob, triggerJob } from '../api/admin';
 import { getErrorMessage } from '../lib/api-error';
 
 const jobDefaults: Partial<JobInfo> = {
@@ -42,6 +42,10 @@ export function JobsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
     onError: (error) => message.error(getErrorMessage(error, '保存任务失败'))
   });
+  const loadJobMutation = useMutation({
+    mutationFn: getJob,
+    onError: (error) => message.error(getErrorMessage(error, '加载任务详情失败'))
+  });
   const glueMutation = useMutation({
     mutationFn: (values: Pick<JobGlue, 'glueType' | 'glueSource' | 'glueRemark'>) => saveJobGlue(glueJobID, values),
     onSuccess: () => {
@@ -80,6 +84,14 @@ export function JobsPage() {
   });
   const openEditor = (job?: JobInfo) => {
     setEditingJob(job ?? null);
+    form.setFieldsValue({ ...jobDefaults, ...job });
+    setNextTriggerTimes([]);
+    previewMutation.reset();
+    setOpen(true);
+  };
+  const openEditorByID = async (id: number) => {
+    const job = await loadJobMutation.mutateAsync(id);
+    setEditingJob(job);
     form.setFieldsValue({ ...jobDefaults, ...job });
     setNextTriggerTimes([]);
     previewMutation.reset();
@@ -214,7 +226,7 @@ export function JobsPage() {
           },
           { title: '操作', render: (_, record) => (
             <Space wrap>
-              <Button type="link" onClick={() => openEditor(record)}>编辑</Button>
+              <Button type="link" loading={loadJobMutation.isPending && loadJobMutation.variables === record.id} onClick={() => record.id && openEditorByID(record.id)}>编辑</Button>
               {record.triggerStatus === 1 ? (
                 <Popconfirm title="停止任务" onConfirm={() => record.id && stopMutation.mutate(record.id, { onSuccess: () => message.success('已停止') })}>
                   <Button type="link">停止</Button>
@@ -237,7 +249,7 @@ export function JobsPage() {
         title="新增 / 编辑任务"
         open={open}
         width={760}
-        confirmLoading={mutation.isPending}
+        confirmLoading={mutation.isPending || loadJobMutation.isPending}
         onCancel={() => {
           setOpen(false);
           setEditingJob(null);

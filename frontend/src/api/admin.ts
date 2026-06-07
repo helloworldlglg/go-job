@@ -178,6 +178,11 @@ export async function listJobs(filters?: JobListFilters): Promise<JobInfo[]> {
   return unwrapListData<JobInfo>(data);
 }
 
+export async function getJob(id: number): Promise<JobInfo> {
+  const { data } = await api.get(`/api/jobs/${id}`);
+  return unwrapItemData<JobInfo>(data);
+}
+
 export async function saveJob(job: JobInfo) {
   await api.post('/api/jobs', job);
 }
