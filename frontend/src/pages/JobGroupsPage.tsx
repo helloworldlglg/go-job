@@ -97,6 +97,21 @@ export function JobGroupsPage() {
           { title: '名称', dataIndex: 'title' },
           { title: '地址类型', dataIndex: 'addressType', render: (value: number) => renderAddressType(value) },
           {
+            title: '地址摘要',
+            render: (_, record) => {
+              const registryAddresses = splitAddresses(record.registryList);
+              const manualAddresses = splitAddresses(record.addressList);
+              return (
+                <Space direction="vertical" size={4}>
+                  <Typography.Text type="secondary">{`注册 ${registryAddresses.length} / 手动 ${manualAddresses.length}`}</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {record.addressType === 1 ? '当前以手动地址为主' : '当前以自动注册为主'}
+                  </Typography.Text>
+                </Space>
+              );
+            }
+          },
+          {
             title: '在线节点',
             render: (_, record) => {
               const addresses = collectOnlineAddresses(record);
