@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: dev test backend-test frontend-test frontend-e2e docker-build backend-run frontend-run migrate
+.PHONY: dev test backend-test frontend-test frontend-e2e docker-build backend-run frontend-run migrate migrate-down
 
 dev:
 	@echo "启动开发环境: backend + frontend"
@@ -35,3 +35,6 @@ frontend-run:
 
 migrate:
 	cd backend && go run ./cmd/migrate up
+
+migrate-down:
+	cd backend && go run ./cmd/migrate down

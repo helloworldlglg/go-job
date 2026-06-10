@@ -8,6 +8,32 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /:
+    get:
+      summary: Legacy dashboard entry
+      description: Upstream-compatible index dashboard summary. Browser/front-end deployments may serve the modern React app at the same route, while legacy JSON clients can read the four XXL-JOB index counters from `data` or `content`. Log counters come from `xxl_job_log_report` totals, and `executorCount` is the de-duplicated executor address count from stored `xxl_job_group.address_list` rows rather than live registry hydration or the number of executor groups.
+      responses:
+        "200":
+          description: Legacy dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyDashboard"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /dashboard:
+    get:
+      summary: Legacy dashboard page entry
+      description: Upstream v3.4 dashboard alias. It returns the same legacy dashboard counter envelope as `/` for JSON clients; browser/front-end deployments may still route to the modern React dashboard.
+      responses:
+        "200":
+          description: Legacy dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyDashboard"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /healthz:
     get:
       summary: Liveness probe
@@ -55,6 +81,47 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /auth/login:
+    get:
+      summary: Legacy login page entry
+      description: Browser requests are redirected to the modern `/login` route. When a valid bearer/`go_job_token`/query token or legacy `xxl_job_login_token` cookie is already present, the endpoint follows the upstream login-check behavior and redirects to `/`. JSON clients receive a compatibility wrapper with `data.path=/login` or `/`.
+      security: []
+      responses:
+        "200":
+          description: Legacy page entry JSON wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyPageEntry"
+        "302":
+          description: Redirect to the modern login route, or `/` when already authenticated
+  /auth/doLogin:
+    post:
+      summary: Legacy login
+      description: Upstream-compatible login alias. Accepts `userName` or `username` plus `password`; legacy form/query field `ifRemember=on` sets the upstream `xxl_job_login_token` HttpOnly cookie with `Integer.MAX_VALUE`-second max-age, while unchecked remember uses a browser-session legacy cookie. The cookie value is the XXL-SSO URL-safe Base64 JSON token containing user id and a per-login signature; only the signature is stored in `xxl_job_user.token` and legacy Admin routes validate it against the database. The handler also keeps issuing the modern `go_job_token` session cookie for local React/API compatibility. Password verification accepts both local bcrypt hashes and imported/upstream-written v3.4 SHA-256 user hashes; modern `/api/*` password writes keep bcrypt, while legacy `/user/*` and `/auth/updatePwd` write SHA-256 hex like upstream. Success returns the upstream v3.4 Response fields `code=200,msg=Success,data=null`. Invalid legacy credentials follow upstream Response style with HTTP 200 and JSON `code=500,data=null`; blank username or password returns `msg=账号或密码为空`, and invalid user or password returns `msg=账号或密码错误`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login success or legacy business failure
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeLegacyAuthSuccess"
+                  - $ref: "#/components/schemas/EnvelopeLegacyLoginFailure"
   /api/auth/logout:
     post:
       summary: Logout
@@ -72,6 +139,32 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /auth/logout:
+    post:
+      summary: Legacy logout
+      description: Upstream-compatible logout alias. It does not require an active login; when `xxl_job_login_token` is present and parseable, the corresponding `xxl_job_user.token` signature is cleared to an empty string, then the legacy cookie is removed. Missing cookies return `code=200,msg=Success`; invalid legacy tokens return the upstream-style business failure while still clearing the cookie. The handler also clears the local `go_job_token` compatibility cookie.
+      security: []
+      responses:
+        "200":
+          description: Logout success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyAuthSuccess"
+  /errorpage:
+    get:
+      summary: Legacy error page entry
+      description: Browser requests are redirected to `/403`. JSON clients receive a compatibility wrapper with the modern route.
+      security: []
+      responses:
+        "200":
+          description: Legacy page entry JSON wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyPageEntry"
+        "302":
+          description: Redirect to the modern error route
   /api/me:
     get:
       summary: Get current user
@@ -173,6 +266,268 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /user/pageList:
+    get:
+      summary: Legacy user PageModel list
+      description: |
+        Upstream-compatible v3.4 user list endpoint. Requires admin access,
+        accepts `offset/pagesize` with `start/length` aliases, returns
+        `code=200,data.total,data.data`, and retains root-level
+        `recordsTotal`, `recordsFiltered`, and `rows` for older table clients.
+        User rows use the upstream column set `id/username/password/token/role/permission`:
+        the password hash is sanitized to `null`, `token` is retained like v3.4,
+        and local-only `createdAt/updatedAt` fields are omitted.
+      parameters:
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: pagesize
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: start
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: length
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: username
+          schema:
+            type: string
+        - in: query
+          name: role
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Legacy user page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesUserPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Legacy user PageModel list
+      description: Same response as `GET /user/pageList`, accepting filters from JSON, form, or query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                username:
+                  type: string
+                role:
+                  type: integer
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                username:
+                  type: string
+                role:
+                  type: integer
+      responses:
+        "200":
+          description: Legacy user page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesUserPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /user/loadById:
+    get:
+      summary: Legacy user detail
+      description: |
+        Local compatibility detail wrapper for legacy clients. Upstream v3.4
+        exposes `loadById` at the mapper layer but not as a `JobUserController`
+        route; this endpoint returns the same sanitized legacy user row shape as
+        `/user/pageList` and mirrors it to both `data` and `content`.
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Legacy user detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Legacy user detail
+      description: Same response as `GET /user/loadById`, accepting `id` from JSON, form, or query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: Legacy user detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /user/add:
+    post:
+      summary: Legacy create user
+      description: Upstream-compatible legacy create alias. `/user/insert` is the v3.4 path and `/user/add` remains as an older compatibility alias; both force create semantics even if an `id` field is submitted. Runtime accepts the same JSON, form, or query parameters via GET/POST-style legacy `@RequestMapping` calls. Success returns `code=200,msg=Success,data=null` and omits `content`; validation failures such as missing username/password, length violations, or duplicate username return HTTP 200 with `code=500,msg=<upstream message>`. The modern `POST /api/users` path keeps the richer mutation envelope.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserSaveRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/UserSaveRequest"
+      responses:
+        "200":
+          description: User created or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /user/insert:
+    $ref: "#/paths/~1user~1add"
+  /user/update:
+    post:
+      summary: Legacy update user
+      description: Upstream-compatible legacy user update. Requires `id`, keeps the stored `username` unchanged, checks the submitted username against the current login like v3.4, and updates only `password` when non-empty plus `role` and `permission`; password is optional on update. Runtime accepts the same JSON, form, or query parameters via GET/POST-style legacy `@RequestMapping` calls. Success returns `code=200,msg=Success,data=null` and omits `content`; business failures return HTTP 200 with `code=500,msg=<upstream message>`. The modern `/api/users` save path keeps its richer user save behavior.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserSaveRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/UserSaveRequest"
+      responses:
+        "200":
+          description: User updated or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /user/remove:
+    post:
+      summary: Legacy remove user
+      description: Older alias of upstream v3.4 `/user/delete`; accepts exactly one `id`, `ids`, or `ids[]` value from JSON, form, or query parameters, and the runtime accepts GET/POST-style legacy `@RequestMapping` calls. Success and already-missing rows return `code=200,msg=Success,data=null` and omit `content`; missing or multiple ids and current-login deletion attempts return HTTP 200 with `code=500,msg=<upstream message>`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: User removed or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /user/delete:
+    $ref: "#/paths/~1user~1remove"
+  /user:
+    get:
+      summary: Legacy user page entry
+      description: Browser requests are redirected to the modern `/users` route. JSON clients receive a compatibility wrapper with `data.path=/users`. Requires admin access.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Legacy page entry JSON wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyPageEntry"
+        "302":
+          description: Redirect to the modern users route
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/profile/password:
     post:
       summary: Change current user password
@@ -194,6 +549,58 @@ paths:
                 $ref: "#/components/schemas/EnvelopeEntityMutation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /user/updatePwd:
+    post:
+      summary: Legacy current user password change
+      description: Upstream-compatible legacy alias for changing the current user's password. Requires the current password in `oldPassword`; accepts JSON or form fields. The legacy path checks `oldPassword` emptiness after trimming but verifies the raw submitted old password value like upstream v3.4, while trimming only the new `password` before SHA-256 write. Success returns `code=200,msg=Success,data=null` and omits `content`; legacy validation failures return HTTP 200 with `code=500,msg=<upstream message>`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyUpdatePasswordRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyUpdatePasswordRequest"
+      responses:
+        "200":
+          description: Password changed or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /auth/updatePwd:
+    post:
+      summary: Legacy auth current user password change
+      description: Upstream v3.4-compatible password change path under `LoginController`. It reuses the legacy `oldPassword/password` payload from JSON, form, or query parameters, accepts GET/POST-style legacy `@RequestMapping` calls, checks `oldPassword` emptiness after trimming but verifies the raw submitted old password value, trims only the new `password` before SHA-256 write, does not require the modern CSRF header, and returns upstream-style `Response` bodies with `code=200,msg=Success,data=null` and no `content` on success.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyUpdatePasswordRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyUpdatePasswordRequest"
+      responses:
+        "200":
+          description: Password changed or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -285,6 +692,276 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /jobgroup:
+    get:
+      summary: Legacy executor group page entry
+      description: Browser requests are redirected to the modern `/job-groups` route. JSON clients receive a compatibility wrapper with `data.path=/job-groups`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Legacy page entry JSON wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyPageEntry"
+        "302":
+          description: Redirect to the modern executor group route
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobgroup/pageList:
+    get:
+      summary: Legacy executor group PageModel list
+      description: |
+        Upstream-compatible v3.4 executor group list endpoint. Requires admin
+        access, accepts `offset/pagesize` with `start/length` aliases, returns
+        `code=200,data.total,data.data`, and retains root-level `recordsTotal`,
+        `recordsFiltered`, and `rows` for older table clients. Legacy rows use
+        the upstream `XxlJobGroup` field set `id/appname/title/addressType/addressList/updateTime/registryList`;
+        local-only modern aliases such as `appName`, `registryListCsv`,
+        `createdAt`, and `updatedAt` are omitted. `registryList` is derived only
+        from the stored `addressList` snapshot; the registry monitor refreshes
+        that snapshot for `addressType=0` groups from active `EXECUTOR`
+        registrations. Live registry hydration is reserved for modern
+        `/api/job-groups`.
+      parameters:
+        - in: query
+          name: offset
+          schema:
+            type: integer
+        - in: query
+          name: pagesize
+          schema:
+            type: integer
+        - in: query
+          name: start
+          schema:
+            type: integer
+        - in: query
+          name: length
+          schema:
+            type: integer
+        - in: query
+          name: appname
+          schema:
+            type: string
+        - in: query
+          name: appName
+          schema:
+            type: string
+        - in: query
+          name: title
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Legacy executor group page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesJobGroupPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Legacy executor group PageModel list
+      description: Same response as `GET /jobgroup/pageList`, accepting filters from JSON, form, or query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                appname:
+                  type: string
+                appName:
+                  type: string
+                title:
+                  type: string
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                appname:
+                  type: string
+                appName:
+                  type: string
+                title:
+                  type: string
+      responses:
+        "200":
+          description: Legacy executor group page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesJobGroupPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobgroup/loadById:
+    get:
+      summary: Legacy executor group detail
+      description: |
+        Requires login but does not apply the modern executor permission filter,
+        matching upstream v3.4's non-admin legacy detail path. Successful
+        responses mirror the upstream-shaped executor group entity to both
+        `data` and `content`; missing rows return HTTP 200 with
+        `code=500,msg=Fail`. The legacy entity is read from the stored group row
+        and derives `registryList` from `addressList`, so active executor
+        registry rows do not change this response until `/jobgroup/update`
+        refreshes the stored snapshot.
+      parameters:
+        - in: query
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Legacy executor group detail or business failure
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeLegacyJobGroup"
+                  - $ref: "#/components/schemas/ReturnT"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Legacy executor group detail
+      description: Same response as `GET /jobgroup/loadById`, accepting `id` from JSON, form, or query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: Legacy executor group detail or business failure
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeLegacyJobGroup"
+                  - $ref: "#/components/schemas/ReturnT"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /jobgroup/save:
+    post:
+      summary: Legacy create executor group
+      description: Legacy alias that now follows upstream v3.4 `Response` semantics. Runtime accepts the same JSON, form, or query parameters via GET/POST-style legacy `@RequestMapping` calls. Success returns `code=200,msg=Success,data=null` and omits `content`, without the modern mutation payload; validation failures return HTTP 200 with `code=500,msg=<reason>`. For manual addresses, the submitted `addressList` CSV is validated only by rejecting blank comma-separated segments and is persisted without rewriting the original CSV string; unlike the modern API, legacy save does not require HTTP/HTTPS URL schemes. Upstream v3.4 clients should call `/jobgroup/insert`; `/jobgroup/save` remains as an older compatibility alias.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobGroupSaveRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobGroupSaveRequest"
+      responses:
+        "200":
+          description: Executor group created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobgroup/insert:
+    $ref: "#/paths/~1jobgroup~1save"
+  /jobgroup/update:
+    post:
+      summary: Legacy update executor group
+      description: Legacy update endpoint following upstream v3.4 `Response` semantics. Runtime accepts the same JSON, form, or query parameters via GET/POST-style legacy `@RequestMapping` calls. Success returns `code=200,msg=Success,data=null` and omits `content`; validation failures, missing id, or missing row return HTTP 200 with `code=500`. When `addressType=0`, the stored address list is refreshed from the current active registry snapshot like upstream; if no active address exists, the local non-null schema persists an empty stored address value. Any non-zero legacy `addressType` is treated as manual address mode, where the submitted `addressList` CSV is validated only by rejecting blank comma-separated segments and saved without normalization or HTTP/HTTPS URL scheme enforcement.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobGroupSaveRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobGroupSaveRequest"
+      responses:
+        "200":
+          description: Executor group updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobgroup/remove:
+    post:
+      summary: Legacy remove executor group
+      description: Older alias of upstream v3.4 `/jobgroup/delete`; accepts exactly one `id`, `ids`, or `ids[]` value from JSON, form, or query parameters, accepts GET/POST-style legacy `@RequestMapping` calls, treats an already-missing group as a successful delete like upstream, and returns `code=200,msg=Success,data=null` with no `content` on success. Groups that still have jobs or deleting the final group return HTTP 200 with `code=500`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: Executor group removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobgroup/delete:
+    $ref: "#/paths/~1jobgroup~1remove"
   /api/jobs:
     get:
       summary: List jobs
@@ -346,16 +1023,16 @@ paths:
   /api/jobs/next-trigger-times:
     get:
       summary: Preview next five trigger times
-      description: The current handler resolves `scheduleType` and `scheduleConf` via the shared request-value helper, so both query parameters and form-encoded fields are accepted.
+      description: The current handler resolves `scheduleType` and `scheduleConf` via the shared request-value helper, so both query parameters and form-encoded fields are accepted. Empty `scheduleType` or `scheduleConf` returns a successful empty array.
       parameters:
         - in: query
           name: scheduleType
-          required: true
+          required: false
           schema:
             type: string
         - in: query
           name: scheduleConf
-          required: true
+          required: false
           schema:
             type: string
       responses:
@@ -458,6 +1135,7 @@ paths:
   /api/jobs/{id}/glue/history:
     get:
       summary: List GLUE history
+      description: Successful responses mirror the recent GLUE history rows to both `data` and legacy-compatible `content`, ordered by newest version first.
       parameters:
         - $ref: "#/components/parameters/PathID"
       responses:
@@ -473,9 +1151,95 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /jobcode:
+    get:
+      summary: Legacy GLUE editor data
+      description: JSON compatibility wrapper for the upstream `/jobcode?jobId=...` page entry. It returns the current job, latest GLUE source, and recent GLUE history instead of rendering the legacy template. Missing or unknown job ids return HTTP 200 with `code=500,msg=任务ID非法`; BEAN-mode jobs return HTTP 200 with `code=500,msg=该任务非GLUE模式`; job-group permission failures return HTTP 200 with `code=500,msg=权限拦截`, matching legacy controller business-failure semantics.
+      parameters:
+        - in: query
+          name: jobId
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Legacy GLUE editor data or upstream-style business failure
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeLegacyJobCode"
+                  - $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Legacy GLUE editor data
+      description: Same response as `GET /jobcode`, accepting `jobId` from JSON, form, or query parameters. Missing/unknown job ids, BEAN-mode jobs, and permission failures are returned as upstream-style HTTP 200 business failures.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jobId]
+              properties:
+                jobId:
+                  type: integer
+                  format: int64
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [jobId]
+              properties:
+                jobId:
+                  type: integer
+                  format: int64
+      responses:
+        "200":
+          description: Legacy GLUE editor data or upstream-style business failure
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeLegacyJobCode"
+                  - $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /jobcode/save:
+    post:
+      summary: Legacy save GLUE source
+      description: Upstream-compatible GLUE source save endpoint. Accepts `id` or `jobId` plus GLUE fields from JSON, form, or query parameters, and runtime accepts GET/POST-style legacy `@RequestMapping` calls. Success returns `code=200,msg=Success,data=null` and omits `content`; validation failures such as empty source, invalid remark length, missing job id, or job-group permission failures return HTTP 200 with `code=500,msg=<upstream message>`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/JobGlueSaveRequest"
+                - $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/JobGlueSaveRequest"
+                - $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: GLUE source saved or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/jobs/{id}/start:
     post:
       summary: Start job schedule
+      description: Computes the next trigger time before enabling scheduling. Jobs with `scheduleType=NONE` or invalid schedule configuration return 400.
       security:
         - bearerAuth: []
           csrfToken: []
@@ -488,6 +1252,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeJobStatus"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
         "401":
@@ -497,6 +1263,7 @@ paths:
   /api/jobs/{id}/stop:
     post:
       summary: Stop job schedule
+      description: Disables scheduling and clears `trigger_last_time` / `trigger_next_time`; the response reports `data.triggerNextTime=0`.
       security:
         - bearerAuth: []
           csrfToken: []
@@ -518,6 +1285,7 @@ paths:
   /api/jobs/{id}/trigger:
     post:
       summary: Trigger job immediately
+      description: Modern manual trigger endpoint. It keeps the rich Go response with immediate `logId/logIds` for UI follow-up, while the executor `/run` submission is dispatched through the shared upstream-style trigger dispatcher used by cron, retry, and parent-child triggers. Persisted `triggerMsg` follows the XXL-JOB v3.4 trigger detail shape with trigger type, admin address, registry mode/list, route and block strategy, timeout, retry count, route diagnostics, and run result.
       security:
         - bearerAuth: []
           csrfToken: []
@@ -542,9 +1310,409 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /jobinfo:
+    get:
+      summary: Legacy job page entry
+      description: Browser requests are redirected to the modern `/jobs` route. JSON clients receive a compatibility wrapper with `data.path=/jobs`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Legacy page entry JSON wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyPageEntry"
+        "302":
+          description: Redirect to the modern jobs route
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /jobinfo/pageList:
+    get:
+      summary: Legacy job PageModel list
+      description: Upstream-compatible v3.4 job list endpoint. Accepts `offset/pagesize` with `start/length` aliases and `jobGroup`, `triggerStatus`, `jobDesc`, `executorHandler`, and `author` filters from query or form data. Legacy non-admin callers must submit a positive permitted `jobGroup`; missing, `0`, `-1`, or unauthorized groups return HTTP 200 with `code=500,msg=权限拦截`, matching the upstream selected-executor permission check. Rows expose the upstream `XxlJobInfo` field set with `addTime` and `updateTime`; modern-only `createdAt` and `updatedAt` aliases are omitted from this legacy row shape. Returns `code=200,data.total,data.data`, mirrors the page model to `content`, and retains root-level `recordsTotal`, `recordsFiltered`, and `rows` for older table clients.
+      parameters:
+        - in: query
+          name: offset
+          schema:
+            type: integer
+        - in: query
+          name: pagesize
+          schema:
+            type: integer
+        - in: query
+          name: start
+          schema:
+            type: integer
+        - in: query
+          name: length
+          schema:
+            type: integer
+        - in: query
+          name: jobGroup
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: triggerStatus
+          schema:
+            type: integer
+        - in: query
+          name: jobDesc
+          schema:
+            type: string
+        - in: query
+          name: executorHandler
+          schema:
+            type: string
+        - in: query
+          name: author
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Legacy job page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesJobPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Legacy job PageModel list
+      description: Same response as `GET /jobinfo/pageList`, accepting filters from form or query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                jobGroup:
+                  type: integer
+                  format: int64
+                triggerStatus:
+                  type: integer
+                jobDesc:
+                  type: string
+                executorHandler:
+                  type: string
+                author:
+                  type: string
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                jobGroup:
+                  type: integer
+                  format: int64
+                triggerStatus:
+                  type: integer
+                jobDesc:
+                  type: string
+                executorHandler:
+                  type: string
+                author:
+                  type: string
+      responses:
+        "200":
+          description: Legacy job page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesJobPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobinfo/add:
+    post:
+      summary: Legacy create job
+      description: Upstream-compatible legacy create alias. `/jobinfo/insert` is the v3.4 path and `/jobinfo/add` remains as an older compatibility alias; both force create semantics even if an `id` field is submitted. Runtime accepts the same JSON, form, or query parameters via GET/POST-style legacy `@RequestMapping` calls. Legacy create stores `executorParam` exactly as submitted while still trimming `executorHandler`, matching upstream `XxlJobServiceImpl.add`; it also stores `glueUpdatetime` for every new row, preserves submitted `glueSource`/`glueRemark` text, and only removes carriage returns from `GLUE_SHELL` source, matching upstream current-field handling. Success returns HTTP 200 with `code=200,msg=Success,data=<newJobId string>` and no `content` mirror, matching upstream `Response<String>`. Business validation failures return HTTP 200 with `code=500,msg=<reason>`; job-group permission failures return HTTP 200 with `code=500,msg=权限拦截`; legacy create follows upstream zh_CN validation messages such as `请选择执行器`, `请输入任务描述`, `请输入负责人`, `调度类型非法`, `Cron非法`, `运行模式非法`, `请输入JobHandler`, `路由策略非法`, `调度过期策略非法`, and `阻塞处理策略非法`. Child task validation failures use upstream messages such as `子任务ID(<id>)不存在`, `子任务ID(<id>)权限拦截`, or `子任务ID(<id>)非法`. Modern `POST /api/jobs` keeps the richer mutation envelope and HTTP 403 permission response.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSaveRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobSaveRequest"
+      responses:
+        "200":
+          description: Job created or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /jobinfo/insert:
+    $ref: "#/paths/~1jobinfo~1add"
+  /jobinfo/update:
+    post:
+      summary: Legacy update job
+      description: Upstream-compatible legacy update alias. Requires an existing `id`; when an already-running job changes schedule configuration, the next trigger time is recalculated. Runtime accepts the same JSON, form, or query parameters via GET/POST-style legacy `@RequestMapping` calls. Legacy update persists `executorParam` exactly as submitted while still trimming `executorHandler`, matching upstream `XxlJobServiceImpl.update`; it also preserves the stored `glueType`, `glueSource`, `glueRemark`, and `glueUpdatetime`; GLUE runtime/source edits continue through `/jobcode/save`. Success returns HTTP 200 with `code=200,msg=Success,data=null`, omits `content`, and has no modern mutation payload. Business validation failures return HTTP 200 with `code=500,msg=<reason>`; job-group permission failures return HTTP 200 with `code=500,msg=权限拦截`; legacy update follows upstream zh_CN validation order/messages for non-child fields, including `请输入任务描述`, `请输入负责人`, `调度类型非法`, `Cron非法`, `路由策略非法`, `调度过期策略非法`, `阻塞处理策略非法`, `执行器非法`, and `任务ID不存在`. Child task validation failures use upstream messages such as `子任务ID(<id>)不存在`, `子任务ID(<id>)权限拦截`, or `子任务ID(<id>)非法`. Modern `POST /api/jobs` keeps the richer mutation envelope and HTTP 403 permission response.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSaveRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/JobSaveRequest"
+      responses:
+        "200":
+          description: Job updated or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /jobinfo/remove:
+    post:
+      summary: Legacy remove job
+      description: Older alias of upstream v3.4 `/jobinfo/delete`; accepts exactly one `id`, `ids`, or `ids[]` value from JSON, form, or query parameters, and runtime accepts GET/POST-style legacy `@RequestMapping` calls. Missing, invalid, or multi-selected ids return HTTP 200 with `code=500,msg=请选择一条数据`; successful deletes, including missing job ids, return `code=200,msg=Success,data=null` and omit `content` to match upstream legacy delete behavior. Legacy delete bypasses the modern child-reference guard to match upstream behavior. Business failures return HTTP 200 with `code=500,msg=<reason>`. The modern `DELETE /api/jobs/{id}` path still rejects jobs referenced by another job's `childJobId`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: Job removed or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobinfo/delete:
+    $ref: "#/paths/~1jobinfo~1remove"
+  /jobinfo/start:
+    post:
+      summary: Legacy start job schedule
+      description: Accepts exactly one `id`, `ids`, or `ids[]` value from JSON, form, or query parameters, and runtime accepts GET/POST-style legacy `@RequestMapping` calls. Missing, invalid, or multi-selected ids return HTTP 200 with `code=500,msg=请选择一条数据`, matching upstream `ids[]` single-selection validation. It follows the upstream start action by validating the schedule, enabling scheduling, and recalculating the next trigger time internally. `scheduleType=NONE` returns `当前调度类型禁止启动`; invalid schedule configuration returns `调度类型非法`; permission failures return `权限拦截`. Success returns HTTP 200 with `code=200,msg=Success,data=null` and omits `content`; business failures return HTTP 200 with `code=500,msg=<reason>`. Modern `POST /api/jobs/{id}/start` keeps the richer `data.triggerNextTime` envelope.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: Job started or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobinfo/stop:
+    post:
+      summary: Legacy stop job schedule
+      description: Accepts exactly one `id`, `ids`, or `ids[]` value from JSON, form, or query parameters, and runtime accepts GET/POST-style legacy `@RequestMapping` calls. Missing, invalid, or multi-selected ids return HTTP 200 with `code=500,msg=请选择一条数据`, matching upstream `ids[]` single-selection validation. It follows the upstream stop action by disabling scheduling and clearing trigger times. Permission failures return `权限拦截`. Success returns HTTP 200 with `code=200,msg=Success,data=null` and omits `content`; business failures return HTTP 200 with `code=500,msg=<reason>`. Modern `POST /api/jobs/{id}/stop` keeps the richer `data.triggerNextTime=0` envelope.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: Job stopped or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobinfo/trigger:
+    post:
+      summary: Legacy trigger job immediately
+      description: >-
+        Accepts `id`, `executorParam`, and `addressList` from JSON, form, or
+        query parameters, and runtime accepts GET/POST-style legacy
+        `@RequestMapping` calls. To mirror upstream `@RequestParam` requiredness,
+        `executorParam` and `addressList` must be present, but empty string
+        values are valid and are passed through; `executorParam` presence
+        overrides the job's saved executor parameters for this manual trigger
+        while preserving submitted whitespace, matching upstream `@RequestParam`
+        and `JobTrigger.trigger` behavior.
+        Trigger address selection uses the stored `xxl_job_group.address_list`
+        snapshot like upstream `XxlJobGroup.getRegistryList()`; live registry
+        rows only affect automatic groups after the registry monitor refreshes
+        that stored snapshot. A non-empty request `addressList` temporarily
+        covers the stored list for this manual trigger.
+        The `/run` submission is dispatched through the shared upstream-style
+        trigger dispatcher used by cron, retry, and parent-child triggers. The
+        result is written to `triggerCode/triggerMsg` with XXL-JOB-style trigger
+        details, including trigger type, registry mode/list, route and block
+        strategy, timeout, retry count, route diagnostics, and run result;
+        final execution completion is written later by executor callback to
+        `handleCode/handleMsg`. Legacy success returns HTTP 200 with
+        `code=200,msg=Success,data=null`, omits `content`, and does not expose `logId`; modern
+        `POST /api/jobs/{id}/trigger` keeps the richer trigger result envelope.
+        Permission failures return `权限拦截`; other business failures return HTTP
+        200 with `code=500,msg=<reason>`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/LegacyIDRequest"
+                - $ref: "#/components/schemas/TriggerJobRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/LegacyIDRequest"
+                - $ref: "#/components/schemas/TriggerJobRequest"
+      responses:
+        "200":
+          description: Job triggered or legacy business failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /jobinfo/nextTriggerTime:
+    get:
+      summary: Legacy preview next five trigger times
+      description: >-
+        Accepts `scheduleType` and `scheduleConf`, calculates the next five schedule fire times, and mirrors the resulting time strings to both `data` and upstream-style `content`. Empty `scheduleType` or `scheduleConf` returns a successful empty array. Legacy preview follows upstream `ScheduleTypeEnum.match(..., NONE)` boundaries: only exact `CRON` and `FIX_RATE` generate times; `FIX_RATE` results round up to the next whole second when the interval result contains milliseconds; `NONE`, unknown values, lowercase values, and `FIX_DELAY` return a successful empty array. Invalid non-empty `CRON` or `FIX_RATE` configuration returns HTTP 200 with `code=500,msg=调度类型非法...`, matching upstream legacy `Response.ofFail`.
+      parameters:
+        - in: query
+          name: scheduleType
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: scheduleConf
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Previewed trigger times or legacy business failure
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeStringList"
+                  - $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Legacy preview next five trigger times
+      description: Same response as `GET /jobinfo/nextTriggerTime`, accepting fields from JSON, form, or query parameters; empty `scheduleType` or `scheduleConf` returns a successful empty array, non-computable legacy types return a successful empty array, and invalid non-empty `CRON` or `FIX_RATE` input returns upstream-style `Response.ofFail`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduleType, scheduleConf]
+              properties:
+                scheduleType:
+                  type: string
+                scheduleConf:
+                  type: string
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [scheduleType, scheduleConf]
+              properties:
+                scheduleType:
+                  type: string
+                scheduleConf:
+                  type: string
+      responses:
+        "200":
+          description: Previewed trigger times or legacy business failure
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeStringList"
+                  - $ref: "#/components/schemas/ReturnT"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/logs:
     get:
       summary: List job logs
+      description: Applies access control, filters, ordering, and legacy pageList counts in SQL instead of truncating to a fixed in-memory recent-log window.
       parameters:
         - in: query
           name: jobGroup
@@ -586,10 +1754,137 @@ paths:
                 $ref: "#/components/schemas/EnvelopeJobLogList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /joblog:
+    get:
+      summary: Legacy job log page entry
+      description: Browser requests are redirected to the modern `/logs` route. JSON clients receive a compatibility wrapper with `data.path=/logs`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Legacy page entry JSON wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyPageEntry"
+        "302":
+          description: Redirect to the modern logs route
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /joblog/pageList:
+    get:
+      summary: Legacy job log PageModel list
+      description: Upstream-compatible v3.4 job log list endpoint. Accepts `offset/pagesize` with `start/length` aliases and only the upstream `jobGroup`, `jobId`, `logStatus`, and `filterTime` filters from query or form data; local modern filters such as `triggerCode`, `handleCode`, and `executorHandler` are ignored on this legacy path and remain available on `/api/logs`. Legacy non-admin callers must submit a positive permitted `jobGroup`; missing, `0`, `-1`, or unauthorized groups return HTTP 200 with `code=500,msg=权限拦截`, matching the upstream selected-executor permission check. The legacy SQL follows upstream by adding a `job_group` condition when `jobGroup > 0`, a `job_id` condition when `jobId > 0`, the trigger-time range from `filterTime`, and the upstream `logStatus` mapping. Legacy rows are ordered by `id DESC`. Returns `code=200,data.total,data.data`, mirrors the page model to `content`, and retains root-level `recordsTotal`, `recordsFiltered`, and `rows` for older table clients. Filters, access control, and ordering are resolved in SQL.
+      parameters:
+        - in: query
+          name: offset
+          schema:
+            type: integer
+        - in: query
+          name: pagesize
+          schema:
+            type: integer
+        - in: query
+          name: start
+          schema:
+            type: integer
+        - in: query
+          name: length
+          schema:
+            type: integer
+        - in: query
+          name: jobGroup
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: jobId
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: logStatus
+          schema:
+            type: integer
+        - in: query
+          name: filterTime
+          schema:
+            type: string
+            description: "yyyy-MM-dd HH:mm:ss - yyyy-MM-dd HH:mm:ss"
+      responses:
+        "200":
+          description: Legacy job log page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesJobLogPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Legacy job log PageModel list
+      description: Same response as `GET /joblog/pageList`, accepting upstream filters from JSON, form, or query parameters; modern-only `triggerCode`, `handleCode`, and `executorHandler` values are ignored on this legacy path.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                jobGroup:
+                  type: integer
+                  format: int64
+                jobId:
+                  type: integer
+                  format: int64
+                logStatus:
+                  type: integer
+                filterTime:
+                  type: string
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                start:
+                  type: integer
+                length:
+                  type: integer
+                offset:
+                  type: integer
+                pagesize:
+                  type: integer
+                jobGroup:
+                  type: integer
+                  format: int64
+                jobId:
+                  type: integer
+                  format: int64
+                logStatus:
+                  type: integer
+                filterTime:
+                  type: string
+      responses:
+        "200":
+          description: Legacy job log page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataTablesJobLogPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/logs/clear:
     post:
       summary: Clear logs by retention strategy
-      description: The current handler resolves `jobGroup`, `jobId`, and `type` from JSON body first-class, while also accepting equivalent query or form fields through the shared request-value helper for compatibility.
+      description: The current handler resolves `jobGroup`, `jobId`, and `type` from JSON body first-class, while also accepting equivalent query or form fields through the shared request-value helper for compatibility. Matching log rows are deleted in repeated 1000-id batches, following upstream `findClearLogIds(...,1000)` cleanup mechanics instead of issuing one large delete for all matches.
       security:
         - bearerAuth: []
           csrfToken: []
@@ -612,9 +1907,36 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /joblog/clearLog:
+    post:
+      summary: Legacy clear logs
+      description: Upstream-compatible log cleanup endpoint. Accepts `jobGroup`, `jobId`, and `type` from JSON, form, or query parameters, accepts GET/POST-style legacy `@RequestMapping` calls, requires all three fields on this legacy path, rejects `jobId < 1`, invalid cleanup types, and job-group permission failures with the upstream-style HTTP 200 business failure body (`code=500,msg=权限拦截` for permission failures), and returns `code=200,msg=Success,data=null` without `content` or the modern cleanup summary on success. The modern `/api/logs/clear` path accepts omitted `jobGroup` or `jobId` as broad-scope cleanup, keeps HTTP 403 for permission failures, and retains the rich cleanup summary. Cleanup types 1..4 delete rows with an inclusive upstream cutoff (`trigger_time <= cutoff`). Cleanup types 5..8 keep the most recent rows by `trigger_time desc`, matching upstream retention semantics. Matching rows are cleared through repeated 1000-id batches like upstream `findClearLogIds(...,1000)` plus `clearLog(ids)`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyClearLogsRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyClearLogsRequest"
+      responses:
+        "200":
+          description: Logs cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/logs/{id}/rolling:
     get:
       summary: Read rolling log chunk
+      description: Requires job-group access. `fromLineNum` values less than 1 are normalized to 1 before reading local or executor-backed log chunks. Successful responses include the rolling window both as modern `data` and as legacy-compatible root fields `content/fromLineNum/toLineNum/end`. Executor-backed `/log` control calls use `GO_JOB_EXECUTOR_CONTROL_REQUEST_TIMEOUT_SECONDS`, default 3 seconds, matching upstream `xxl.job.timeout`.
       parameters:
         - $ref: "#/components/parameters/PathID"
         - in: query
@@ -629,13 +1951,103 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeRollingLog"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /joblog/logDetailCat:
+    get:
+      summary: Legacy rolling log chunk
+      description: Upstream-compatible rolling log endpoint. Accepts `id` or `logId` plus `fromLineNum`; values below line 1 are normalized to 1. The upstream v3.4 `Response<LogResult>` data wrapper is present as `data`, and the same window is mirrored to legacy `content`; `logContent` is HTML-escaped while preserving `<br>`, `<b>`, and `</b>` tags. Missing log rows return HTTP 200 with `code=500,msg=日志ID非法`. Executor `/log` failures or unreachable executors are returned as HTTP 200 business failures without falling back to local trigger/handle text, matching the upstream legacy controller; modern `/api/logs/{id}/rolling` keeps HTTP 404 for missing logs and retains the local fallback behavior. Admin-side executor `/log` calls use the upstream-style control timeout, default 3 seconds.
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+            format: int64
+          description: Go compatibility alias for `logId`.
+        - in: query
+          name: logId
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: fromLineNum
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Rolling log chunk
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeRollingLog"
+                  - $ref: "#/components/schemas/ReturnT"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Legacy rolling log chunk
+      description: Same response as `GET /joblog/logDetailCat`, accepting `id` or `logId` plus `fromLineNum` from JSON, form, or query parameters. Executor `/log` failures are returned as the executor business failure instead of a local fallback window, using the upstream-style control timeout default of 3 seconds.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fromLineNum]
+              properties:
+                id:
+                  type: integer
+                  format: int64
+                  description: Go compatibility alias for `logId`.
+                logId:
+                  type: integer
+                  format: int64
+                fromLineNum:
+                  type: integer
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [fromLineNum]
+              properties:
+                id:
+                  type: integer
+                  format: int64
+                  description: Go compatibility alias for `logId`.
+                logId:
+                  type: integer
+                  format: int64
+                fromLineNum:
+                  type: integer
+      responses:
+        "200":
+          description: Rolling log chunk
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/EnvelopeRollingLog"
+                  - $ref: "#/components/schemas/ReturnT"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/logs/{id}:
     get:
       summary: Get job log by id
+      description: Successful responses return the log detail entity in both `data` and legacy-compatible `content`.
       parameters:
         - $ref: "#/components/parameters/PathID"
       responses:
@@ -653,9 +2065,81 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /joblog/logDetailPage:
+    get:
+      summary: Legacy job log detail page data
+      description: JSON compatibility wrapper for the upstream `/joblog/logDetailPage?id=...` page entry. It returns the model fields used by the old template (`triggerCode`, `handleCode`, `logId`, `jobInfo`) plus the full log entity in the local `log` extension, mirrored to `data` and `content`. Job-group permission failures return HTTP 200 with `code=500,msg=权限拦截`, while modern `/api/logs/{id}` keeps HTTP 403.
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+            format: int64
+          description: Upstream log id parameter.
+        - in: query
+          name: logId
+          schema:
+            type: integer
+            format: int64
+          description: Alias accepted by the Go compatibility wrapper.
+      responses:
+        "200":
+          description: Legacy log detail page model data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyLogDetailPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Legacy job log detail page data
+      description: Same response as `GET /joblog/logDetailPage`, accepting `id` or `logId` from JSON, form, or query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  format: int64
+                logId:
+                  type: integer
+                  format: int64
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  format: int64
+                logId:
+                  type: integer
+                  format: int64
+      responses:
+        "200":
+          description: Legacy log detail page model data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyLogDetailPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/logs/{id}/kill:
     post:
       summary: Terminate a running log execution
+      description: Terminates the running execution through the executor `/kill` control-plane call. The Admin HTTP client for this call uses `GO_JOB_EXECUTOR_CONTROL_REQUEST_TIMEOUT_SECONDS`, default 3 seconds, while `/run` submission remains controlled separately by `GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS`.
       security:
         - bearerAuth: []
           csrfToken: []
@@ -676,9 +2160,40 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /joblog/logKill:
+    post:
+      summary: Legacy kill running log execution
+      description: Accepts `id` or `logId` from JSON, form, or query parameters, and runtime accepts GET/POST-style legacy `@RequestMapping` calls. The legacy path reloads the current job by `log.jobId` before permission and executor calls; a missing current job returns HTTP 200 with `code=500,msg=任务ID非法`, permission is checked against the current job group, and the executor kill request uses the upstream `KillParam(jobId)` shape without adding the Go compatibility `logId` field. Admin-side executor `/kill` calls use `GO_JOB_EXECUTOR_CONTROL_REQUEST_TIMEOUT_SECONDS`, default 3 seconds, matching upstream `xxl.job.timeout`. Successful responses follow upstream v3.4 `Response<String>` semantics with `code=200,msg=Success,data=<executor kill message>` and no `content` mirror; business failures return HTTP 200 with `code=500,msg=<reason>`, including `code=500,msg=权限拦截` for job-group permission failures. Modern `/api/logs/{id}/kill` retains the rich `data.success/data.summary` response and HTTP 403 permission envelope.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyIDRequest"
+      responses:
+        "200":
+          description: Log terminated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/logs/{id}/stream:
     get:
       summary: Stream rolling log chunks over SSE
+      description: >
+        Uses the same access rules and line-number normalization as `/api/logs/{id}/rolling`;
+        `fromLineNum` values less than 1 are normalized to 1. The stream emits `event: chunk`
+        with JSON-encoded rolling log windows, `event: end` with `data: end` when complete,
+        and `event: error` with a JSON message when log loading fails.
       parameters:
         - $ref: "#/components/parameters/PathID"
         - in: query
@@ -688,18 +2203,21 @@ paths:
             default: 1
       responses:
         "200":
-          description: SSE stream of rolling log chunks and end event
+          description: SSE stream of rolling log chunks, followed by an `end` event when complete
           content:
             text/event-stream:
               schema:
                 type: string
-        "400":
-          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/reports:
     get:
       summary: List report rows
+      description: Daily report rows from `xxl_job_log_report`. The Admin maintenance loop refreshes the latest three report days every minute from absolute `xxl_job_log` counts, matching upstream `JobLogReportHelper`; log create, callback, trigger update, and clear paths do not incrementally mutate report counters.
       responses:
         "200":
           description: Daily report rows with aggregated report metadata
@@ -707,6 +2225,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeReportList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /help:
+    get:
+      summary: Legacy help page entry
+      description: Browser requests are redirected to `/`. JSON clients receive a compatibility wrapper noting that help content moved to project documentation.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Legacy page entry JSON wrapper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyPageEntry"
+        "302":
+          description: Redirect to the modern app root
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /chartInfo:
+    get:
+      summary: Legacy chart info
+      description: Upstream-compatible report chart contract. It accepts `startDate` and `endDate` in `yyyy-MM-dd HH:mm:ss` or `yyyy-MM-dd` form and returns day labels, running/success/fail arrays, and aggregate totals. When no report rows exist, it returns a seven-day zero-filled fallback ending today.
+      parameters:
+        - in: query
+          name: startDate
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: endDate
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Legacy chart payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyChartInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Legacy chart info
+      description: Same response as `GET /chartInfo`, accepting `startDate` and `endDate` from JSON, form, or query parameters.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegacyChartInfoRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/LegacyChartInfoRequest"
+      responses:
+        "200":
+          description: Legacy chart payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeLegacyChartInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/alerts:
@@ -776,6 +2362,7 @@ paths:
   /api/system-config:
     get:
       summary: List system configuration items
+      description: Returns runtime-effective items and persisted database items together. Runtime rows use `source=runtime` with `createdAt=null` and `updatedAt=null`; saved rows use `source=database`, keep persisted timestamps, and may coexist with the same key. Executor runtime rows include `executor.controlRequestTimeoutSeconds` for Admin-side `/kill` and `/log` control-plane calls.
       responses:
         "200":
           description: Runtime and persisted system configuration items
@@ -789,6 +2376,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
     post:
       summary: Save one system configuration item
+      description: Successful responses return `data.success=true`, echo the saved `data.key`, and mirror the restart-required summary to `content/msg`.
       security:
         - bearerAuth: []
           csrfToken: []
@@ -811,9 +2399,29 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-  /api/executor/registry:
+  /api/registry:
     post:
       summary: Register executor address
+      description: >-
+        Upstream-compatible AdminBiz endpoint for XXL-JOB executors. Native
+        `/api/registry` accepts the raw registry JSON object only and does not
+        unwrap `data` / `content` compatibility envelopes. It validates and
+        enqueues the registry write, then returns the upstream `ReturnT` shape
+        (`code/msg` only on success) immediately. The native registry/remove
+        worker pool follows upstream `JobRegistryHelper` with core=2, max=10,
+        queue=2000, 30-second extra-worker keepalive, and inline fallback when
+        saturated; non-POST requests return HTTP 200 with `code=500,msg=invalid request, HttpMethod not support.`, blank
+        request bodies return `code=500,msg=invalid request, requestBody
+        empty.`, JSON parse or type failures return HTTP 200 with
+        `code=500,msg=openapi invoke error: <parse error>`, and missing
+        `registryGroup`, `registryKey`, or `registryValue` after a syntactically
+        valid object returns HTTP 200 with `code=500,msg=Illegal Argument.`.
+        Standard executors send `registryGroup=EXECUTOR`, but native AdminBiz
+        only requires a non-blank group. `/api/executor/registry` remains
+        available as a Go namespaced alias with `data` / `content` envelope
+        compatibility, a richer ack envelope, and synchronous write semantics
+        for existing clients. Token failures follow upstream `JobApiController`
+        style with HTTP 200 and JSON `code=500,msg=The access token is wrong.`.
       security:
         - executorToken: []
       requestBody:
@@ -821,7 +2429,134 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RegistryRequest"
+              $ref: "#/components/schemas/RegistryRequestBody"
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+  /api/registryRemove:
+    post:
+      summary: Remove executor address registration
+      description: >-
+        Upstream-compatible AdminBiz endpoint for active executor deregistration.
+        Native `/api/registryRemove` accepts the raw registry JSON object only
+        and does not unwrap `data` / `content` compatibility envelopes. It
+        validates and enqueues the remove write, then returns the upstream
+        `ReturnT` shape (`code/msg` only on success) immediately. The native
+        registry/remove worker pool follows upstream `JobRegistryHelper` with
+        core=2, max=10, queue=2000, 30-second extra-worker keepalive, and
+        inline fallback when saturated; non-POST
+        requests return HTTP 200 with `code=500,msg=invalid request, HttpMethod
+        not support.`, blank request bodies return `code=500,msg=invalid
+        request, requestBody empty.`, JSON parse or type failures return HTTP
+        200 with `code=500,msg=openapi invoke error: <parse error>`, and missing
+        `registryGroup`, `registryKey`, or `registryValue` after a syntactically
+        valid object returns HTTP 200 with `code=500,msg=Illegal Argument.`.
+        Standard executors send `registryGroup=EXECUTOR`, but native AdminBiz
+        only requires a non-blank group. `/api/executor/registryRemove` remains
+        available as a Go namespaced alias with `data` / `content` envelope
+        compatibility, a richer ack envelope, synchronous write semantics, and
+        idempotent `data.affected`. Token failures follow upstream
+        `JobApiController` style with HTTP 200 and JSON `code=500,msg=The
+        access token is wrong.`.
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistryRequestBody"
+      responses:
+        "200":
+          description: Registration removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+  /api/callback:
+    post:
+      summary: Receive executor callbacks
+      description: >-
+        Upstream-compatible AdminBiz endpoint for executor callbacks. Native
+        `/api/callback` accepts the raw callback JSON array only and does not
+        unwrap `data` / `content` compatibility envelopes. The request thread
+        validates and enqueues the batch, then returns `Success` immediately;
+        the async callback pool uses core=2, max=20, queue=3000, and inline
+        fallback when saturated, then updates log handle results, caps persisted
+        `handleMsg` at 15000 characters, and triggers child jobs. Native
+        `/api/callback` returns the upstream `ReturnT` shape (`code/msg` only on
+        success); non-POST requests return HTTP 200 with `code=500,msg=invalid
+        request, HttpMethod not support.`, blank request bodies return
+        `code=500,msg=invalid request, requestBody empty.`, and JSON parse or
+        type failures return HTTP 200 with `code=500,msg=openapi invoke error:
+        <parse error>`. `/api/executor/callback` remains available as a Go
+        namespaced alias with `data` / `content` envelope compatibility plus
+        `data.count`, `data.queued`, and `data.updated=0` because updates are
+        asynchronous. Token failures follow upstream `JobApiController` style
+        with HTTP 200 and JSON `code=500,msg=The access token is wrong.`.
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CallbackRequestBody"
+      responses:
+        "200":
+          description: Callback accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+  /api/{uri}:
+    post:
+      summary: Native AdminBiz unsupported URI fallback
+      description: >-
+        Upstream-compatible fallback for unsupported single-segment AdminBiz URIs.
+        Known modern Admin API entries pass through to the modern authenticated router.
+        Unsupported AdminBiz URIs follow v3.4 `OpenApiController` ordering: blank
+        request body returns `code=500,msg=invalid request, requestBody empty.`,
+        token failure returns `code=500,msg=The access token is wrong.`, and otherwise
+        returns `code=500,msg=invalid request, uri-mapping(<uri>) not found.`.
+      security:
+        - executorToken: []
+      parameters:
+        - name: uri
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Unsupported AdminBiz URI response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnT"
+  /api/executor/registry:
+    post:
+      summary: Register executor address
+      description: Go namespaced alias kept for existing clients. It accepts raw registry JSON or a `data` / `content` envelope containing the same registry fields used by native `/api/registry`, but still tolerates omitted `registryGroup` for older Go callers and returns the richer `data/content/msg` ack envelope. Token failures return HTTP 200 with JSON `code=500,msg=The access token is wrong.`.
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoExecutorRegistryRequestBody"
       responses:
         "200":
           description: Registered
@@ -831,11 +2566,10 @@ paths:
                 $ref: "#/components/schemas/EnvelopeExecutorRegistry"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/ExecutorUnauthorized"
-  /api/executor/callback:
+  /api/executor/registryRemove:
     post:
-      summary: Receive executor callbacks
+      summary: Remove executor address registration
+      description: Go namespaced alias kept for existing clients. It accepts raw registry JSON or a `data` / `content` envelope containing the same registry fields used by native `/api/registryRemove`, but still tolerates omitted `registryGroup` for older Go callers and returns the richer `data/content/msg` ack envelope plus `data.affected`. Token failures return HTTP 200 with JSON `code=500,msg=The access token is wrong.`.
       security:
         - executorToken: []
       requestBody:
@@ -843,10 +2577,28 @@ paths:
         content:
           application/json:
             schema:
-              type: array
-              minItems: 1
-              items:
-                $ref: "#/components/schemas/HandleCallbackParam"
+              $ref: "#/components/schemas/GoExecutorRegistryRequestBody"
+      responses:
+        "200":
+          description: Registration removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeExecutorRegistryRemove"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /api/executor/callback:
+    post:
+      summary: Receive executor callbacks
+      description: Go namespaced alias for `/api/callback`; kept for existing clients. Accepts a raw callback array or `data` / `content` envelope. Successful responses include `data.count`, `data.queued`, and `data.updated=0`; the request thread validates/enqueues and the async callback pool later updates log handle results, caps persisted `handleMsg` at 15000 characters, and triggers child jobs. The pool uses core=2, max=20, queue=3000, with inline fallback when saturated. Token failures return HTTP 200 with JSON `code=500,msg=The access token is wrong.`.
+      security:
+        - executorToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoExecutorCallbackRequestBody"
       responses:
         "200":
           description: Callback accepted
@@ -856,13 +2608,10 @@ paths:
                 $ref: "#/components/schemas/EnvelopeExecutorCallback"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "401":
-          $ref: "#/components/responses/ExecutorUnauthorized"
   /api/executor/beat:
     post:
       summary: Executor heartbeat
+      description: Successful responses return the modern executor ack envelope with `data.success=true`, `data.summary=Success`, and mirrored `content/msg`, matching upstream `ReturnT.ofSuccess()`. Token failures return HTTP 200 with JSON `code=500,msg=The access token is wrong.`.
       security:
         - executorToken: []
       requestBody:
@@ -879,8 +2628,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeExecutorBeat"
-        "401":
-          $ref: "#/components/responses/ExecutorUnauthorized"
+  /beat:
+    post:
+      summary: Sample executor heartbeat
+      security:
+        - executorToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: string
+                - type: object
+              description: Heartbeat payload is ignored. The Go SDK now sends the upstream Java-client shape, a JSON empty string, while object payloads are still tolerated.
+      responses:
+        "200":
+          description: Sample executor heartbeat result. The sample executor follows upstream embed-server style and reports token failures as HTTP 200 with JSON `code=500,msg=The access token is wrong.`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
   /idleBeat:
     post:
       summary: Sample executor idle beat probe
@@ -894,13 +2662,11 @@ paths:
               $ref: "#/components/schemas/IdleBeatParam"
       responses:
         "200":
-          description: Idle probe result. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish idle success (`200`) from busy/request failures (`500`, for example `invalid idleBeat param` or `job is running`).
+          description: Idle probe result. The sample executor parses the raw JSON body without depending on `Content-Type`, always responds with HTTP 200, and uses the JSON `code` field to distinguish idle success (`200`) from busy/request failures (`500`, for example malformed payloads as `request error:<parse error>`, `The access token is wrong.`, or `job thread is running or has trigger queue.`).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeMessage"
-        "401":
-          $ref: "#/components/responses/ExecutorUnauthorized"
   /run:
     post:
       summary: Sample executor run job
@@ -914,13 +2680,12 @@ paths:
               $ref: "#/components/schemas/TriggerParam"
       responses:
         "200":
-          description: Run request result. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish success (`200`) from business/request failures (`500`, for example `invalid trigger param` or `job killed`).
+          description: >-
+            Run request result. The sample executor parses the raw JSON body without depending on `Content-Type`, always responds with HTTP 200, and uses the JSON `code` field to distinguish accepted queue submissions (`200,msg=Success`) from request/business rejections (`500`, for example malformed payloads as `request error:<parse error>`, `The access token is wrong.`, `job handler [...] not found.`, invalid `glueType`, empty `GLUE_GROOVY` source, duplicate queued `logId`, or `DISCARD_LATER`). Duplicate `logId` rejection follows upstream `JobThread`: it applies only while the trigger is still queued; after the previous trigger is polled and begins execution, the same `logId` can be accepted again. Accepted executions write the upstream `JobThread` lifecycle banners only after they really begin execution: `xxl-job job execute start` plus `Param`, optional `xxl-job job execute timeout`, cancellation `JobThread toStop, stopReason:<reason>`, final `xxl-job job execute end(finish)` plus `Result: handleCode=..., handleMsg = ...`, and recovered execution panics as `JobThread Exception:<stack>` plus `xxl-job job execute end(error)` with a failure callback instead of crashing the executor; prevalidation failures such as missing BEAN handlers do not write lifecycle banners. The executor does not default missing or zero `logDateTime` to current time; dated log file paths are derived from the supplied value. Script GLUE jobs write source files under `gluesource/{jobId}_{glueUpdatetime}.{suffix}`, pass executor params plus shard index/total to the interpreter, stream stdout/stderr into rolling log while the process runs, and use upstream-style callback messages (`script exit value(<n>) is failed` on failure, empty handle message on success). `GLUE_GROOVY` is handled separately as a Groovy `IJobHandler` runner with minimal `XxlJobHelper` / `XxlJobContext` compatibility instead of the script runtime path. Final execution results enter the executor-side callback queue and are drained as batch `/api/callback` requests to Admin by the normal callback worker; if every Admin callback attempt fails, the whole callback batch is stored under `callbacklogs/xxl-job-callback-<md5>.log` and retried by an independent retry worker. Timeout callbacks use `handleCode=502,handleMsg=job execute timeout ` and kill callbacks distinguish `scheduling center kill job. [job running, killed]` from `scheduling center kill job. [job not executed, in the job queue, killed.]`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeMessage"
-        "401":
-          $ref: "#/components/responses/ExecutorUnauthorized"
   /kill:
     post:
       summary: Sample executor kill running job
@@ -934,13 +2699,11 @@ paths:
               $ref: "#/components/schemas/KillParam"
       responses:
         "200":
-          description: Kill request result. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish success (`200`) from business/request failures (`500`, for example `invalid kill param` or `job is not running`).
+          description: Kill request result. The sample executor parses the raw JSON body without depending on `Content-Type` and always responds with HTTP 200; malformed payloads return JSON `code=500,msg=request error:<parse error>`, token failures return JSON `code=500,msg=The access token is wrong.`, and running or queued jobs for the requested `jobId` are cancelled and return `code=200,msg=Success`. After a job finishes naturally, the executor keeps a short upstream-like idle JobThread marker, so `/kill` during that idle retention window still returns plain `code=200,msg=Success`; after the marker expires, or when the job never existed, repeated kill follows upstream semantics with `code=200,msg=Success,data=job thread already killed.` without a `content` mirror. A submitted `logId` is accepted for Go compatibility but does not narrow the kill scope below job level; final callback messages distinguish running jobs from queued-but-not-executed jobs.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/EnvelopeMessage"
-        "401":
-          $ref: "#/components/responses/ExecutorUnauthorized"
   /log:
     post:
       summary: Sample executor read rolling log window
@@ -954,13 +2717,66 @@ paths:
               $ref: "#/components/schemas/LogParam"
       responses:
         "200":
-          description: Rolling log chunk. The sample executor always responds with HTTP 200 and uses the JSON `code` field to distinguish success (`200`) from request failures (`500`, for example `invalid log param`).
+          description: Rolling log chunk. The sample executor parses the raw JSON body without depending on `Content-Type`, always responds with HTTP 200, and uses the JSON `code` field to distinguish success (`200,msg=Success`) from request failures (`500`, for example malformed payloads as `request error:<parse error>` or `The access token is wrong.`). When `GO_JOB_EXECUTOR_LOG_DIR` is set, log files use the upstream-style `yyyy-MM-dd/{logId}.log` layout and older flat `logId.log` files remain readable as fallback. Successful responses now follow upstream v3.4 `Response<LogResult>` and emit only root `code/msg/data`; the `data` object contains `fromLineNum`, `toLineNum`, `logContent`, and `isEnd`. Existing log files return `isEnd=false` like upstream because the file may still grow; direct executor `/log` preserves the submitted `fromLineNum`, values below 1 start reading at line 1 while the response keeps the submitted value, empty windows use `toLineNum=0`, and non-empty `logContent` includes a trailing line separator after each returned line. If no file or memory log is found, `data.logContent=readLog fail, logFile not exists`, `data.toLineNum=0`, and `data.isEnd=true`.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LogResult"
-        "401":
-          $ref: "#/components/responses/ExecutorUnauthorized"
+                $ref: "#/components/schemas/ExecutorLogResponse"
+  /{uri}:
+    get:
+      summary: Sample executor unsupported method fallback
+      description: >-
+        Upstream-compatible executor embed-server fallback. Any non-POST method,
+        including `GET /beat`, returns HTTP 200 with
+        `code=500,msg=invalid request, HttpMethod not support.` before token or
+        URI mapping checks.
+      parameters:
+        - name: uri
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Unsupported executor method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
+    post:
+      summary: Sample executor unsupported URI fallback
+      description: >-
+        Upstream-compatible fallback for unsupported sample executor URIs. Known
+        executor endpoints are `/beat`, `/idleBeat`, `/run`, `/kill`, and `/log`.
+        Unknown POST URIs validate the executor token first and then return HTTP
+        200 with `code=500,msg=invalid request, uri-mapping(<uri>) not found.`;
+        the URI in the message follows the raw request URI, so query strings such
+        as `/run?x=1` are treated as unknown just like upstream
+        `EmbedServer.dispatchRequest`. Token failures return
+        `code=500,msg=The access token is wrong.`.
+      security:
+        - executorToken: []
+      parameters:
+        - name: uri
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: string
+                - type: object
+      responses:
+        "200":
+          description: Unsupported executor URI or token failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnvelopeMessage"
 components:
   parameters:
     PathID:
@@ -1006,7 +2822,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Primary auth uses `Authorization: Bearer <token>`. The current admin handler also accepts the same JWT via the `go_job_token` cookie or `?token=` query parameter for compatibility.
+      description: >
+        Primary auth uses `Authorization: Bearer <token>`. The current admin handler also
+        accepts the same JWT via the `go_job_token` cookie or `?token=` query parameter for compatibility.
+        Legacy Admin paths additionally accept upstream `xxl_job_login_token` cookies validated against
+        `xxl_job_user.token`.
     csrfToken:
       type: apiKey
       in: header
@@ -1050,6 +2870,9 @@ components:
           type: string
         appName:
           type: string
+        appname:
+          type: string
+          description: Legacy upstream field alias for `appName`.
         title:
           type: string
         summary:
@@ -1076,6 +2899,69 @@ components:
           type: integer
         msg:
           type: string
+        data:
+          oneOf:
+            - type: "null"
+            - type: string
+            - type: object
+            - type: array
+            - type: boolean
+            - type: integer
+          description: Optional v3.4 `Response.data`; no-payload successes explicitly return `null` on legacy Admin paths and omit `content`.
+        content:
+          oneOf:
+            - type: string
+            - type: object
+          description: Optional upstream `ReturnT.content`; omitted for legacy Admin no-payload successes and no longer emitted by upstream-compatible sample executor `/kill` or `/log`.
+    LegacyPageEntry:
+      type: object
+      required: [path, summary]
+      properties:
+        path:
+          type: string
+          description: Modern frontend route for the migrated page.
+        summary:
+          type: string
+    LegacyDashboard:
+      type: object
+      required: [jobInfoCount, jobLogCount, jobLogSuccessCount, executorCount]
+      properties:
+        jobInfoCount:
+          type: integer
+          description: Total job definitions.
+        jobLogCount:
+          type: integer
+          description: Total scheduling count from `xxl_job_log_report.running_count + suc_count + fail_count`.
+        jobLogSuccessCount:
+          type: integer
+          description: Total successful execution count from `xxl_job_log_report.suc_count`.
+        executorCount:
+          type: integer
+          description: De-duplicated executor address count from stored `xxl_job_group.address_list` snapshots.
+    EnvelopeLegacyDashboard:
+      type: object
+      required: [code, data, content, msg]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LegacyDashboard"
+        content:
+          $ref: "#/components/schemas/LegacyDashboard"
+        msg:
+          type: string
+    EnvelopeLegacyPageEntry:
+      type: object
+      required: [code, data, content, msg]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LegacyPageEntry"
+        content:
+          $ref: "#/components/schemas/LegacyPageEntry"
+        msg:
+          type: string
     ErrorEnvelope:
       type: object
       required: [code, msg]
@@ -1097,6 +2983,9 @@ components:
           description: Legacy compatibility alias for `username`. Used when `username` is omitted.
         password:
           type: string
+        ifRemember:
+          type: string
+          description: Legacy remember-me flag. The upstream form sends `on` when checked; only legacy `/auth/doLogin` uses it.
     LoginResponse:
       type: object
       required: [token, csrfToken, user]
@@ -1115,6 +3004,30 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/LoginResponse"
+    EnvelopeLegacyAuthSuccess:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code:
+          type: integer
+          enum: [200]
+        msg:
+          type: string
+          enum: [Success]
+        data:
+          type: "null"
+    EnvelopeLegacyLoginFailure:
+      type: object
+      description: Upstream v3.4 legacy login failure. Blank username or password returns `账号或密码为空`; invalid user or password returns `账号或密码错误`.
+      required: [code, msg, data]
+      properties:
+        code:
+          type: integer
+          enum: [500]
+        msg:
+          type: string
+        data:
+          type: "null"
     CurrentUser:
       type: object
       required: [username, role, permission, csrfToken, createdAt, updatedAt]
@@ -1160,6 +3073,25 @@ components:
         updatedAt:
           type: string
           format: date-time
+    LegacyUser:
+      type: object
+      description: Upstream v3.4 legacy user row shape. Password hashes are sanitized to null by Admin list/detail responses; token is retained because upstream pageList only clears password.
+      required: [id, username, password, token, role, permission]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        password:
+          type: string
+          nullable: true
+        token:
+          type: string
+        role:
+          type: integer
+        permission:
+          type: string
     UserSaveRequest:
       type: object
       required: [username, role, permission]
@@ -1169,8 +3101,10 @@ components:
           format: int64
         username:
           type: string
+          description: Required. Length must be 4-20 characters. Must be unique.
         password:
           type: string
+          description: Required on create; optional on update. When present, length must be 4-20 characters.
         role:
           type: integer
         permission:
@@ -1203,6 +3137,45 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/User"
+    EnvelopeLegacyUser:
+      type: object
+      required: [code, data, content]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LegacyUser"
+        content:
+          $ref: "#/components/schemas/LegacyUser"
+    DataTablesUserPage:
+      type: object
+      required: [code, data, recordsTotal, recordsFiltered, rows]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: object
+          required: [total, data]
+          properties:
+            total:
+              type: integer
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/LegacyUser"
+        content:
+          type: object
+          description: Legacy mirror of `data`.
+        recordsTotal:
+          type: integer
+        recordsFiltered:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegacyUser"
     ChangePasswordRequest:
       type: object
       required: [password]
@@ -1210,6 +3183,50 @@ components:
         password:
           type: string
           minLength: 8
+    LegacyUpdatePasswordRequest:
+      type: object
+      required: [oldPassword, password]
+      properties:
+        oldPassword:
+          type: string
+        password:
+          type: string
+          minLength: 4
+          maxLength: 20
+    LegacyIDRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        ids:
+          oneOf:
+            - type: integer
+              format: int64
+            - type: string
+            - type: array
+              items:
+                type: integer
+                format: int64
+          description: Upstream v3.4 batch-field alias. Legacy action endpoints require exactly one id value.
+        ids[]:
+          oneOf:
+            - type: integer
+              format: int64
+            - type: string
+            - type: array
+              items:
+                type: integer
+                format: int64
+          description: Form-encoded upstream v3.4 alias produced by jQuery for `ids` arrays; exactly one value is accepted by single-row actions.
+        logId:
+          type: integer
+          format: int64
+          description: Accepted by log-related legacy endpoints as an alias for `id`.
+        jobId:
+          type: integer
+          format: int64
+          description: Accepted by job-related legacy endpoints as an alias for `id`.
     JobGroup:
       type: object
       required: [id, appName, title, addressType, addressList, registryList, createdAt, updatedAt]
@@ -1219,18 +3236,50 @@ components:
           format: int64
         appName:
           type: string
+          description: "Required. Length must be 4-64 characters and cannot contain `<` or `>`."
         title:
           type: string
+          description: "Required. Cannot contain `<` or `>`."
         addressType:
           type: integer
+          enum: [0, 1]
+          description: "`0` means automatic registry addresses; `1` means manual address list."
         addressList:
           type: string
+          description: "Required when `addressType=1`; comma-separated addresses cannot contain blanks, `<`, or `>`. Cleared when `addressType=0`."
         registryList:
           type: string
         createdAt:
           type: string
           format: date-time
         updatedAt:
+          type: string
+          format: date-time
+    LegacyJobGroup:
+      type: object
+      description: Upstream v3.4 `XxlJobGroup` JSON row shape for legacy Admin routes.
+      required: [id, appname, title, addressType, addressList, updateTime, registryList]
+      properties:
+        id:
+          type: integer
+          format: int64
+        appname:
+          type: string
+          description: Upstream legacy field name.
+        title:
+          type: string
+        addressType:
+          type: integer
+          enum: [0, 1]
+        addressList:
+          type: string
+        registryList:
+          type: array
+          nullable: true
+          description: Upstream legacy shape; old pages iterate this as an address array.
+          items:
+            type: string
+        updateTime:
           type: string
           format: date-time
     JobGroupSaveRequest:
@@ -1247,6 +3296,7 @@ components:
           type: integer
         addressList:
           type: string
+          description: Legacy manual address CSV; validated when `addressType` is non-zero and preserved without trimming or rejoining on legacy `/jobgroup/*` writes.
         registryList:
           type: string
     EnvelopeJobGroupList:
@@ -1267,6 +3317,45 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/JobGroup"
+    EnvelopeLegacyJobGroup:
+      type: object
+      required: [code, data, content]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LegacyJobGroup"
+        content:
+          $ref: "#/components/schemas/LegacyJobGroup"
+    DataTablesJobGroupPage:
+      type: object
+      required: [code, data, recordsTotal, recordsFiltered, rows]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: object
+          required: [total, data]
+          properties:
+            total:
+              type: integer
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/LegacyJobGroup"
+        content:
+          type: object
+          description: Legacy mirror of `data`.
+        recordsTotal:
+          type: integer
+        recordsFiltered:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegacyJobGroup"
     JobInfo:
       type: object
       required:
@@ -1294,6 +3383,7 @@ components:
           type: string
         executorHandler:
           type: string
+          description: Required for `glueType=BEAN`; the sample executor registers `demoJobHandler`, `demoHandler`, and `sampleHandler` by default and returns `job handler [...] not found.` for unknown names.
         executorParam:
           type: string
         executorBlockStrategy:
@@ -1304,6 +3394,17 @@ components:
           type: integer
         glueType:
           type: string
+          description: Compatibility field accepted from older clients; the server saves GLUE with the job's current `glueType` instead of trusting this value.
+        glueSource:
+          type: string
+          description: Latest GLUE source mirrored from the current GLUE history version for legacy XXL-JOB `XxlJobInfo` compatibility; omitted for BEAN jobs or jobs without saved GLUE source.
+        glueRemark:
+          type: string
+          description: Latest GLUE remark mirrored from the current GLUE history version.
+        glueUpdatetime:
+          type: string
+          format: date-time
+          description: Latest GLUE update time mirrored from the current GLUE history version.
         childJobId:
           type: string
         triggerStatus:
@@ -1314,6 +3415,7 @@ components:
         triggerNextTime:
           type: integer
           format: int64
+          description: Milliseconds for the next scheduled fire time. Scheduler scans only running rows with `trigger_next_time<=maxNextTime`; `0` means no next schedule and is not treated as immediate dispatch.
         createdAt:
           type: string
           format: date-time
@@ -1337,22 +3439,27 @@ components:
           type: string
         scheduleType:
           type: string
-          description: Optional. Defaults to `CRON` when omitted.
+          enum: [NONE, CRON, FIX_RATE]
+          description: Optional. Defaults to `CRON` when omitted. Values outside the upstream v3.4.0 schedule enum are rejected at save time.
         scheduleConf:
           type: string
-          description: Required when the effective `scheduleType` is neither empty nor `NONE`.
+          description: Required and validated when the effective `scheduleType` is `CRON` or `FIX_RATE`; omitted for `NONE`. CRON validation follows the upstream Quartz-style 6/7-field parser, including overflowing ranges such as `22-2`, `NOV-FEB`, and `FRI-MON`; year ranges remain non-overflowing. FIX_RATE next trigger calculation matches upstream by rounding interval results with milliseconds up to the next whole second. If a running job later cannot generate a next trigger time, the scheduler stops it with `triggerStatus=0`, `triggerLastTime=0`, and `triggerNextTime=0`.
         misfireStrategy:
           type: string
-          description: Optional. Defaults to `DO_NOTHING` when omitted.
+          enum: [DO_NOTHING, FIRE_ONCE_NOW]
+          description: Optional. Defaults to `DO_NOTHING` when omitted. When a schedule is more than the upstream 5-second pre-read window late, `FIRE_ONCE_NOW` dispatches one compensation trigger with trigger type `MISFIRE` (`调度过期补偿`); `DO_NOTHING` only refreshes the next schedule time.
         executorRouteStrategy:
           type: string
-          description: Optional. Defaults to `FIRST` when omitted.
+          enum: [FIRST, LAST, ROUND, RANDOM, CONSISTENT_HASH, LEAST_FREQUENTLY_USED, LEAST_RECENTLY_USED, FAILOVER, BUSYOVER, SHARDING_BROADCAST]
+          description: Optional. Defaults to `FIRST` when omitted. `CONSISTENT_HASH` uses an upstream-style MD5 32-bit ring with 100 virtual nodes per address and the job id as the key. `ROUND`, `LEAST_FREQUENTLY_USED`, and `LEAST_RECENTLY_USED` keep process-local job-scoped state with a 24-hour cache horizon.
         executorHandler:
           type: string
+          description: Required when `glueType=BEAN`; GLUE script jobs may omit JobHandler.
         executorParam:
           type: string
         executorBlockStrategy:
           type: string
+          enum: [SERIAL_EXECUTION, DISCARD_LATER, COVER_EARLY]
           description: Optional. Defaults to `SERIAL_EXECUTION` when omitted.
         executorTimeout:
           type: integer
@@ -1360,9 +3467,11 @@ components:
           type: integer
         glueType:
           type: string
+          enum: [BEAN, GLUE_GROOVY, GLUE_SHELL, GLUE_PYTHON, GLUE_PYTHON2, GLUE_NODEJS, GLUE_POWERSHELL, GLUE_PHP]
           description: Optional. Defaults to `BEAN` when omitted.
         childJobId:
           type: string
+          description: Comma-separated child job ids. Save validates numeric ids, rejects self-reference on update, and checks child job visibility.
     EnvelopeJobList:
       type: object
       required: [code, data]
@@ -1373,6 +3482,98 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JobInfo"
+    LegacyJobInfo:
+      type: object
+      required:
+        [id, jobGroup, jobDesc, addTime, updateTime, author, alarmEmail, scheduleType, scheduleConf, misfireStrategy, executorRouteStrategy, executorHandler, executorParam, executorBlockStrategy, executorTimeout, executorFailRetryCount, glueType, childJobId, triggerStatus, triggerLastTime, triggerNextTime]
+      properties:
+        id:
+          type: integer
+          format: int64
+        jobGroup:
+          type: integer
+          format: int64
+        jobDesc:
+          type: string
+        addTime:
+          type: string
+          format: date-time
+        updateTime:
+          type: string
+          format: date-time
+        author:
+          type: string
+        alarmEmail:
+          type: string
+        scheduleType:
+          type: string
+        scheduleConf:
+          type: string
+        misfireStrategy:
+          type: string
+        executorRouteStrategy:
+          type: string
+        executorHandler:
+          type: string
+        executorParam:
+          type: string
+        executorBlockStrategy:
+          type: string
+        executorTimeout:
+          type: integer
+        executorFailRetryCount:
+          type: integer
+        glueType:
+          type: string
+        glueSource:
+          type: string
+          description: Legacy `/jobinfo/pageList` returns the `xxl_job_info.glue_source` main-table value directly, matching upstream `XxlJobInfoMapper.pageList`; it does not hydrate from GLUE history.
+        glueRemark:
+          type: string
+          description: Legacy `/jobinfo/pageList` returns the `xxl_job_info.glue_remark` main-table value directly.
+        glueUpdatetime:
+          type: string
+          format: date-time
+          description: Legacy `/jobinfo/pageList` returns the `xxl_job_info.glue_updatetime` main-table value directly.
+        childJobId:
+          type: string
+        triggerStatus:
+          type: integer
+        triggerLastTime:
+          type: integer
+          format: int64
+        triggerNextTime:
+          type: integer
+          format: int64
+    DataTablesJobPage:
+      type: object
+      required: [code, data, recordsTotal, recordsFiltered, rows]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: object
+          required: [total, data]
+          properties:
+            total:
+              type: integer
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/LegacyJobInfo"
+        content:
+          type: object
+          description: Legacy mirror of `data`.
+        recordsTotal:
+          type: integer
+        recordsFiltered:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegacyJobInfo"
     EnvelopeJob:
       type: object
       required: [code, data, content]
@@ -1407,13 +3608,17 @@ components:
           format: date-time
     JobGlueSaveRequest:
       type: object
+      required: [glueSource, glueRemark]
       properties:
         glueType:
           type: string
         glueSource:
           type: string
+          description: Required; blank source is rejected after trimming, but non-blank source text is persisted verbatim.
         glueRemark:
           type: string
+          minLength: 4
+          maxLength: 100
     EnvelopeJobGlue:
       type: object
       required: [code, data, content]
@@ -1438,9 +3643,59 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/JobGlue"
+    LegacyGlueType:
+      type: object
+      required: [name, desc, isScript]
+      properties:
+        name:
+          type: string
+          enum: [BEAN, GLUE_GROOVY, GLUE_SHELL, GLUE_PYTHON, GLUE_PYTHON2, GLUE_NODEJS, GLUE_POWERSHELL, GLUE_PHP]
+        desc:
+          type: string
+        isScript:
+          type: boolean
+        cmd:
+          type: string
+          nullable: true
+        suffix:
+          type: string
+          nullable: true
+    LegacyJobCodeContent:
+      type: object
+      required: [jobInfo, glue, glueTypes, jobLogGlues, history]
+      properties:
+        jobInfo:
+          $ref: "#/components/schemas/JobInfo"
+        glue:
+          $ref: "#/components/schemas/JobGlue"
+        glueTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegacyGlueType"
+          description: Upstream-compatible GLUE type dictionary mirrored from `GlueTypeEnum.values()`.
+        jobLogGlues:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobGlue"
+          description: Upstream-compatible GLUE history field name.
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobGlue"
+          description: Modern alias for the same GLUE history rows.
+    EnvelopeLegacyJobCode:
+      type: object
+      required: [code, data, content]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LegacyJobCodeContent"
+        content:
+          $ref: "#/components/schemas/LegacyJobCodeContent"
     JobStatus:
       type: object
-      required: [id, status]
+      required: [id, status, summary, triggerNextTime]
       properties:
         id:
           type: integer
@@ -1448,6 +3703,12 @@ components:
         status:
           type: string
           enum: [started, stopped]
+        summary:
+          type: string
+        triggerNextTime:
+          type: integer
+          format: int64
+          description: Next trigger timestamp in epoch milliseconds. Stop responses set this to `0`.
     EnvelopeJobStatus:
       type: object
       required: [code, data, content, msg]
@@ -1487,18 +3748,18 @@ components:
           enum: [triggered, handled, failed, no_executor, broadcast_handled]
           description: |
             本次手动触发的聚合结果：
-            - `triggered`: 已创建触发日志，后续执行结果仍在处理中
-            - `handled`: 主任务已成功执行
+            - `triggered`: 已创建触发日志并完成 `/run` 提交，后续最终执行结果由 `/api/callback` 写回
+            - `handled`: 早期兼容状态，当前上游式主链不再把 `/run code=200` 当成最终成功
             - `failed`: 至少一个主任务执行失败
             - `no_executor`: 没有可用执行器地址
-            - `broadcast_handled`: 广播路由下的多主日志都已成功执行
+            - `broadcast_handled`: 早期兼容状态，当前广播最终结果也等待各分片 callback
         summary:
           type: string
           description: |
             可选的人类可读执行摘要。
             - 单主链失败时返回“触发执行结果”摘要
             - 广播路由成功时返回“广播分片结果”摘要
-            - 存在子任务触发时会附加“子任务触发结果”摘要
+            - 存在父子任务触发时，最终父日志 `handleMsg` 会由 callback 完成链追加上游式“触发子任务”HTML banner 与 `{index}/{total} [任务ID=...]` 明细
             - 没有可用执行器地址时返回缺失地址说明
     EnvelopeJobTrigger:
       type: object
@@ -1514,7 +3775,7 @@ components:
           type: string
     JobLog:
       type: object
-      required: [id, jobGroup, jobId, executorAddress, executorHandler, executorParam, triggerCode, triggerMsg, handleCode, handleMsg]
+      required: [id, jobGroup, jobId, executorAddress, executorHandler, executorParam, executorShardingParam, executorFailRetryCount, triggerCode, triggerMsg, handleCode, handleMsg, alarmStatus]
       properties:
         id:
           type: integer
@@ -1531,6 +3792,16 @@ components:
           type: string
         executorParam:
           type: string
+        executorShardingParam:
+          type: string
+          description: >-
+            Upstream-compatible sharding context such as `0/2`; retained on failed
+            logs so RETRY triggers can preserve broadcast shard placement.
+        executorFailRetryCount:
+          type: integer
+          description: >-
+            Remaining retry count captured at trigger-log level, matching upstream
+            `xxl_job_log.executor_fail_retry_count`.
         triggerTime:
           type:
             - string
@@ -1540,6 +3811,7 @@ components:
           type: integer
         triggerMsg:
           type: string
+          description: XXL-JOB-style trigger detail HTML/text. Admin-originated cron, manual, retry, and parent-child triggers include trigger type, admin address, registry mode and address list, route/block strategy, timeout, retry count, optional FAILOVER/BUSYOVER probe diagnostics, executor address, parameters, and run result.
         handleTime:
           type:
             - string
@@ -1549,6 +3821,11 @@ components:
           type: integer
         handleMsg:
           type: string
+        alarmStatus:
+          type: integer
+          description: >-
+            Upstream-compatible alarm monitor state: `0` default, `-1` locked,
+            `1` no alarm, `2` alarm success, `3` alarm failed.
     EnvelopeJobLogList:
       type: object
       required: [code, data]
@@ -1556,6 +3833,35 @@ components:
         code:
           type: integer
         data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobLog"
+    DataTablesJobLogPage:
+      type: object
+      required: [code, data, recordsTotal, recordsFiltered, rows]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          type: object
+          required: [total, data]
+          properties:
+            total:
+              type: integer
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/JobLog"
+        content:
+          type: object
+          description: Legacy mirror of `data`.
+        recordsTotal:
+          type: integer
+        recordsFiltered:
+          type: integer
+        rows:
           type: array
           items:
             $ref: "#/components/schemas/JobLog"
@@ -1569,6 +3875,37 @@ components:
           $ref: "#/components/schemas/JobLog"
         content:
           $ref: "#/components/schemas/JobLog"
+    LegacyLogDetailPageContent:
+      type: object
+      required: [triggerCode, handleCode, logId, jobInfo, log]
+      properties:
+        triggerCode:
+          type: integer
+          description: Trigger result code copied from the upstream page model.
+        handleCode:
+          type: integer
+          description: Handle result code copied from the upstream page model.
+        logId:
+          type: integer
+          format: int64
+        jobInfo:
+          anyOf:
+            - $ref: "#/components/schemas/LegacyJobInfo"
+            - type: "null"
+          description: Upstream page model field loaded from the log's `jobId`; null if the task row has already been deleted.
+        log:
+          $ref: "#/components/schemas/JobLog"
+          description: Local JSON extension carrying the full log entity because this endpoint does not render the upstream template.
+    EnvelopeLegacyLogDetailPage:
+      type: object
+      required: [code, data, content]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LegacyLogDetailPageContent"
+        content:
+          $ref: "#/components/schemas/LegacyLogDetailPageContent"
     RollingLogChunk:
       type: object
       required: [fromLineNum, toLineNum, content, end]
@@ -1583,12 +3920,26 @@ components:
           type: boolean
     EnvelopeRollingLog:
       type: object
-      required: [code, data]
+      required: [code, content, fromLineNum, toLineNum, end]
       properties:
         code:
           type: integer
         data:
-          $ref: "#/components/schemas/RollingLogChunk"
+          oneOf:
+            - $ref: "#/components/schemas/RollingLogChunk"
+            - $ref: "#/components/schemas/LogWindow"
+          description: Modern rolling log uses `RollingLogChunk`; legacy `/joblog/logDetailCat` mirrors the upstream `LogResult` window in `data`.
+        content:
+          oneOf:
+            - type: string
+            - $ref: "#/components/schemas/LogWindow"
+          description: Modern rolling log returns a root string alias; legacy `/joblog/logDetailCat` returns the upstream `LogResult` object.
+        fromLineNum:
+          type: integer
+        toLineNum:
+          type: integer
+        end:
+          type: boolean
     KillLogResult:
       type: object
       required: [success]
@@ -1606,6 +3957,9 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/KillLogResult"
+        legacyData:
+          type: boolean
+          description: Legacy compatibility boolean for older `/joblog/logKill` consumers. Modern clients should use `data.success`.
         content:
           type: string
         msg:
@@ -1650,6 +4004,21 @@ components:
             count:
               type: integer
               description: Number of callback items accepted in this request.
+            queued:
+              type: integer
+              description: Number of callback items validated and queued for the async worker.
+            updated:
+              type: integer
+              description: Always `0` in the immediate Go alias response because log handle updates are performed asynchronously by the callback worker.
+    ExecutorRegistryRemoveAck:
+      allOf:
+        - $ref: "#/components/schemas/ExecutorAck"
+        - type: object
+          properties:
+            affected:
+              type: integer
+              format: int64
+              description: Number of registry rows removed.
     EnvelopeExecutorRegistry:
       type: object
       required: [code, data, content, msg]
@@ -1658,6 +4027,18 @@ components:
           type: integer
         data:
           $ref: "#/components/schemas/ExecutorAck"
+        content:
+          type: string
+        msg:
+          type: string
+    EnvelopeExecutorRegistryRemove:
+      type: object
+      required: [code, data, content, msg]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/ExecutorRegistryRemoveAck"
         content:
           type: string
         msg:
@@ -1766,7 +4147,7 @@ components:
           type: string
     EnvelopeAlertHistoryList:
       type: object
-      required: [code, data]
+      required: [code, data, content]
       properties:
         code:
           type: integer
@@ -1774,9 +4155,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AlertHistory"
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertHistory"
     EnvelopeReportList:
       type: object
-      required: [code, data, meta]
+      required: [code, data, content, meta]
       properties:
         code:
           type: integer
@@ -1784,8 +4169,62 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LogReport"
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogReport"
         meta:
           $ref: "#/components/schemas/ReportMeta"
+    LegacyChartInfoRequest:
+      type: object
+      required: [startDate, endDate]
+      properties:
+        startDate:
+          type: string
+          example: "2026-06-01 00:00:00"
+        endDate:
+          type: string
+          example: "2026-06-08 23:59:59"
+    LegacyChartInfo:
+      type: object
+      required:
+        [triggerDayList, triggerDayCountRunningList, triggerDayCountSucList, triggerDayCountFailList, triggerCountRunningTotal, triggerCountSucTotal, triggerCountFailTotal]
+      properties:
+        triggerDayList:
+          type: array
+          items:
+            type: string
+            example: "2026-06-08"
+        triggerDayCountRunningList:
+          type: array
+          items:
+            type: integer
+        triggerDayCountSucList:
+          type: array
+          items:
+            type: integer
+        triggerDayCountFailList:
+          type: array
+          items:
+            type: integer
+        triggerCountRunningTotal:
+          type: integer
+        triggerCountSucTotal:
+          type: integer
+        triggerCountFailTotal:
+          type: integer
+    EnvelopeLegacyChartInfo:
+      type: object
+      required: [code, data, content, msg]
+      properties:
+        code:
+          type: integer
+        data:
+          $ref: "#/components/schemas/LegacyChartInfo"
+        content:
+          $ref: "#/components/schemas/LegacyChartInfo"
+        msg:
+          type: string
     ReportSummary:
       type: object
       required: [runningCount, sucCount, failCount, totalCount, reportDayCount]
@@ -1830,6 +4269,7 @@ components:
       properties:
         key:
           type: string
+          description: Runtime or persisted configuration key, including scheduler fast/slow trigger pool settings. Trigger pool runtime values follow the upstream minimums fast=200 and slow=100; trigger queues are bounded at 2000/5000.
         value:
           type: string
         source:
@@ -1854,8 +4294,12 @@ components:
           enum:
             - executor.token
             - executor.registryTTLSeconds
+            - executor.controlRequestTimeoutSeconds
             - scheduler.enabled
             - scheduler.maxConcurrentTriggers
+            - scheduler.triggerPoolFastMax
+            - scheduler.triggerPoolSlowMax
+            - scheduler.logRetentionDays
             - alert.webhookURL
             - alert.dingTalkWebhookURL
             - alert.wecomWebhookURL
@@ -1890,7 +4334,11 @@ components:
       properties:
         executorParam:
           type: string
-          description: Override executorParam for this manual trigger only.
+          description: >-
+            Override executorParam for this manual trigger only. Presence matters:
+            an empty string explicitly clears the saved job parameter for this
+            trigger, and non-empty values preserve submitted whitespace,
+            matching upstream `XxlJobServiceImpl.trigger`/`JobTrigger.trigger`.
         addressList:
           type: string
           description: Optional executor addresses for this manual trigger, separated by commas, semicolons, or newlines.
@@ -1906,19 +4354,56 @@ components:
           format: int64
         type:
           type: integer
+    LegacyClearLogsRequest:
+      allOf:
+        - $ref: "#/components/schemas/ClearLogsRequest"
+        - type: object
+          required: [jobGroup, jobId, type]
     RegistryRequest:
       type: object
-      required: [registryKey, registryValue]
+      required: [registryGroup, registryKey, registryValue]
       properties:
         registryGroup:
           type: string
-          description: Optional compatibility field. When provided it must be `EXECUTOR`.
+          description: Upstream AdminBiz requires this field to be non-blank; standard executors send `EXECUTOR`. Native `/api/registry*` treats missing or blank values as `Illegal Argument.`.
         registryKey:
           type: string
           description: Executor appName.
         registryValue:
           type: string
           description: Executor address, for example `http://127.0.0.1:9999/`.
+    RegistryRequestBody:
+      allOf:
+        - $ref: "#/components/schemas/RegistryRequest"
+      description: Raw registry JSON object for native AdminBiz `/api/registry*`; compatibility `data` / `content` wrappers are only accepted by the Go namespaced `/api/executor/registry*` aliases.
+    GoExecutorRegistryRequest:
+      type: object
+      required: [registryKey, registryValue]
+      description: Go namespaced `/api/executor/registry*` alias accepts the same fields as native AdminBiz, but keeps backward compatibility by tolerating omitted `registryGroup`.
+      properties:
+        registryGroup:
+          type: string
+          description: Optional on the Go namespaced alias; standard executors send `EXECUTOR`, but any non-blank group is accepted and stored.
+        registryKey:
+          type: string
+          description: Executor appName.
+        registryValue:
+          type: string
+          description: Executor address, for example `http://127.0.0.1:9999/`.
+    GoExecutorRegistryRequestBody:
+      oneOf:
+        - $ref: "#/components/schemas/GoExecutorRegistryRequest"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: "#/components/schemas/GoExecutorRegistryRequest"
+        - type: object
+          required: [content]
+          properties:
+            content:
+              $ref: "#/components/schemas/GoExecutorRegistryRequest"
+      description: Raw Go alias registry JSON or compatibility wrapper whose `data` / `content` contains the registry payload.
     IdleBeatParam:
       type: object
       required: [jobId]
@@ -1929,29 +4414,31 @@ components:
         logId:
           type: integer
           format: int64
-          description: Optional running log identifier. The sample executor prefers `logId` when provided.
+          description: Optional Go compatibility field for probing a specific queued/running trigger; upstream idle probing is still centered on `jobId`.
     TriggerParam:
       type: object
-      required: [jobId, executorHandler, executorBlockStrategy, logId]
+      required: [jobId, logId, glueType]
       properties:
         jobId:
           type: integer
           format: int64
         executorHandler:
           type: string
+          description: Required for `glueType=BEAN`; script GLUE jobs may leave it empty.
         executorParams:
           type: string
         executorBlockStrategy:
           type: string
         executorTimeout:
           type: integer
+          description: Executor-side timeout in seconds. `<=0` means the sample executor does not create an executor-side timeout context for the job body.
         logId:
           type: integer
           format: int64
         logDateTime:
           type: integer
           format: int64
-          description: Optional trigger timestamp accepted by the sample executor; current implementation can run without it.
+          description: Trigger log timestamp in epoch milliseconds. The Admin derives it from `xxl_job_log.trigger_time` like upstream v3.4 `TriggerRequest.logDateTime`; the sample executor can still run when an external caller omits it, but does not default the value to current time.
         glueType:
           type: string
         glueSource:
@@ -1973,7 +4460,7 @@ components:
         logId:
           type: integer
           format: int64
-          description: Optional running log identifier. The sample executor prefers `logId` when provided.
+          description: Optional Go compatibility field. Upstream `KillParam` is job-scoped, so the sample executor accepts this field but still kills by `jobId`.
     LogParam:
       type: object
       required: [logId, fromLineNum]
@@ -1981,11 +4468,11 @@ components:
         logDateTim:
           type: integer
           format: int64
-          description: Legacy log timestamp field kept for executor compatibility.
+          description: Upstream XXL-JOB log timestamp field. When both date fields are present, the sample executor uses this field first.
         logDateTime:
           type: integer
           format: int64
-          description: Preferred log timestamp field accepted by the current executor sample.
+          description: Go compatibility alias accepted by the current executor sample. It is used only when `logDateTim` is omitted or non-positive.
         logId:
           type: integer
           format: int64
@@ -1994,6 +4481,7 @@ components:
     HandleCallbackParam:
       type: object
       required: [logId, handleCode]
+      description: Current Admin locates callbacks by `logId`; `logDateTim` and `logDateTime` are compatibility fields and are not used for row lookup. The request thread validates/enqueues the item, then an async callback pool with core=2, max=20, queue=3000 writes `handleCode/handleMsg` and triggers child jobs; when the queue is saturated and no extra worker can be started, the request goroutine runs the callback inline, and extra workers use the upstream 30-second keepalive. Successful parent callbacks append the upstream zh_CN child-job completion banner and `{index}/{total} [任务ID=...]` result lines to the parent log `handleMsg`, including invalid child-id lines. Persisted `handleMsg` is truncated to 15000 characters, matching upstream JobCompleter protection. The Go server accepts omitted `handleMsg`, while upstream executors normally send it.
       properties:
         logId:
           type: integer
@@ -2001,29 +4489,145 @@ components:
         logDateTim:
           type: integer
           format: int64
-          description: Legacy callback timestamp field kept for executor compatibility.
+          description: Upstream XXL-JOB callback timestamp field.
         logDateTime:
           type: integer
           format: int64
-          description: Preferred callback timestamp field accepted by the current server.
+          description: Go compatibility alias accepted by the current server.
         handleCode:
           type: integer
         handleMsg:
           type: string
-          description: Optional callback summary. The current admin server accepts an empty or omitted message and persists it as an empty string.
+          description: Optional callback summary. The current admin server accepts an empty or omitted message and persists it as an empty string; stored messages are capped at 15000 characters.
+    CallbackRequestBody:
+      type: array
+      items:
+        $ref: "#/components/schemas/HandleCallbackParam"
+      description: Raw callback JSON array for native AdminBiz `/api/callback`; compatibility `data` / `content` wrappers are only accepted by the Go namespaced `/api/executor/callback` alias.
+    GoExecutorCallbackRequestBody:
+      oneOf:
+        - $ref: "#/components/schemas/CallbackRequestBody"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/HandleCallbackParam"
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items:
+                $ref: "#/components/schemas/HandleCallbackParam"
+      description: Raw Go alias callback array or compatibility wrapper whose `data` / `content` contains the callback array.
     LogResult:
       type: object
-      required: [code, content, fromLineNum, toLineNum, end]
+      required: [code]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          oneOf:
+            - type: string
+            - $ref: "#/components/schemas/LogWindow"
+          description: v3.4 upstream `Response.data` log window. Go clients still decode older `content` mirrors, but the sample executor now emits only `data`.
+        content:
+          oneOf:
+            - type: string
+            - $ref: "#/components/schemas/LogWindow"
+          description: Legacy `ReturnT.content` log window accepted by the Go SDK client for older executors; not emitted by the sample executor.
+        logContent:
+          type: string
+          description: Root-level Go compatibility alias accepted from older executors; not emitted by the sample executor.
+        fromLineNum:
+          type: integer
+          description: Root-level Go compatibility alias accepted from older executors; not emitted by the sample executor.
+        toLineNum:
+          type: integer
+          description: Root-level Go compatibility alias accepted from older executors; not emitted by the sample executor.
+        end:
+          type: boolean
+          description: Root-level Go compatibility alias accepted from older executors; not emitted by the sample executor.
+        isEnd:
+          type: boolean
+          description: Root-level upstream completion alias accepted from older executors; not emitted by the sample executor.
+    ReturnT:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: integer
+        msg:
+          type: string
+        data:
+          oneOf:
+            - type: "null"
+            - type: string
+            - type: object
+            - type: array
+            - type: boolean
+            - type: integer
+          description: Optional v3.4 `Response.data`; no-payload successes may explicitly return `null` without `content`, and Go clients mirror non-null values to `content` when decoding.
+        content:
+          oneOf:
+            - type: string
+            - type: object
+          description: Optional legacy `ReturnT.content`; Go clients mirror it to `data` when decoding.
+    LogReturnT:
+      type: object
+      required: [code]
       properties:
         code:
           type: integer
         msg:
           type: string
         content:
+          $ref: "#/components/schemas/LogWindow"
+          description: Legacy `ReturnT.content` mirror accepted from older executors; not emitted by the sample executor.
+        data:
+          $ref: "#/components/schemas/LogWindow"
+          description: v3.4-style `Response.data` wrapper accepted by the Go SDK client and emitted by the sample executor.
+        logContent:
           type: string
+          description: Root-level compatibility alias accepted from older executors; not emitted by the sample executor.
+        fromLineNum:
+          type: integer
+          description: Root-level compatibility alias accepted from older executors; not emitted by the sample executor.
+        toLineNum:
+          type: integer
+          description: Root-level compatibility alias accepted from older executors; not emitted by the sample executor.
+        end:
+          type: boolean
+          description: Root-level Go compatibility alias accepted from older executors; not emitted by the sample executor.
+        isEnd:
+          type: boolean
+          description: Root-level upstream completion alias accepted from older executors; not emitted by the sample executor.
+    ExecutorLogResponse:
+      oneOf:
+        - $ref: "#/components/schemas/LogReturnT"
+        - $ref: "#/components/schemas/ReturnT"
+      description: Successful `/log` responses are v3.4-style `Response<LogResult>` with a log window in `data` only; request or token failures may return only `code/msg`. The Go SDK client still accepts older `content` and root alias shapes.
+    LogWindow:
+      type: object
+      required: [fromLineNum, toLineNum, logContent, isEnd]
+      properties:
         fromLineNum:
           type: integer
         toLineNum:
           type: integer
+        logContent:
+          type: string
+          description: Upstream XXL-JOB LogResult content field. Direct sample executor `/log` appends a line separator after each returned line and leaves this field empty when no lines are read.
+        isEnd:
+          type: boolean
+          description: Upstream XXL-JOB LogResult completion field.
+        content:
+          type: string
+          description: Go-compatible content alias.
         end:
           type: boolean
+          description: Go-compatible completion alias.

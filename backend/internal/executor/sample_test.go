@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	sdkexecutor "github.com/qingfang/go-job/backend/pkg/executor"
 	"github.com/qingfang/go-job/backend/pkg/protocol"
 )
 
@@ -63,7 +64,7 @@ func TestSampleExecutorIdleBeatSuccessEnvelope(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 
 	ret := postExecutor(t, server, "/idleBeat", `{"jobId":999}`)
-	if ret.Code != 200 || ret.Msg != "success" {
+	if ret.Code != 200 || ret.Msg != "Success" {
 		t.Fatalf("unexpected idleBeat success response: %+v", ret)
 	}
 }
@@ -71,7 +72,7 @@ func TestSampleExecutorIdleBeatSuccessEnvelope(t *testing.T) {
 func TestSampleExecutorBeatReturnsSuccess(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 	ret := postExecutor(t, server, "/beat", `{}`)
-	if ret.Code != 200 || ret.Msg != "success" {
+	if ret.Code != 200 || ret.Msg != "Success" {
 		t.Fatalf("unexpected beat response: %+v", ret)
 	}
 }
@@ -136,7 +137,7 @@ func TestSampleExecutorKillCancelsRunningJob(t *testing.T) {
 func TestSampleExecutorKillIdleJobFails(t *testing.T) {
 	server := NewSampleServer(SampleConfig{Token: "token"})
 	ret := postExecutor(t, server, "/kill", `{"jobId":5}`)
-	if ret.Code != 500 || !strings.Contains(ret.Msg, "not running") {
+	if ret.Code != 200 || ret.Msg != "job thread already killed." {
 		t.Fatalf("unexpected idle kill response: %+v", ret)
 	}
 }
@@ -244,24 +245,24 @@ func TestSampleExecutorRunsGlueShellSource(t *testing.T) {
 }
 
 func TestSampleExecutorAcceptsGluePython2Runtime(t *testing.T) {
-	runtime, ok := glueRuntimeSpec("GLUE_PYTHON2")
+	runtime, ok := sdkexecutor.GlueRuntimeSpec("GLUE_PYTHON2")
 	if !ok {
 		t.Fatal("expected GLUE_PYTHON2 runtime to be supported")
 	}
-	if runtime.command != "python2" {
+	if runtime.Command != "python2" {
 		t.Fatalf("unexpected python2 runtime command: %+v", runtime)
 	}
 }
 
 func TestSampleExecutorAcceptsGlueGroovyRuntime(t *testing.T) {
-	runtime, ok := glueRuntimeSpec("GLUE_GROOVY")
+	runtime, ok := sdkexecutor.GlueRuntimeSpec("GLUE_GROOVY")
 	if !ok {
 		t.Fatal("expected GLUE_GROOVY runtime to be supported")
 	}
-	if runtime.command != "groovy" {
+	if runtime.Command != "groovy" {
 		t.Fatalf("unexpected groovy runtime command: %+v", runtime)
 	}
-	if len(runtime.args) != 1 || runtime.args[0] != "-" {
+	if len(runtime.Args) != 1 || runtime.Args[0] != "-" {
 		t.Fatalf("unexpected groovy runtime args: %+v", runtime)
 	}
 }
@@ -287,7 +288,7 @@ func TestSampleExecutorRejectsEmptyGlueSource(t *testing.T) {
 }
 
 func TestSampleExecutorValidatesGlueRuntime(t *testing.T) {
-	_, err := commandForGlueRuntime(t.Context(), glueRuntime{glueType: "GLUE_PYTHON", command: "python3"}, func(string) (string, error) {
+	_, err := sdkexecutor.CommandForGlueRuntime(t.Context(), sdkexecutor.GlueRuntime{GlueType: "GLUE_PYTHON", Command: "python3"}, func(string) (string, error) {
 		return "", errors.New("python3 not found")
 	})
 	if err == nil || !strings.Contains(err.Error(), "python3 not found") {
@@ -311,7 +312,7 @@ func TestSampleExecutorRegistersToAdmin(t *testing.T) {
 	var calls atomic.Int32
 	done := make(chan protocol.RegistryParam, 1)
 	admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/executor/registry" {
+		if r.URL.Path != "/api/registry" {
 			t.Fatalf("unexpected registry path: %s", r.URL.Path)
 		}
 		if r.Header.Get("XXL-JOB-ACCESS-TOKEN") != "token" {
@@ -327,7 +328,7 @@ func TestSampleExecutorRegistersToAdmin(t *testing.T) {
 		default:
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"code":200,"msg":"success"}`))
+		_, _ = w.Write([]byte(`{"code":200,"msg":"Success"}`))
 	}))
 	defer admin.Close()
 
@@ -362,13 +363,7 @@ type executorReturn struct {
 	Msg  string `json:"msg"`
 }
 
-type executorLogReturn struct {
-	Code        int    `json:"code"`
-	Content     string `json:"content"`
-	FromLineNum int    `json:"fromLineNum"`
-	ToLineNum   int    `json:"toLineNum"`
-	End         bool   `json:"end"`
-}
+type executorLogReturn = protocol.LogResult
 
 func postExecutor(t *testing.T, server *SampleServer, path string, body string) executorReturn {
 	return postExecutorWithTimeout(t, server, path, body, 1000)
@@ -431,7 +426,7 @@ func TestSampleServerAcceptsLegacyExecutorTokenHeader(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&ret); err != nil {
 		t.Fatal(err)
 	}
-	if ret.Code != 200 || ret.Msg != "success" {
+	if ret.Code != 200 || ret.Msg != "Success" {
 		t.Fatalf("unexpected response: %+v", ret)
 	}
 }

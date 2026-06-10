@@ -1,11 +1,11 @@
 # 已知差异
 
-本文记录当前 Go 版实现与本地可验证上游基线 `v3.2.0` 之间已经明确存在、且暂未完全收口的差异。
+本文记录当前 Go 版实现与本地可验证上游基线 `v3.4.0` 之间已经明确存在、且暂未完全收口的差异。
 
 ## 基线差异
 
-- 当前本地只读参考仓库最近可解析稳定 tag 为 `v3.2.0`，不是 `v3.4.0`。
-- 本仓库当前只基于本地可复核 tag + commit 维护兼容基线，不直接追踪上游 `master`。
+- 当前本地只读参考仓库可解析 `v3.4.0` tag，官方远端 tag 列表当前也显示 `v3.4.0` 为最高稳定 tag。
+- 本仓库当前基于 `v3.4.0` tag commit `555b48f2edf0e51cd77971565342d80c15c9f18d` 维护兼容基线，不直接追踪上游 `master`，也不以本地 dirty HEAD 作为基线。
 
 ## 前端差异
 
@@ -21,8 +21,8 @@
 
 ## 调度与执行器差异
 
-- 当前 scheduler 已覆盖 `FIX_RATE`、`FIX_DELAY` 和常见 6/7 字段 CRON 语义，但更细粒度执行线程池治理仍待补。
-- 当前已支持 `FIRST/LAST/ROUND/RANDOM/CONSISTENT_HASH/FAILOVER/BUSYOVER/SHARDING_BROADCAST` 等主要路由策略；其中 `FAILOVER`、`BUSYOVER` 与广播分片均已有真实运行证据。2026-06-07 继续排查确认，本地 SQLite runtime 的主要干扰项是 scheduler 默认开启后持续扫库/清理注册表带来的锁竞争；本轮已把 SQLite 连接调为 `WAL + synchronous=NORMAL + busy_timeout`，并将 scheduler 默认值收敛为显式开启，当前 registry/login/告警测试链路已恢复稳定。
+- 当前 scheduler 已覆盖 `FIX_RATE`、`FIX_DELAY` 和上游 Quartz 风格 6/7 字段 CRON 语义，包括 `22-2`、`NOV-FEB`、`FRI-MON` 这类溢出范围；AdminBiz registry/remove 与 callback 已按上游式后台队列收口；触发侧已补充 fast/slow pool 语义，fast/slow 最小并发按上游夹到 200/100，队列容量分别为 2000/5000，队列满时按上游拒绝策略记录错误并停止继续堆积触发；同一任务 1 分钟内触发耗时超过 500ms 超过 10 次后进入 slow lane。正式并发压测和上游 golden 对照仍待补。
+- 当前已支持 `FIRST/LAST/ROUND/RANDOM/CONSISTENT_HASH/FAILOVER/BUSYOVER/SHARDING_BROADCAST` 等主要路由策略；其中 `FAILOVER`、`BUSYOVER` 与广播分片均已有真实运行证据。2026-06-07 继续排查确认，本地 SQLite runtime 的主要干扰项是 scheduler 持续扫库/清理注册表带来的锁竞争；当时通过 `WAL + synchronous=NORMAL + busy_timeout` 缓和锁竞争，并曾临时关闭默认周期扫描。2026-06-09 为贴近上游 Admin 默认启动 `JobScheduleHelper` 的行为，Go 版恢复默认启用 scheduler；需要本地排障或禁用周期扫描时可显式设置 `GO_JOB_SCHEDULER_ENABLED=false`。
 - 示例执行器已支持 `SERIAL_EXECUTION`、`DISCARD_LATER`、`COVER_EARLY`，但生产级执行器治理和多语言环境矩阵仍未收口。
 
 ## GLUE / 脚本任务差异
@@ -33,11 +33,11 @@
 ## 日志 / 报表差异
 
 - 当前已支持 Rolling Log、本地 fallback、SSE 增量推送、日志终止和清理。
-- 报表统计与日志主链已经打通，但统计口径与上游 golden 对照文档仍未完成。
+- 报表统计与日志主链已经打通，Admin 后台维护循环会按上游 `JobLogReportHelper` 口径每分钟重算近 3 天日报，并按 `GO_JOB_LOG_RETENTION_DAYS` 每天清理过期日志；统计口径与上游 golden 对照文档仍未完成。
 
 ## 数据库与部署差异
 
-- 当前迁移优先保证核心表名、关键字段和主要索引兼容；MySQL 方言细节仍需继续逐项收口。
+- 当前迁移优先保证核心表名、关键字段和主要索引兼容；MySQL 已补专用初始化迁移与关键 upsert 方言分支，但完整运行时联调仍后置。
 - Docker / Compose 相关工作按当前阶段约束后置，尚未作为本轮推进重点。
 
 ## 测试策略差异

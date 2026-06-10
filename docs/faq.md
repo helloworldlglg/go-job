@@ -31,6 +31,9 @@
 
 管理端会调用：
 
+- `/api/registry`
+- `/api/registryRemove`
+- `/api/callback`
 - `/api/executor/registry`
 - `/api/executor/callback`
 - `/api/executor/beat`

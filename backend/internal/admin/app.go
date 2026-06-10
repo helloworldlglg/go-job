@@ -13,6 +13,7 @@ import (
 	"github.com/qingfang/go-job/backend/internal/router"
 	"github.com/qingfang/go-job/backend/internal/scheduler"
 	"github.com/qingfang/go-job/backend/internal/service"
+	"github.com/qingfang/go-job/backend/internal/trigger"
 )
 
 func NewApp(cfg config.Config, logger *slog.Logger) (*fiber.App, error) {
@@ -33,15 +34,15 @@ func NewApp(cfg config.Config, logger *slog.Logger) (*fiber.App, error) {
 		logger.Debug("request", "method", c.Method(), "path", c.Path())
 		return c.Next()
 	})
-	router.New(app, cfg, repo)
-	if cfg.Scheduler.Enabled {
-		s := scheduler.New(cfg, repo, logger)
-		s.StartWithContext(context.Background())
-		app.Hooks().OnShutdown(func() error {
-			s.Stop()
-			return nil
-		})
-	}
+	triggerDispatcher := trigger.NewDispatcher(cfg, repo)
+	router.New(app, cfg, repo, triggerDispatcher)
+	s := scheduler.New(cfg, repo, logger, triggerDispatcher)
+	s.StartWithContext(context.Background())
+	app.Hooks().OnShutdown(func() error {
+		s.Stop()
+		triggerDispatcher.Stop()
+		return nil
+	})
 	return app, nil
 }
 

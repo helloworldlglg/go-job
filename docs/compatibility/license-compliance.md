@@ -18,9 +18,9 @@
 
 ## 当前记录状态
 
-- `NOTICE` 当前记录的本地证据基线为 `v3.2.0`。
-- `docs/compatibility/upstream-baseline.md` 当前记录的本地只读参考仓库 commit 为 `cfcd29390179b2d6add8226a8c5b928b3167e5d8`。
-- 若后续把本地只读参考目录更新到更高稳定 tag，必须同步更新 `NOTICE`、`docs/compatibility/upstream-baseline.md` 和相关兼容差异文档。
+- `NOTICE` 当前记录的本地证据基线为 `v3.4.0`。
+- `docs/compatibility/upstream-baseline.md` 当前记录的兼容 tag commit 为 `555b48f2edf0e51cd77971565342d80c15c9f18d`。
+- 若后续切换到更高稳定 tag，必须同步更新 `NOTICE`、`docs/compatibility/upstream-baseline.md` 和相关兼容差异文档。
 
 ## 禁止事项
 

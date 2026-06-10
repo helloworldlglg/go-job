@@ -2,7 +2,7 @@
 
 当前 Go 版尚处于兼容实现阶段，迁移流程必须先在测试库验证：
 
-1. 锁定当前仓库记录的兼容基线：`v3.2.0`，对应 `cfcd29390179b2d6add8226a8c5b928b3167e5d8`。
+1. 锁定当前仓库记录的兼容基线：`v3.4.0`，对应 `555b48f2edf0e51cd77971565342d80c15c9f18d`。
 2. 对照 `docs/compatibility/db-compatibility.md` 检查表字段。
 3. 使用只读方式导出上游数据。
 4. 在 Go 版测试库运行迁移脚本。
@@ -13,6 +13,8 @@
 
 1. 先迁移配置和账号：
    - 管理员账号
+   - 上游 `xxl_job_user.password` 的 SHA-256 哈希可直接导入；登录和改密旧密码校验会兼容 SHA-256。现代 `/api/*` 用户密码写入仍用 bcrypt，legacy `/user/*` 与 `/auth/updatePwd` 写入 SHA-256 hex 以对齐上游旧后台。
+   - 上游 `xxl_job_user.token` 可导入但不是长期迁移凭证；Go 版 legacy 登录会在 `/auth/doLogin` 后重新写入 per-login signature，legacy 登出会清空该字段。
    - 执行器 token
    - 调度器与告警配置
 2. 再迁移核心静态数据：

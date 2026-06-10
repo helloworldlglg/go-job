@@ -47,6 +47,7 @@ func RunMigrations(database *sqlx.DB, dir string, direction string) error {
 	if direction != "up" && direction != "down" {
 		return fmt.Errorf("unsupported migration direction %q", direction)
 	}
+	dir = migrationDirForDriver(dir, database.DriverName())
 	if _, err := database.Exec(`CREATE TABLE IF NOT EXISTS migration_version (version VARCHAR(128) PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`); err != nil {
 		return err
 	}
@@ -100,9 +101,8 @@ func migrated(database *sqlx.DB, version string) bool {
 }
 
 func execStatements(database *sql.DB, sqlText string) error {
-	for _, stmt := range strings.Split(sqlText, ";") {
-		stmt = strings.TrimSpace(stmt)
-		if stmt == "" || strings.HasPrefix(stmt, "--") {
+	for _, stmt := range splitSQLStatements(sqlText) {
+		if stmt == "" {
 			continue
 		}
 		if _, err := database.Exec(stmt); err != nil {
@@ -110,4 +110,73 @@ func execStatements(database *sql.DB, sqlText string) error {
 		}
 	}
 	return nil
+}
+
+func migrationDirForDriver(dir string, driverName string) string {
+	driverDir := filepath.Join(dir, driverName)
+	if stat, err := os.Stat(driverDir); err == nil && stat.IsDir() {
+		return driverDir
+	}
+	return dir
+}
+
+func splitSQLStatements(sqlText string) []string {
+	chunks := strings.Split(sqlText, ";")
+	statements := make([]string, 0, len(chunks))
+	for _, chunk := range chunks {
+		stmt := cleanSQLStatement(chunk)
+		if stmt != "" {
+			statements = append(statements, stmt)
+		}
+	}
+	return statements
+}
+
+func cleanSQLStatement(stmt string) string {
+	lines := strings.Split(stmt, "\n")
+	cleaned := make([]string, 0, len(lines))
+	inBlockComment := false
+	for _, line := range lines {
+		line = strings.TrimRight(line, "\r")
+		cleanedLine := cleanSQLCommentLine(line, &inBlockComment)
+		if cleanedLine == "" {
+			continue
+		}
+		trimmed := strings.TrimSpace(cleanedLine)
+		if trimmed == "" || strings.HasPrefix(trimmed, "--") || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		cleaned = append(cleaned, cleanedLine)
+	}
+	return strings.TrimSpace(strings.Join(cleaned, "\n"))
+}
+
+func cleanSQLCommentLine(line string, inBlockComment *bool) string {
+	var out strings.Builder
+	remaining := line
+	for remaining != "" {
+		if *inBlockComment {
+			end := strings.Index(remaining, "*/")
+			if end < 0 {
+				return strings.TrimSpace(out.String())
+			}
+			remaining = remaining[end+2:]
+			*inBlockComment = false
+			continue
+		}
+		start := strings.Index(remaining, "/*")
+		if start < 0 {
+			out.WriteString(remaining)
+			break
+		}
+		out.WriteString(remaining[:start])
+		remaining = remaining[start+2:]
+		end := strings.Index(remaining, "*/")
+		if end < 0 {
+			*inBlockComment = true
+			break
+		}
+		remaining = remaining[end+2:]
+	}
+	return strings.TrimSpace(out.String())
 }

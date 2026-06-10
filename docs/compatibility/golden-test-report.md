@@ -3,8 +3,8 @@
 ## 基线
 
 - 上游只读参考目录：`/Users/qingfang/Workspace/coding/github/xxl-job`
-- 本地可验证 tag：`v3.2.0`
-- 本地可验证 commit：`cfcd29390179b2d6add8226a8c5b928b3167e5d8`
+- 本地可验证 tag：`v3.4.0`
+- 本地可验证 commit：`555b48f2edf0e51cd77971565342d80c15c9f18d`
 - Go 版仓库：`/Users/qingfang/Workspace/coding/github/go-job`
 
 ## 当前状态
@@ -86,13 +86,13 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
    - `POST /api/jobs/1/trigger`
    - 返回 `code=200`
    - 返回 `logId=1`
-   - 返回 `status=handled`
+   - 旧证据返回 `status=handled`；当前两阶段语义下预期为 `status=triggered`，最终结果等待 callback
 4. 查询日志详情
    - `GET /api/logs/1`
    - `executorAddress=http://127.0.0.1:9999`
    - `triggerCode=200`
-   - `handleCode=200`
-   - `handleMsg=第1次执行成功: sample handler executed`
+   - 旧证据中 `/run` 后即返回 `handleCode=200`
+   - 当前两阶段语义下 `/run code=200` 后应保持运行中，最终 `handleCode/handleMsg` 由 callback 写回
 5. 查询 Rolling Log
    - `GET /api/logs/1/rolling?fromLineNum=1`
    - 返回两行日志：
@@ -148,11 +148,11 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
      - `POST /api/jobs/2/stop` 返回 `任务已停止`
 4. 手动触发
    - 页面：`frontend/src/pages/JobsPage.tsx`
-   - 实测后端：`POST /api/jobs/2/trigger` 返回 `status=handled`，并产生日志 `logId=2`
+   - 旧证据中 `POST /api/jobs/2/trigger` 返回 `status=handled`；当前两阶段语义下预期返回 `status=triggered`，并产生日志 `logId=2`
 5. 查看日志
    - 页面：`frontend/src/pages/LogsPage.tsx`
    - 实测后端：
-     - `GET /api/logs/2` 返回 `handleCode=200`
+     - 旧证据中 `GET /api/logs/2` 返回 `handleCode=200`；当前最终结果应由 callback 写回
      - `executorAddress=http://127.0.0.1:9999`
      - `handleMsg=第1次执行成功: sample handler executed`
 6. 查看报表
@@ -234,11 +234,11 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
    - `executorParam=sleepMillis=5000`
 2. 手动触发
    - `POST /api/jobs/1/trigger`
-   - 返回 `status=handled`
+   - 旧证据返回 `status=handled`；当前两阶段语义下预期为 `status=triggered`
 3. 查询日志详情
    - `GET /api/logs/1`
-   - 返回 `handleCode=200`
-   - 返回 `handleMsg=第1次执行成功: sample handler executed`
+   - 旧证据中 `/run` 后即返回 `handleCode=200`
+   - 当前最终 `handleCode/handleMsg` 由 callback 写回
 4. 查询 Rolling Log
    - `GET /api/logs/1/rolling?fromLineNum=1`
    - 可读取实际执行输出
@@ -270,16 +270,16 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
 5. 再次查询日志
    - `GET /api/logs/1`
    - 返回 `handleCode=500`
-   - 返回 `handleMsg=第1次执行失败: job killed`
+   - 返回 `handleMsg=scheduling center kill job. [job running, killed]`
 6. 查询 Rolling Log
    - `GET /api/logs/1/rolling?fromLineNum=1`
-   - 最后可见 `sample handler killed`
+   - 最后可见上游式终止摘要 `scheduling center kill job. [job running, killed]`
 
 该样本证明：
 
 - 手动触发链路现在会先创建运行中日志并返回 `logId`，而不是同步等待执行器结束。
 - 管理端 `POST /api/logs/{id}/kill` 已能在运行中窗口真实终止 sample executor 中的长任务。
-- 终止后的日志状态、执行消息和滚动日志内容能够一致收敛到 `job killed`。
+- 终止后的日志状态、执行消息和滚动日志内容能够一致收敛到上游式 kill 摘要。
 
 ## 当前阻塞策略链路结论
 
@@ -312,7 +312,7 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
    - 在首条运行中时再次触发
    - 首条日志被中断
    - 首条日志 `handleCode=500`
-   - 首条日志 `handleMsg=第1次执行失败: job killed`
+   - 首条日志 `handleMsg=scheduling center kill job. [job running, killed]`
    - 第二条日志重新进入运行中窗口，`handleCode=0`
 
 该样本证明：
@@ -462,16 +462,16 @@ GO_JOB_EXECUTOR_ADDR=:9999 GO_JOB_ADMIN_URL='http://127.0.0.1:8080' GO_JOB_EXECU
 
 ## 2026-06-07 scheduler 默认值与 registry 修复回归
 
-继续排查后确认：文件型 SQLite runtime 下，`/api/auth/login` 与 `/api/executor/registry` 的阻塞主要不是 handler 逻辑错误，而是 scheduler 默认开启后持续扫库/清理注册表带来的锁竞争。
+继续排查后确认：文件型 SQLite runtime 下，`/api/auth/login` 与 `/api/executor/registry` 的阻塞主要不是 handler 逻辑错误，而是 scheduler 持续扫库/清理注册表带来的锁竞争。
 
 本轮修复与回归：
 
-1. `backend/internal/config/config.go` 将 `GO_JOB_SCHEDULER_ENABLED` 的默认值调整为关闭，周期调度改为显式开启。
+1. `backend/internal/config/config.go` 曾将 `GO_JOB_SCHEDULER_ENABLED` 的默认值临时调整为关闭以定位 SQLite 锁竞争；2026-06-09 后为贴近上游 Admin 默认启动 `JobScheduleHelper` 的行为，默认值恢复为 `true`，需要本地排障或禁用周期扫描时显式设置 `GO_JOB_SCHEDULER_ENABLED=false`。
 2. 保留 SQLite runtime 优化：
    - `PRAGMA journal_mode = WAL`
    - `PRAGMA synchronous = NORMAL`
    - `PRAGMA busy_timeout = 5000`
-3. 在未显式开启 scheduler 的文件型 SQLite runtime 下重新验证：
+3. 当时在关闭 scheduler 的文件型 SQLite runtime 下重新验证：
    - `POST /api/auth/login` 返回 `200`
    - `POST /api/executor/registry` 返回 `200`
    - `xxl_job_registry` 可查询到 `http://127.0.0.1:9999` 与 `http://127.0.0.1:10001`

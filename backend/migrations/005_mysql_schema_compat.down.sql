@@ -1,0 +1,5 @@
+DROP INDEX IF EXISTS I_jobid;
+DROP INDEX IF EXISTS I_jobgroup;
+DROP INDEX IF EXISTS I_handle_code;
+DROP INDEX IF EXISTS I_trigger_time;
+DROP VIEW IF EXISTS xxl_job_logglue;

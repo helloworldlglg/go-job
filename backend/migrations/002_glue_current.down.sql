@@ -1,0 +1,2 @@
+-- No-op: SQLite cannot portably drop columns across supported versions.
+-- A full down migration drops xxl_job_info in 001_init.down.sql.

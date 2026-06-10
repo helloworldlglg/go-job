@@ -162,11 +162,11 @@ func parseCronField(expr string, min int, max int, allowQuestion bool, aliases m
 			}
 			step = parsed
 		}
-		start, end, err := cronRange(base, min, max, allowQuestion, hasStep, aliases)
+		rangeValues, err := cronRangeValues(base, min, max, allowQuestion, hasStep, step, aliases)
 		if err != nil {
 			return nil, err
 		}
-		for value := start; value <= end; value += step {
+		for _, value := range rangeValues {
 			values[value] = true
 		}
 	}
@@ -176,33 +176,65 @@ func parseCronField(expr string, min int, max int, allowQuestion bool, aliases m
 	return values, nil
 }
 
-func cronRange(expr string, min int, max int, allowQuestion bool, stepped bool, aliases map[string]int) (int, int, error) {
+func cronRangeValues(expr string, min int, max int, allowQuestion bool, stepped bool, step int, aliases map[string]int) ([]int, error) {
 	if expr == "*" || (allowQuestion && expr == "?") {
-		return min, max, nil
+		return cronLinearRangeValues(min, max, step), nil
 	}
 	startText, endText, hasRange := strings.Cut(expr, "-")
 	if !hasRange {
 		value, err := parseCronNumber(expr, min, max, aliases)
 		if err != nil {
-			return 0, 0, err
+			return nil, err
 		}
 		if stepped {
-			return value, max, nil
+			return cronLinearRangeValues(value, max, step), nil
 		}
-		return value, value, nil
+		return []int{value}, nil
 	}
 	start, err := parseCronNumber(startText, min, max, aliases)
 	if err != nil {
-		return 0, 0, err
+		return nil, err
 	}
 	end, err := parseCronNumber(endText, min, max, aliases)
 	if err != nil {
-		return 0, 0, err
+		return nil, err
 	}
-	if end < start {
-		return 0, 0, fmt.Errorf("range %q ends before it starts", expr)
+	if end >= start {
+		return cronLinearRangeValues(start, end, step), nil
 	}
-	return start, end, nil
+	return cronOverflowRangeValues(expr, start, end, min, max, step)
+}
+
+func cronLinearRangeValues(start int, end int, step int) []int {
+	values := []int{}
+	for value := start; value <= end; value += step {
+		values = append(values, value)
+	}
+	return values
+}
+
+func cronOverflowRangeValues(expr string, start int, end int, min int, max int, step int) ([]int, error) {
+	if min == 1970 && max == 2099 {
+		return nil, fmt.Errorf("range %q ends before it starts", expr)
+	}
+	modulus := max + 1
+	oneIndexed := min > 0
+	if oneIndexed {
+		modulus = max
+	}
+	if min == 0 && max == 7 {
+		modulus = 7
+		oneIndexed = true
+	}
+	values := []int{}
+	for value := start; value <= end+modulus; value += step {
+		wrapped := value % modulus
+		if oneIndexed && wrapped == 0 {
+			wrapped = modulus
+		}
+		values = append(values, wrapped)
+	}
+	return values, nil
 }
 
 func parseCronNumber(expr string, min int, max int, aliases map[string]int) (int, error) {

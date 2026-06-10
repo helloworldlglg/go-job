@@ -193,6 +193,131 @@ func TestRepositoryMaintainsLogReports(t *testing.T) {
 	assertReportCounts(t, repo, 0, 2, 0)
 }
 
+func TestRepositoryClearLogsAdjustsReportCounts(t *testing.T) {
+	database, err := db.Connect(config.DatabaseConfig{Driver: "sqlite3", DSN: "file:repo-clear-log-report-test?mode=memory&cache=shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunMigrations(database, "../../migrations", "up"); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(database)
+	job := model.JobInfo{ID: 21, JobGroup: 2, ExecutorHandler: "clearLogHandler"}
+
+	runningLog, err := repo.CreateTriggerLogWithAddress(job, "http://executor", "running trigger")
+	if err != nil {
+		t.Fatal(err)
+	}
+	successLog, err := repo.CreateTriggerLogWithAddress(job, "http://executor", "success trigger")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failLog, err := repo.CreateTriggerLogWithAddress(job, "http://executor", "fail trigger")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateLogHandle(successLog.ID, 200, "success"); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateLogHandle(failLog.ID, 500, "failed"); err != nil {
+		t.Fatal(err)
+	}
+	assertReportCounts(t, repo, 1, 1, 1)
+
+	affected, err := repo.ClearLogs(job.JobGroup, job.ID, 9)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if affected != 3 {
+		t.Fatalf("unexpected clear log affected rows: got %d want 3", affected)
+	}
+	assertReportCounts(t, repo, 0, 0, 0)
+
+	logs, err := repo.ListLogs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 0 {
+		t.Fatalf("expected logs to be cleared, got %+v", logs)
+	}
+
+	if _, err := repo.GetLog(runningLog.ID); err == nil {
+		t.Fatal("expected cleared running log to be missing")
+	}
+}
+
+func TestRepositoryReportOverviewAggregatesMultipleDays(t *testing.T) {
+	database, err := db.Connect(config.DatabaseConfig{Driver: "sqlite3", DSN: "file:repo-report-overview-test?mode=memory&cache=shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunMigrations(database, "../../migrations", "up"); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(database)
+
+	day1 := time.Date(2026, 6, 7, 0, 0, 0, 0, time.UTC)
+	day2 := time.Date(2026, 6, 6, 0, 0, 0, 0, time.UTC)
+	if _, err := repo.db.Exec(`INSERT INTO xxl_job_log_report(trigger_day, running_count, suc_count, fail_count) VALUES (?, ?, ?, ?)`, day1, 1, 2, 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.Exec(`INSERT INTO xxl_job_log_report(trigger_day, running_count, suc_count, fail_count) VALUES (?, ?, ?, ?)`, day2, 4, 5, 6); err != nil {
+		t.Fatal(err)
+	}
+
+	overview, err := repo.ReportOverview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(overview.Items) != 2 {
+		t.Fatalf("unexpected overview items: %+v", overview.Items)
+	}
+	if overview.Summary.ReportDayCount != 2 || overview.Summary.RunningCount != 5 || overview.Summary.SucCount != 7 || overview.Summary.FailCount != 9 || overview.Summary.TotalCount != 21 {
+		t.Fatalf("unexpected overview summary: %+v", overview.Summary)
+	}
+	if overview.Latest == nil || !overview.Latest.TriggerDay.Equal(day1) {
+		t.Fatalf("unexpected latest report: %+v", overview.Latest)
+	}
+	if overview.Range.LatestTriggerDay == nil || !overview.Range.LatestTriggerDay.Equal(day1) {
+		t.Fatalf("unexpected latest trigger day: %+v", overview.Range)
+	}
+	if overview.Range.EarliestTriggerDay == nil || !overview.Range.EarliestTriggerDay.Equal(day2) {
+		t.Fatalf("unexpected earliest trigger day: %+v", overview.Range)
+	}
+}
+
+func TestRepositoryListAlertHistoryReturnsLatestFirst(t *testing.T) {
+	database, err := db.Connect(config.DatabaseConfig{Driver: "sqlite3", DSN: "file:repo-alert-history-test?mode=memory&cache=shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RunMigrations(database, "../../migrations", "up"); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(database)
+
+	if err := repo.CreateAlertHistory(model.AlertHistory{Channel: "webhook", Target: "https://a.example", JobID: 1, JobDesc: "first", LogID: 11, ExecutorAddress: "http://executor-a", HandleCode: 500, HandleMsg: "first failed", Status: "sent", ResponseBody: "ok"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CreateAlertHistory(model.AlertHistory{Channel: "dingtalk", Target: "https://b.example", JobID: 2, JobDesc: "second", LogID: 22, ExecutorAddress: "http://executor-b", HandleCode: 200, HandleMsg: "second ok", Status: "queued", ResponseBody: "accepted"}); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := repo.ListAlertHistory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("unexpected alert history rows: %+v", rows)
+	}
+	if rows[0].Channel != "dingtalk" || rows[0].Target != "https://b.example" || rows[0].JobID != 2 || rows[0].LogID != 22 || rows[0].HandleCode != 200 || rows[0].HandleMsg != "second ok" || rows[0].Status != "queued" || rows[0].ResponseBody != "accepted" {
+		t.Fatalf("unexpected latest alert row: %+v", rows[0])
+	}
+	if rows[1].Channel != "webhook" || rows[1].Target != "https://a.example" || rows[1].JobID != 1 || rows[1].LogID != 11 || rows[1].HandleCode != 500 || rows[1].HandleMsg != "first failed" || rows[1].Status != "sent" || rows[1].ResponseBody != "ok" {
+		t.Fatalf("unexpected first alert row: %+v", rows[1])
+	}
+}
+
 func TestRepositoryMigrationCreatesCompatibilityIndexes(t *testing.T) {
 	database, err := db.Connect(config.DatabaseConfig{Driver: "sqlite3", DSN: "file:repo-index-test?mode=memory&cache=shared"})
 	if err != nil {

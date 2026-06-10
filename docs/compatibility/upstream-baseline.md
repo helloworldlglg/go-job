@@ -1,23 +1,23 @@
 # 上游兼容基线
 
-调研日期：2026-06-06
+调研日期：2026-06-09
 
 | 项目 | 内容 |
 | --- | --- |
 | 上游 GitHub URL | https://github.com/xuxueli/xxl-job |
 | 本地只读参考目录 | `/Users/qingfang/Workspace/coding/github/xxl-job` |
-| 兼容 tag | `v3.2.0` |
-| commit hash | `cfcd29390179b2d6add8226a8c5b928b3167e5d8` |
+| 兼容 tag | `v3.4.0` |
+| commit hash | `555b48f2edf0e51cd77971565342d80c15c9f18d` |
 | 许可证 | GPL-3.0 |
 
-说明：当前工作区可读取到的本地只读参考仓库 HEAD 为 `cfcd29390179b2d6add8226a8c5b928b3167e5d8`，最近可解析 tag 为 `v3.2.0`。在尚未把本地参考目录更新到更高稳定 tag 之前，本仓库的本地证据基线按该 tag/commit 记录；后续若切换到更高上游稳定版本，需要同步更新本文件以及相关兼容差异说明。本仓库不直接追踪 `master`。
+说明：当前工作区可读取到的本地只读参考仓库 HEAD 仍为 `cfcd29390179b2d6add8226a8c5b928b3167e5d8`，且存在用户/历史改动 `xxl-job-admin/src/main/resources/application.properties`；本轮未修改该只读目录。当前本地 tag 列表可解析 `v3.4.0`，且 `git ls-remote --tags --refs https://github.com/xuxueli/xxl-job.git 'refs/tags/v*'` 返回的最高稳定 tag 也是 `v3.4.0`，对应 commit `555b48f2edf0e51cd77971565342d80c15c9f18d`。因此本仓库后续兼容目标切换为 `v3.4.0` tag 对应源码，而不是本地 dirty HEAD，也不直接追踪 `master`。
 
 ## 版本基线决策
 
-- 当前可由本地只读参考仓库直接解析出的稳定 tag 是 `v3.2.0`。
-- 当前仓库没有本地证据证明 `v3.4.0` 已经被同步到该只读参考目录，因此不能把 `v3.4.0` 写成当前兼容基线。
-- 当前做法是优先使用“本地可验证 tag + commit”作为兼容基线，而不是使用不可复核的口头目标版本。
-- 若后续把本地只读参考目录更新到 `v3.4.0` 或更高稳定版本，必须同步更新：
+- 当前可由本地只读参考仓库直接解析出的最高稳定 tag 是 `v3.4.0`。
+- 官方远端 tag 查询当前同样显示 `v3.4.0` 为最高稳定 tag。
+- 当前做法是使用“本地可验证 tag + 官方远端 tag 交叉确认”的 commit 作为兼容基线，而不是使用本地 dirty HEAD 或上游 `master`。
+- 若后续上游发布更高稳定版本并决定切换兼容目标，必须同步更新：
   - `NOTICE`
   - `docs/compatibility/upstream-baseline.md`
   - `docs/compatibility/license-compliance.md`
@@ -56,6 +56,6 @@
 ## 已知版本差异
 
 - 当前 Go 版为第一批可运行骨架，不能声明 100% 兼容。
-- 当前文档基线来自本地只读参考目录而非在线最新 release；若后续需要切换到更新稳定 tag，应先更新参考目录并重写本基线记录。
+- 当前文档基线来自本地只读参考目录中的 `v3.4.0` tag，并已用官方远端 tag 列表交叉确认；若后续需要切换到更新稳定 tag，应先重新确认 tag/commit 并重写本基线记录。
 - 前端视觉不复刻上游模板，只对齐字段、流程和业务行为。
 - 数据库迁移先覆盖核心表和字段，细节兼容性由 `db-compatibility.md` 持续收敛。

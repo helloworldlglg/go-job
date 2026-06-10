@@ -36,26 +36,30 @@ type AdminConfig struct {
 }
 
 type ExecutorConfig struct {
-	Token              string
-	RegistryTTLSeconds int
-	RunRequestTimeoutSeconds int
+	Token                        string
+	RegistryTTLSeconds           int
+	RunRequestTimeoutSeconds     int
+	ControlRequestTimeoutSeconds int
 }
 
 type SchedulerConfig struct {
 	Enabled               bool
 	MaxConcurrentTriggers int
+	TriggerPoolFastMax    int
+	TriggerPoolSlowMax    int
+	LogRetentionDays      int
 }
 
 type AlertConfig struct {
-	WebhookURL   string
+	WebhookURL         string
 	DingTalkWebhookURL string
 	WeComWebhookURL    string
-	SMTPHost     string
-	SMTPPort     int
-	SMTPUsername string
-	SMTPPassword string
-	SMTPFrom     string
-	RetryCount   int
+	SMTPHost           string
+	SMTPPort           int
+	SMTPUsername       string
+	SMTPPassword       string
+	SMTPFrom           string
+	RetryCount         int
 }
 
 func Load() Config {
@@ -76,13 +80,17 @@ func Load() Config {
 			Password: env("GO_JOB_ADMIN_PASSWORD", "admin123"),
 		},
 		Executor: ExecutorConfig{
-			Token:              env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
-			RegistryTTLSeconds: envInt("GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS", 90),
-			RunRequestTimeoutSeconds: envInt("GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS", 30),
+			Token:                        env("GO_JOB_EXECUTOR_TOKEN", "default_token"),
+			RegistryTTLSeconds:           envInt("GO_JOB_EXECUTOR_REGISTRY_TTL_SECONDS", 90),
+			RunRequestTimeoutSeconds:     envInt("GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS", 30),
+			ControlRequestTimeoutSeconds: envInt("GO_JOB_EXECUTOR_CONTROL_REQUEST_TIMEOUT_SECONDS", 3),
 		},
 		Scheduler: SchedulerConfig{
-			Enabled:               env("GO_JOB_SCHEDULER_ENABLED", "false") == "true",
-			MaxConcurrentTriggers: envInt("GO_JOB_SCHEDULER_MAX_CONCURRENT_TRIGGERS", 8),
+			Enabled:               env("GO_JOB_SCHEDULER_ENABLED", "true") == "true",
+			MaxConcurrentTriggers: envInt("GO_JOB_SCHEDULER_MAX_CONCURRENT_TRIGGERS", 200),
+			TriggerPoolFastMax:    envInt("GO_JOB_SCHEDULER_TRIGGER_POOL_FAST_MAX", 200),
+			TriggerPoolSlowMax:    envInt("GO_JOB_SCHEDULER_TRIGGER_POOL_SLOW_MAX", 100),
+			LogRetentionDays:      envInt("GO_JOB_LOG_RETENTION_DAYS", 30),
 		},
 		Alert: AlertConfig{
 			WebhookURL:         env("GO_JOB_ALERT_WEBHOOK_URL", ""),
@@ -112,11 +120,52 @@ func (c ExecutorConfig) RunRequestTimeout() time.Duration {
 	return time.Duration(c.RunRequestTimeoutSeconds) * time.Second
 }
 
+func (c ExecutorConfig) ControlRequestTimeout() time.Duration {
+	if c.ControlRequestTimeoutSeconds <= 0 {
+		return 3 * time.Second
+	}
+	return time.Duration(c.ControlRequestTimeoutSeconds) * time.Second
+}
+
 func (c SchedulerConfig) TriggerConcurrency() int {
 	if c.MaxConcurrentTriggers <= 0 {
-		return 8
+		return 200
 	}
 	return c.MaxConcurrentTriggers
+}
+
+func (c SchedulerConfig) FastTriggerConcurrency() int {
+	if c.TriggerPoolFastMax > 0 {
+		if c.TriggerPoolFastMax < 200 {
+			return 200
+		}
+		return c.TriggerPoolFastMax
+	}
+	if c.TriggerConcurrency() < 200 {
+		return 200
+	}
+	return c.TriggerConcurrency()
+}
+
+func (c SchedulerConfig) SlowTriggerConcurrency() int {
+	if c.TriggerPoolSlowMax > 0 {
+		if c.TriggerPoolSlowMax < 100 {
+			return 100
+		}
+		return c.TriggerPoolSlowMax
+	}
+	fallback := c.TriggerConcurrency() / 2
+	if fallback < 100 {
+		return 100
+	}
+	return fallback
+}
+
+func (c SchedulerConfig) EffectiveLogRetentionDays() int {
+	if c.LogRetentionDays < 3 {
+		return -1
+	}
+	return c.LogRetentionDays
 }
 
 func (c AlertConfig) DeliveryAttempts() int {

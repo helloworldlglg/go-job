@@ -9,9 +9,13 @@ security:
 executor:
   token: "default_token"
   runRequestTimeoutSeconds: 30
+  controlRequestTimeoutSeconds: 3
 scheduler:
   enabled: true
-  maxConcurrentTriggers: 8
+  maxConcurrentTriggers: 200
+  triggerPoolFastMax: 200
+  triggerPoolSlowMax: 100
+  logRetentionDays: 30
 alert:
   webhookURL: ""
   dingTalkWebhookURL: ""

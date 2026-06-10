@@ -47,6 +47,8 @@ GO_JOB_ADMIN_URL="http://127.0.0.1:8080" \
 go run ./cmd/executor-sample
 ```
 
+`GO_JOB_EXECUTOR_ADDR` 是执行器本地监听地址；`GO_JOB_EXECUTOR_REGISTRY_ADDRESS` 是注册给 Admin 后用于 `/run`、`/log`、`/kill` 的可访问地址。留空时 sample executor 会在监听成功后用本机非 loopback IP 和实际端口推导；容器或跨机器部署时应显式设置为 Admin 能访问到的地址，例如 `http://executor-sample:9999/`。
+
 ```bash
 # frontend
 cd frontend
@@ -63,6 +65,22 @@ npm run dev
 - `GO_JOB_ADMIN_PASSWORD`
 - `GO_JOB_EXECUTOR_TOKEN`
 - `GO_JOB_EXECUTOR_RUN_REQUEST_TIMEOUT_SECONDS`
+- `GO_JOB_EXECUTOR_CONTROL_REQUEST_TIMEOUT_SECONDS`
 - `GO_JOB_ADMIN_URL`
 
 完整配置说明见 README 和 `backend/internal/config/config.go`。
+
+## 启动后的最小管理验证
+
+拿到登录返回的 `data.token` 与 `data.csrfToken` 后，当前建议至少手工确认这几条主链：
+
+- `GET /api/jobs/{id}/glue`、`POST /api/jobs/{id}/glue`、`GET /api/jobs/{id}/glue/history`：确认在线脚本读取、保存和历史版本链可用
+- `GET /api/logs/{id}/rolling`、`GET /api/logs/{id}/stream`、`POST /api/logs/{id}/kill`：确认滚动日志、SSE 日志流和远程终止链可用
+- `GET /api/reports`：确认报表读取链和 `meta.summary/range/latest` 聚合可用
+- `GET /api/system-config`：确认 runtime 配置已可读
+- `POST /api/system-config`：确认 `executor.token`、`executor.controlRequestTimeoutSeconds`、`scheduler.enabled`、`alert.retryCount` 等配置可保存
+- `GET /api/alerts`：确认告警历史读取链可用
+- `POST /api/alerts/mock`：确认 mock 告警可写入 `alert_history`
+- `POST /api/alerts/test`：确认 webhook / dingtalk / wecom 测试发送链可用
+
+对应 `curl` 示例见 `docs/api/curl-examples.md`。
